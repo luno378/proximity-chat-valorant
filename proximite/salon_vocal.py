@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -44,6 +45,11 @@ PORT_VOIX = 8090
 JOUEURS_MAX = 16
 ATTENTE_FLUX = 30.0      # secondes pour ouvrir le flux après avoir rejoint, sinon on oublie
 PING = 15.0              # un commentaire toutes les 15 s garde le flux ouvert (proxys)
+# Sécurités : le lien est public (Internet), et un navigateur peut se figer (veille, onglet gelé)
+FILE_MAX = 400           # messages en attente pour un joueur ; au-delà il est déconnecté (il se reconnecte seul)
+POSITIONS_RETARD = 20    # s'il a déjà 20 messages en retard, on saute les positions (les suivantes les remplacent)
+ENVOI_MAX = 20.0         # secondes pour envoyer un message à un navigateur, sinon on coupe
+ARRIVEES_PAR_MINUTE = 40 # au-delà, « réessaie dans un moment » (quelqu'un qui recharge en boucle)
 TAILSCALE = Path(r"C:\Program Files\Tailscale\tailscale.exe")
 
 
@@ -51,7 +57,7 @@ TAILSCALE = Path(r"C:\Program Files\Tailscale\tailscale.exe")
 class Participant:
     id: str
     nom: str
-    file: queue.Queue = field(default_factory=queue.Queue)
+    file: queue.Queue = field(default_factory=lambda: queue.Queue(FILE_MAX))
     depuis: float = field(default_factory=time.monotonic)
     flux_ouvert: bool = False
 
@@ -59,14 +65,17 @@ class Participant:
 class SalonVocal:
     def __init__(self, controle, port: int = PORT_VOIX, hote: str = "127.0.0.1",
                  taille_carte: float = TAILLE_CARTE_M, distance_min: float = 2.0,
-                 distance_max: float = 6.0):
+                 distance_max: float = 6.0, code: str | None = None):
+        """code : si donné, il faut le connaître pour entrer (le lien des joueurs le contient)."""
         self.controle = controle
+        self.code = (code or "").strip() or None
         self.taille_carte = taille_carte
         if (distance_min, distance_max) != (2.0, 6.0):   # --min / --max du simulateur
             controle.regler_son({"plein": distance_min, "portee": distance_max})
         self.participants: dict[str, Participant] = {}
         self.verrou = threading.Lock()
         self.dernier: dict = {"type": "positions", "positions": {}, "loin": []}
+        self.arrivees: list[float] = []   # heures des dernières arrivées (limite par minute)
         salon = self
 
         class Requetes(BaseHTTPRequestHandler):
@@ -92,6 +101,9 @@ class SalonVocal:
                 if chemin == "/":
                     self._repondre(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
                 elif chemin == "/noms":
+                    parametres = dict(p.partition("=")[::2] for p in requete.split("&") if p)
+                    if not salon.code_bon(urllib.parse.unquote_plus(parametres.get("code", ""))):
+                        return self._json(200, {"noms": [], "code": True})   # code demandé : on ne montre rien
                     self._json(200, {"noms": salon.controle.instantane()["joueurs"]})
                 elif chemin == "/flux":
                     parametres = dict(p.partition("=")[::2] for p in requete.split("&") if p)
@@ -110,7 +122,11 @@ class SalonVocal:
                 except (ValueError, TypeError):
                     return self._json(400, {"erreur": "message illisible"})
                 if self.path == "/rejoindre":
-                    code, reponse = salon.rejoindre(message.get("nom"))
+                    if salon.code_bon(message.get("code")):
+                        code, reponse = salon.rejoindre(message.get("nom"))
+                    else:
+                        code, reponse = 403, {"erreur": "code du salon faux ou manquant (demande le lien à l'organisateur)",
+                                              "code": True}
                 elif self.path == "/signal":
                     code, reponse = salon.relayer(message.get("de"), message.get("a"),
                                                   message.get("donnees"))
@@ -132,28 +148,45 @@ class SalonVocal:
 
     # --- joueurs ----------------------------------------------------------------------------
 
+    def code_bon(self, code) -> bool:
+        if self.code is None:
+            return True
+        return isinstance(code, str) and secrets.compare_digest(code.strip().encode(), self.code.encode())
+
     def rejoindre(self, nom) -> tuple[int, dict]:
         nom = " ".join(str(nom or "").split())
         if not nom or len(nom) > 32:
             return 400, {"erreur": "nom vide ou trop long (32 caractères max)"}
+        maintenant = time.monotonic()
+        with self.verrou:
+            self.arrivees = [t for t in self.arrivees if maintenant - t < 60]
+            if len(self.arrivees) >= ARRIVEES_PAR_MINUTE:
+                return 429, {"erreur": "trop de connexions d'un coup : réessaie dans une minute"}
+            self.arrivees.append(maintenant)
+        with self.verrou:
+            deja_la = any(nom_normalise(p.nom) == nom_normalise(nom) for p in self.participants.values())
+            if len(self.participants) >= JOUEURS_MAX and not deja_la:   # avant d'ajouter au panneau
+                return 503, {"erreur": f"salon plein ({JOUEURS_MAX} joueurs)"}
         connu = next((j for j in self.controle.instantane()["joueurs"]
                       if nom_normalise(j) == nom_normalise(nom)), None)
         if connu:
             nom = connu   # même écriture que dans le panneau
         else:
-            self.controle.envoyer({"action": "ajouter", "nom": nom})   # apparaît dans le panneau
+            erreur = self.controle.envoyer({"action": "ajouter", "nom": nom})   # apparaît dans le panneau
+            if erreur:
+                return 503, {"erreur": erreur}
         with self.verrou:
             for ancien in [p for p in self.participants.values() if nom_normalise(p.nom) == nom_normalise(nom)]:
-                ancien.file.put({"type": "remplace"})
+                self._mettre(ancien, {"type": "remplace"})
                 self._retirer_sans_verrou(ancien.id)
             if len(self.participants) >= JOUEURS_MAX:
                 return 503, {"erreur": f"salon plein ({JOUEURS_MAX} joueurs)"}
             nouveau = Participant(secrets.token_urlsafe(12), nom)
             autres = [{"id": p.id, "nom": p.nom} for p in self.participants.values()]
-            for p in self.participants.values():
-                p.file.put({"type": "arrivee", "id": nouveau.id, "nom": nom})
+            for p in list(self.participants.values()):
+                self._mettre(p, {"type": "arrivee", "id": nouveau.id, "nom": nom})
             self.participants[nouveau.id] = nouveau
-            nouveau.file.put(self.dernier)
+            self._mettre(nouveau, self.dernier)
         print(f"Salon vocal : {nom} arrive ({len(autres) + 1} dans le salon)")
         return 200, {"id": nouveau.id, "nom": nom, "pairs": autres, "reglages": self.reglages()}
 
@@ -166,7 +199,7 @@ class SalonVocal:
             cible = self.participants.get(a)
             if cible is None:
                 return 404, {"erreur": "destinataire parti"}
-            cible.file.put({"type": "signal", "de": de, "donnees": donnees})
+            self._mettre(cible, {"type": "signal", "de": de, "donnees": donnees})
         return 200, {"ok": True}
 
     def retirer(self, id_: str) -> None:
@@ -178,10 +211,35 @@ class SalonVocal:
     def _retirer_sans_verrou(self, id_: str):
         parti = self.participants.pop(id_, None)
         if parti:
-            parti.file.put(None)   # ferme son flux
-            for p in self.participants.values():
-                p.file.put({"type": "depart", "id": id_})
+            self._fermer_file(parti)
+            for p in list(self.participants.values()):
+                self._mettre(p, {"type": "depart", "id": id_})
         return parti
+
+    def _mettre(self, p: Participant, message) -> bool:
+        """Met un message dans la file d'un joueur (verrou pris). File pleine = navigateur figé :
+        on le déconnecte (sa page se reconnecte toute seule quand elle se réveille)."""
+        try:
+            p.file.put_nowait(message)
+            return True
+        except queue.Full:
+            if self.participants.get(p.id) is p:
+                print(f"Salon vocal : {p.nom} ne répond plus, déconnecté (il se reconnectera)")
+                self._retirer_sans_verrou(p.id)
+            return False
+
+    @staticmethod
+    def _fermer_file(p: Participant) -> None:
+        """Ferme le flux d'un joueur, même si sa file est pleine."""
+        while True:
+            try:
+                p.file.put_nowait(None)
+                return
+            except queue.Full:
+                try:
+                    p.file.get_nowait()
+                except queue.Empty:
+                    pass
 
     def _flux(self, requete: BaseHTTPRequestHandler, id_: str) -> None:
         with self.verrou:
@@ -197,6 +255,10 @@ class SalonVocal:
         requete.send_header("Connection", "close")
         requete.end_headers()
         requete.close_connection = True
+        try:
+            requete.connection.settimeout(ENVOI_MAX)   # navigateur qui ne lit plus : on n'attend pas sans fin
+        except OSError:
+            pass
         try:
             while True:
                 try:
@@ -239,8 +301,8 @@ class SalonVocal:
             for p in list(self.participants.values()):
                 if not p.flux_ouvert and maintenant - p.depuis > ATTENTE_FLUX:
                     self._retirer_sans_verrou(p.id)   # a rejoint mais n'a jamais ouvert le flux
-                else:
-                    p.file.put(message)
+                elif p.file.qsize() < POSITIONS_RETARD:   # en retard : les positions suivantes remplaceront
+                    self._mettre(p, message)
 
     def noms_connectes(self) -> list:
         with self.verrou:
@@ -253,7 +315,7 @@ class SalonVocal:
     def fermer(self):
         with self.verrou:
             for p in self.participants.values():
-                p.file.put(None)
+                self._fermer_file(p)
             self.participants.clear()
         self.serveur.shutdown()
         self.serveur.server_close()
@@ -263,6 +325,10 @@ def ouvrir_salon(salon: "SalonVocal", internet: bool) -> str:
     """Affiche comment les joueurs rejoignent le salon vocal. Renvoie le lien à leur donner."""
     local = f"http://127.0.0.1:{salon.port}/"
     lien = lien_funnel(salon.port) if internet else None
+    if salon.code:   # le code est dans le lien : les joueurs n'ont rien à taper
+        suite = "?code=" + urllib.parse.quote(salon.code)
+        local += suite
+        lien = lien + suite if lien else None
     if lien:
         print(f"Salon vocal sur Internet : {lien}")
         print("  -> envoie ce lien aux joueurs : ils l'ouvrent, choisissent leur nom, autorisent le micro.")
@@ -335,9 +401,11 @@ PAGE = r"""<!doctype html>
   .pastille { width:10px; height:10px; border-radius:50%; background:var(--gris); flex:none; }
   .ok { background:var(--vert); } .attente { background:var(--jaune); } .ko { background:var(--rouge); }
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--gris); margin:0 0 12px; }
-  .joueur { padding:8px 0; border-top:1px solid #2c3a47; } .joueur:first-child { border-top:0; }
+  .joueur { padding:5px 0; border-top:1px solid #2c3a47; } .joueur:first-child { border-top:0; }
+  .joueur.silencieux .nom { color:var(--gris); }
   .ligne { display:flex; align-items:center; gap:10px; }
-  .ligne-volume { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .ligne-volume { display:flex; align-items:center; gap:8px; margin-top:3px; }
+  .ligne-volume button.petit { padding:3px 8px; }
   .ligne-volume input { flex:1; } .pourcent { width:42px; text-align:right; }
   button.petit { width:auto; padding:6px 10px; font-size:13px; font-weight:500; margin-top:8px; }
   .ligne-volume button.petit { margin-top:0; }
@@ -374,6 +442,10 @@ PAGE = r"""<!doctype html>
     <label for="choix">Ton nom de joueur</label>
     <select id="choix"></select>
     <input id="autre" type="text" maxlength="32" placeholder="Ton nom" hidden>
+    <div id="bloc-code" hidden>
+      <label for="code">Code du salon</label>
+      <input id="code" type="text" maxlength="64" placeholder="Demande-le à l'organisateur" autocomplete="off">
+    </div>
     <button id="entrer">Rejoindre</button>
     <p class="astuce">🎧 <b>Mets un casque</b> : sans casque, les autres s'entendent en écho.<br>
        Le navigateur va demander le micro : clique <b>Autoriser</b>.</p>
@@ -498,11 +570,19 @@ function signaler(a, donnees) {   // dans l'ordre : l'offre arrive avant les can
 }
 
 // --- accueil ---------------------------------------------------------------------------------
+// Code du salon : pris dans le lien (?code=...) et gardé pour la prochaine fois
+const codeLien = new URLSearchParams(location.search).get("code");
+if (codeLien) localStorage.setItem("code-salon", codeLien);
+function codeSalon() { return ($("code").value || localStorage.getItem("code-salon") || "").trim(); }
+
 async function chargerNoms() {
   const choix = $("choix");
   const garde = localStorage.getItem("nom") || "";
   let noms = [];
-  try { noms = (await (await fetch("noms")).json()).noms; } catch (e) {}
+  try {
+    const r = await (await fetch("noms?code=" + encodeURIComponent(codeSalon()))).json();
+    noms = r.noms; $("bloc-code").hidden = !r.code;
+  } catch (e) {}
   choix.innerHTML = "";
   for (const n of noms) choix.add(new Option(n, n));
   choix.add(new Option("Autre nom…", ""));
@@ -523,7 +603,10 @@ function contraintes(id) {
 // Opus (le codec de la voix) : on demande un meilleur débit que celui par défaut (~32 kbit/s)
 // et la correction des paquets perdus. C'est ce que chaque navigateur veut RECEVOIR : l'autre
 // règle son envoi d'après ça.
-const DEBIT_VOIX = 96000;
+const DEBIT_VOIX = 96000;      // le maximum qu'on accepte de recevoir
+// Ce qu'on ENVOIE : une copie de sa voix part vers chaque joueur. À 8 ou plus, on baisse un peu
+// le débit de chaque copie pour ne pas saturer la connexion (48 kbit/s reste très clair en Opus).
+function debitEnvoi() { const n = pairs.size; return n <= 3 ? 96000 : n <= 6 ? 64000 : 48000; }
 function ameliorerSdp(description) {
   const sdp = description.sdp, opus = /a=rtpmap:(\d+) opus\/48000/i.exec(sdp);
   if (!opus) return description;
@@ -538,20 +621,38 @@ function ameliorerSdp(description) {
                   Object.entries(params).map(([k, v]) => k + "=" + v).join(";"));
   return {type: description.type, sdp: nouveau};
 }
-async function reglerDebit(pc) {   // côté envoi : ne pas brider le débit, priorité haute
+async function reglerDebit(pc) {   // côté envoi : débit selon le nombre de joueurs, priorité haute
   for (const envoyeur of pc.getSenders()) {
     if (!envoyeur.track) continue;
     const p = envoyeur.getParameters();
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-    p.encodings[0].maxBitrate = DEBIT_VOIX; p.encodings[0].priority = "high"; p.encodings[0].networkPriority = "high";
+    p.encodings[0].maxBitrate = debitEnvoi(); p.encodings[0].priority = "high"; p.encodings[0].networkPriority = "high";
     await envoyeur.setParameters(p).catch(() => {});
   }
+}
+let debitActuel = 0;
+function reglerTousDebits() {      // quelqu'un arrive ou part : on recalcule pour tout le monde
+  if (debitEnvoi() === debitActuel) return;
+  debitActuel = debitEnvoi();
+  for (const p of pairs.values()) if (p.pc.connectionState === "connected") reglerDebit(p.pc);
 }
 
 $("entrer").onclick = async () => {
   const nom = ($("choix").value || $("autre").value).trim();
   if (!nom) { $("erreur").textContent = "Écris ton nom."; return; }
+  try {   // code du salon vérifié AVANT de demander le micro
+    const v = await (await fetch("noms?code=" + encodeURIComponent(codeSalon()))).json();
+    if (v.code) {
+      $("bloc-code").hidden = false;
+      $("erreur").textContent = codeSalon() ? "Code du salon faux." : "Écris le code du salon (demande-le à l'organisateur).";
+      return;
+    }
+  } catch (e) {}
   $("entrer").disabled = true; $("erreur").textContent = "";
+  if (ctx) {   // 2e essai (salon plein, erreur réseau...) : le micro est déjà prêt
+    try { await entrer(nom); } catch (e) { $("erreur").textContent = e.message; $("entrer").disabled = false; return; }
+    $("accueil").hidden = true; $("salon").hidden = false; return;
+  }
   try {
     ctx = new AudioContext();
     if (location.hash === "#bip") {           // test sans micro : un petit son continu
@@ -566,13 +667,13 @@ $("entrer").onclick = async () => {
     $("entrer").disabled = false; return;
   }
   preparerAudio();
+  setInterval(veiller, 1000);
+  requestAnimationFrame(dessiner);
   localStorage.setItem("nom", nom);
   try { await entrer(nom); }
   catch (e) { $("erreur").textContent = e.message; $("entrer").disabled = false; return; }
   $("accueil").hidden = true; $("salon").hidden = false;
   listerAppareils();
-  setInterval(veiller, 1000);
-  requestAnimationFrame(dessiner);
 };
 
 // Le micro passe par : volume -> porte (coupé / voix / touche) -> ce qu'on envoie aux autres.
@@ -588,7 +689,10 @@ function preparerAudio() {
   gainMicro.connect(analyse);
   gainMicro.connect(ecoute).connect(ctx.destination);
   brancherMicro(micro);
-  sortie = ctx.createGain(); sortie.gain.value = cfg.volume / 100; sortie.connect(ctx.destination);
+  // Limiteur : à 8 qui crient en même temps, le son ne sature pas (il ne touche pas aux voix normales)
+  const limiteur = new DynamicsCompressorNode(ctx, {threshold: -6, knee: 6, ratio: 20, attack: 0.003, release: 0.25});
+  limiteur.connect(ctx.destination);
+  sortie = ctx.createGain(); sortie.gain.value = cfg.volume / 100; sortie.connect(limiteur);
   if (cfg.sortie && ctx.setSinkId) ctx.setSinkId(cfg.sortie).catch(() => {});
   surveillerMicro();
   afficherReglages();
@@ -722,7 +826,13 @@ addEventListener("blur", () => { toucheEnfoncee = false; });
 
 // --- connexion au salon ----------------------------------------------------------------------
 async function entrer(nom) {
-  const r = await poster("rejoindre", {nom});
+  let r;
+  try { r = await poster("rejoindre", {nom, code: codeSalon()}); }
+  catch (e) {
+    if (/code du salon/.test(e.message)) { $("bloc-code").hidden = false; $("salon").hidden = true; $("accueil").hidden = false; }
+    throw e;
+  }
+  if ($("code").value) localStorage.setItem("code-salon", $("code").value.trim());
   moi = {id: r.id, nom: r.nom}; reglages = r.reglages;
   flux = new EventSource("flux?id=" + encodeURIComponent(r.id));
   flux.onmessage = (e) => recevoir(JSON.parse(e.data));
@@ -763,7 +873,7 @@ function recevoir(m) {
 // --- connexions avec les autres joueurs ------------------------------------------------------
 // Chaque voix (mono) : volume choisi pour ce joueur -> (proximité : volume selon la distance)
 //                                            -> (direct : morts entre eux, plein volume)
-function creerPair(id, nom, initiateur) {
+function creerPair(id, nom, initiateur, neuf = false) {
   if (pairs.has(id)) return pairs.get(id);
   const pc = new RTCPeerConnection({iceServers: ICE});
   const perso = ctx.createGain(); perso.gain.value = volumePerso(nom) / 100;
@@ -772,7 +882,7 @@ function creerPair(id, nom, initiateur) {
   perso.connect(proxi).connect(sortie);
   perso.connect(direct).connect(sortie);
   const p = {id, nom, pc, perso, proxi, direct, audio: null, attente: [], chaine: Promise.resolve(),
-             distance: null, volume: 0, place: false, ligne: null};
+             distance: null, volume: 0, place: false, ligne: null, initiateur, ennui: 0, relances: 0, neuf};
   pairs.set(id, p);
   for (const piste of envoi.stream.getTracks()) pc.addTrack(piste, envoi.stream);
   pc.ontrack = (e) => {
@@ -784,23 +894,27 @@ function creerPair(id, nom, initiateur) {
   };
   pc.onicecandidate = (e) => { if (e.candidate) signaler(id, {candidat: e.candidate}); };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === "connected") reglerDebit(pc);
+    if (pc.connectionState === "connected") { reglerDebit(pc); p.ennui = 0; p.relances = 0; }
     if (pc.connectionState === "failed" && initiateur) pc.restartIce();
     afficherListe();
   };
   if (initiateur) {
     pc.onnegotiationneeded = async () => {
       await pc.setLocalDescription();
-      signaler(id, {description: ameliorerSdp(pc.localDescription)});
+      signaler(id, {description: ameliorerSdp(pc.localDescription), neuf: p.neuf});
+      p.neuf = false;   // « neuf » : l'autre doit refaire sa connexion de zéro lui aussi
     };
   }
-  creerLigne(p); afficherListe(); appliquer();
+  creerLigne(p); afficherListe(); appliquer(); reglerTousDebits();
   return p;
 }
 
 function surSignal(de, d) {
-  const p = pairs.get(de);
+  let p = pairs.get(de);
   if (!p) return;
+  if (d.neuf && d.description && d.description.type === "offer") {   // l'autre repart de zéro
+    const nom = p.nom; fermerPair(de); p = creerPair(de, nom, false);
+  }
   p.chaine = p.chaine.then(async () => {
     try {
       if (d.description) {
@@ -824,7 +938,20 @@ function fermerPair(id) {
   p.pc.close(); p.perso.disconnect(); p.proxi.disconnect(); p.direct.disconnect();
   if (p.audio) p.audio.srcObject = null;
   if (p.ligne) p.ligne.remove();
-  pairs.delete(id); afficherListe();
+  pairs.delete(id); afficherListe(); reglerTousDebits();
+}
+
+// Toutes les secondes : une connexion coupée ou bloquée depuis 8 s est relancée (par celui
+// qui l'a ouverte). Après 4 relances ratées, on la refait de zéro.
+function surveillerConnexions() {
+  for (const p of [...pairs.values()]) {
+    const st = p.pc.connectionState;
+    p.ennui = (st === "connected" || st === "closed") ? 0 : p.ennui + 1;
+    if (!p.initiateur || p.ennui < 8) continue;
+    p.ennui = 0; p.relances += 1;
+    if (p.relances <= 4) { try { p.pc.restartIce(); } catch (e) {} }
+    else { const {id, nom} = p; fermerPair(id); creerPair(id, nom, true, true); }
+  }
 }
 
 // --- le son selon la distance ----------------------------------------------------------------
@@ -868,7 +995,10 @@ function appliquer() {
   afficherListe();
 }
 
-function veiller() { if (Date.now() - recuA >= SANS_NOUVELLES) appliquer(); mesurerQualite(); }
+function veiller() {
+  if (Date.now() - recuA >= SANS_NOUVELLES) appliquer();
+  surveillerConnexions(); mesurerQualite();
+}
 
 const avantStats = new Map();
 async function mesurerQualite() {
@@ -960,7 +1090,27 @@ function afficherListe() {
     p.ligne.querySelector(".pastille").className = "pastille " + classe;
     p.ligne.querySelector(".detail").textContent = detail;
     p.ligne.querySelector(".barre i").style.width = Math.round(p.volume * 100) + "%";
+    p.ligne.classList.toggle("silencieux", p.volume === 0);
   }
+  trierListe();
+}
+
+// À 8 ou plus, la liste est longue : ceux que tu entends en haut, puis du plus proche au plus
+// loin. Pas plus d'une fois toutes les 2 s, et jamais pendant que tu bouges un curseur.
+let triA = 0, glisse = false;
+$("liste").addEventListener("pointerdown", () => { glisse = true; });
+addEventListener("pointerup", () => { glisse = false; });
+function trierListe() {
+  if (glisse || Date.now() - triA < 2000) return;
+  triA = Date.now();
+  const rang = (p) => [p.volume > 0 ? 0 : 1, p.distance === null ? 1e9 : p.distance, p.nom];
+  const ordre = [...pairs.values()].filter((p) => p.ligne).sort((a, b) => {
+    const ra = rang(a), rb = rang(b);
+    return ra[0] - rb[0] || ra[1] - rb[1] || ra[2].localeCompare(rb[2]);
+  });
+  const liste = $("liste"), actuel = [...liste.children];
+  if (ordre.every((p, i) => actuel[i] === p.ligne)) return;   // déjà dans l'ordre
+  for (const p of ordre) liste.appendChild(p.ligne);
 }
 
 function dessiner() {

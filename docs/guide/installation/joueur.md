@@ -64,6 +64,10 @@ Tu es **mort** dans la partie ? Selon ce que l'organisateur a choisi, tu n'enten
 
 ## Un souci ?
 
+::: details La page demande un « Code du salon »
+L'organisateur a mis un code pour que personne d'autre n'entre. Demande-lui le **lien complet** (il contient le code, `…/?code=…`) et ouvre celui-là. Tu peux aussi taper le code dans la case.
+:::
+
 ::: details Le navigateur ne m'a pas demandé le micro / « Micro refusé »
 Clique sur l'icône juste à gauche de l'adresse (le cadenas 🔒), mets **Micro : Autoriser**, puis recharge la page (touche **F5**). Vérifie aussi que ton casque est bien branché.
 :::

@@ -39,6 +39,7 @@ SON_DEFAUT = {
     "morts_entre_eux": False,  # les morts s'entendent entre eux (plein volume)
     "morts_ecoutent": False,   # les morts entendent les vivants (sans être entendus)
 }
+JOUEURS_MAX = 24             # sécurité : le lien du salon est public, on ne laisse pas remplir la liste
 PORTEE_MAX = 60.0            # la carte fait ~120 m : au-delà, autant passer en mode "tous"
 
 
@@ -116,6 +117,10 @@ class Controle:
             nom = " ".join(str(commande.get("nom", "")).split())
             if not nom or len(nom) > 32:
                 return "nom vide ou trop long (32 caractères max)"
+            with self.verrou:
+                plein = self._vrai_nom(nom) is None and len(self.joueurs) >= JOUEURS_MAX
+            if plein:
+                return f"trop de joueurs ({JOUEURS_MAX} au plus) : supprime ceux qui ne jouent pas"
         elif action == "son":
             with self.verrou:
                 _, erreur = verifier_son(commande, self.son)
@@ -167,6 +172,9 @@ class Controle:
                     messages.append(f"{nom} : {commande['valeur']}")
                 elif action == "ajouter":
                     nom = self._ajouter(commande["nom"])
+                    if nom is None:
+                        messages.append(f"Pas ajouté : déjà {JOUEURS_MAX} joueurs")
+                        continue
                     if placer_libre:
                         placer_libre(nom, 0.5, 0.5)
                     messages.append(f"Joueur ajouté : {nom}")
@@ -293,11 +301,13 @@ class Controle:
         cle = nom_normalise(nom or "")
         return next((j for j in self.joueurs if nom_normalise(j) == cle), None)
 
-    def _ajouter(self, nom: str) -> str:
+    def _ajouter(self, nom: str) -> str | None:
         nom = " ".join(str(nom).split())
         existant = self._vrai_nom(nom)
         if existant:
             return existant
+        if len(self.joueurs) >= JOUEURS_MAX:
+            return None
         self.joueurs.append(nom)
         self.etats.setdefault(nom, "vivant")
         return nom

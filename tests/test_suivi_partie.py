@@ -84,6 +84,11 @@ class TestPartieSimulee(unittest.TestCase):
         scores = [partie(g, n=6) for g in range(4)]
         self.assertGreater(sum(scores) / len(scores), 0.90, scores)
 
+    def test_huit_joueurs(self):
+        """Partie à 8 (minimum visé) : mesuré 99,8 % en moyenne."""
+        scores = [partie(g, n=8) for g in range(4)]
+        self.assertGreater(sum(scores) / len(scores), 0.95, scores)
+
     def test_le_portrait_aide(self):
         avec = sum(partie(g, n=6) for g in range(4))
         sans = sum(partie(g, n=6, portraits=False) for g in range(4))

@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Prêt pour 8 joueurs et plus, plus de sécurités
+  time="5 décembre 2026" type=important
+
+  Testé à 8 dans le salon (chacun relié aux 7 autres, 0 perte). Le débit de chaque voix s'adapte au nombre de joueurs, un limiteur évite que le son sature quand tout le monde parle, et les connexions coupées se relancent toutes seules. Code de salon optionnel (`--code`), limites contre le remplissage du salon, et un navigateur figé ne bloque plus rien. L'observateur ne s'arrête plus sur une erreur imprévue. Panneau : liste des joueurs remontée, compteur, bouton « Nouvelle manche ». 174 tests.
+
 - Joueurs dans un cône de vision retrouvés
   time="5 décembre 2026" type=important
 

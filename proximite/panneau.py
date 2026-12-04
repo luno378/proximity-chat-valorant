@@ -206,6 +206,14 @@ PAGE = r"""<!doctype html>
       </div>
     </section>
     <section class="bloc">
+      <h2>Joueurs <span id="compte" class="details"></span></h2>
+      <div id="joueurs"></div>
+      <button id="tous-vivants" class="petit" hidden>Nouvelle manche : tout le monde vivant</button>
+      <form id="ajout"><input id="nouveau" placeholder="Ajouter un joueur" maxlength="32"><button>Ajouter</button></form>
+      <div id="alertes"></div>
+      <div id="message"></div>
+    </section>
+    <section class="bloc">
       <h2>Son de proximité</h2>
       <div class="reglage">
         <label for="portee">Portée (plus rien au-delà) <b id="v-portee"></b></label>
@@ -227,13 +235,6 @@ PAGE = r"""<!doctype html>
       <label class="case"><input type="checkbox" id="morts_entre_eux">Les morts s'entendent entre eux</label>
       <label class="case"><input type="checkbox" id="morts_ecoutent">Les morts entendent les vivants (sans être entendus)</label>
       <div class="details" style="margin-top:8px">Pour le salon vocal (lien). La carte fait environ 120 m de large.</div>
-    </section>
-    <section class="bloc">
-      <h2>Joueurs</h2>
-      <div id="joueurs"></div>
-      <form id="ajout"><input id="nouveau" placeholder="Ajouter un joueur" maxlength="32"><button>Ajouter</button></form>
-      <div id="alertes"></div>
-      <div id="message"></div>
     </section>
   </div>
 </main>
@@ -282,12 +283,22 @@ function ligneJoueur(j, etat) {
   return div;
 }
 
+$("tous-vivants").onclick = async () => {   // nouvelle manche : un clic au lieu d'un par joueur
+  for (const [nom, e] of Object.entries((dernier || {}).etats || {})) {
+    if (e === "mort") await commande({ action: "etat", nom, valeur: "vivant" });
+  }
+};
+
 function afficher(etat) {
   if (!etat) return;
   $("info").textContent = etat.info || "";
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("actif", b.dataset.mode === etat.mode));
   const liste = $("joueurs"); liste.replaceChildren();
   (etat.liste || []).forEach((j) => liste.append(ligneJoueur(j, etat)));
+  const tous = etat.liste || [], morts = tous.filter((j) => etat.etats[j.nom] === "mort");
+  $("compte").textContent = tous.length ? `(${tous.length} · ${tous.filter((j) => j.connecte).length} connectés · `
+    + `${tous.filter((j) => j.vu).length} vus${morts.length ? ` · ${morts.length} morts` : ""})` : "";
+  $("tous-vivants").hidden = !morts.length;
   // Après un placement réussi : on passe au prochain joueur pas encore placé
   if (placeSuivant && etat.liste) {
     const place = etat.liste.find((j) => j.nom === placeSuivant);

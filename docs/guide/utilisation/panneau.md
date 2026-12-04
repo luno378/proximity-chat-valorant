@@ -46,6 +46,8 @@ Pour chaque joueur, le panneau affiche :
 
 Boutons : **Mort / Ranimer**, **Replacer**. En bas : **Ajouter un joueur** arrivé en cours de route.
 
+À côté du titre **Joueurs**, un compteur résume la partie (`9 · 7 connectés · 9 vus · 2 morts`). Dès qu'un joueur est mort, le bouton **Nouvelle manche : tout le monde vivant** apparaît : un clic ranime tout le monde d'un coup. La liste des joueurs est juste sous **Mode**, pour l'avoir sous la main à 8 ou plus.
+
 ::: tip Supprimer un joueur
 Le bouton **✕** au bout de sa ligne l'enlève de la liste (une faute de frappe, un joueur parti…). **Replacer** ne fait qu'oublier sa position sur la carte. Si ce joueur est encore dans le salon vocal, il revient dans la liste la prochaine fois qu'il rejoint.
 :::

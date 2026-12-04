@@ -421,3 +421,18 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Essai raté : exclure le cône des pixels vifs de l'anneau -> perd les icônes cyan (leur pointe
   a la couleur du cône). Reste : 1 fausse icône (lettres dans un cône rouge) sur les captures de
   test ; 0 sur 104 images live, 208/208 vraies icônes. **159 tests**.
+
+## 8 joueurs et sécurités (5 décembre 2026)
+
+- Observateur : chaque capture dans try/except -> Erreurs (affiche une fois avec la trace, puis
+  « répétée N fois » toutes les 100, « ça remarche »). Grande carte : plus de image_complete inutile.
+  Sauvegarde du modèle : protégée, pas de nouvel essai à chaque capture si elle rate.
+- Controle.JOUEURS_MAX = 24. Salon : FILE_MAX 400 (file pleine = déconnecté, la page se reconnecte),
+  POSITIONS_RETARD 20, socket timeout 20 s sur le flux, ARRIVEES_PAR_MINUTE 40, « salon plein »
+  vérifié avant d'ajouter au panneau. --code (compare_digest ; /noms vide sans code ; lien ?code=).
+- Page : debitEnvoi() 96k (<=3 pairs) / 64k (<=6) / 48k ; DynamicsCompressor (-6 dB, ratio 20) ;
+  surveillerConnexions : 8 s pas connecté -> restartIce (initiateur), après 4 -> pair refait avec
+  « neuf » (l'autre refait le sien). Liste triée (entendus puis distance), pas pendant un glisser.
+- Test réel : 8 onglets (#bip) répartis sur 127.0.0.1 et localhost (Chrome : 6 connexions HTTP/1.1
+  par hôte, les flux SSE les prennent toutes ; pas un souci pour les vrais joueurs en https/HTTP2).
+  7 pairs connectés, 0 perte, 48 kbit/s. Suivi simulé : 8 joueurs 99,8 %, 10 : 99,9 %. **174 tests**.

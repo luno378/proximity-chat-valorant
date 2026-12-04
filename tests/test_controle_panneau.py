@@ -143,6 +143,34 @@ class TestClicReessaye(unittest.TestCase):
         self.assertIn("Pas d'icône", messages[0])
 
 
+class TestLimiteJoueurs(unittest.TestCase):
+    def test_pas_plus_de_joueurs_max(self):
+        from proximite.controle import JOUEURS_MAX
+        controle = Controle([f"J{k}" for k in range(JOUEURS_MAX)])
+        self.assertIn("trop de joueurs", controle.envoyer({"action": "ajouter", "nom": "Encore un"}))
+        self.assertIsNone(controle.envoyer({"action": "ajouter", "nom": "J3"}))   # déjà là : pas d'erreur
+        self.assertEqual(len(controle.instantane()["joueurs"]), JOUEURS_MAX)
+
+
+class TestErreursObservateur(unittest.TestCase):
+    """Une erreur pendant une capture est affichée une fois, et la partie continue."""
+
+    def test_affichee_une_fois_puis_ok(self):
+        from observateur import Erreurs
+        lignes = []
+        erreurs = Erreurs(lignes.append)
+        for _ in range(7):
+            try:
+                raise ValueError("couleurs.json abîmé")
+            except ValueError as e:
+                erreurs.signaler(e)
+        self.assertEqual(len(lignes), 1)
+        self.assertIn("ValueError: couleurs.json abîmé", lignes[0])
+        erreurs.ok()
+        self.assertIn("ça remarche après 7", lignes[-1])
+        self.assertEqual(erreurs.suite, 0)
+
+
 class TestSupprimer(unittest.TestCase):
     def test_supprimer_un_joueur(self):
         c = Controle(["Alice", "Bob"])

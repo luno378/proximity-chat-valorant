@@ -18,8 +18,10 @@ import collections
 import math
 import socket
 import time
+import traceback
 
 import cv2
+import numpy as np
 
 from proximite.capture import SourceImage, lire_image, source_jeu
 from proximite.config import (FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference,
@@ -121,6 +123,30 @@ def adresse_locale() -> str:
             return "127.0.0.1"
 
 
+class Erreurs:
+    """Une erreur imprévue pendant une capture : on l'affiche (une fois) et on continue."""
+
+    def __init__(self, sortie=print):
+        self.vues = set()
+        self.suite = 0
+        self.sortie = sortie
+
+    def signaler(self, erreur: Exception) -> None:
+        self.suite += 1
+        cle = (type(erreur).__name__, str(erreur)[:200])
+        if cle not in self.vues:
+            self.vues.add(cle)
+            self.sortie("ERREUR (le programme continue) : " + "".join(
+                traceback.format_exception(type(erreur), erreur, erreur.__traceback__)).rstrip())
+        elif self.suite % 100 == 0:
+            self.sortie(f"ERREUR répétée {self.suite} fois de suite : {cle[0]}: {cle[1]}")
+
+    def ok(self) -> None:
+        if self.suite >= 5:
+            self.sortie(f"OK : ça remarche après {self.suite} capture(s) en erreur.")
+        self.suite = 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Proximity chat : côté observateur")
     parser.add_argument("--map", required=True, help="nom de la map calibrée")
@@ -138,6 +164,9 @@ def main():
                         help="ouvrir le salon vocal sur Internet (Tailscale Funnel) : un lien pour les joueurs")
     parser.add_argument("--fenetre", action="store_true", help="afficher aussi la fenêtre OpenCV")
     parser.add_argument("--image", help="(test) une capture fixe au lieu de l'écran")
+    parser.add_argument("--code", default=None,
+                        help="code secret du salon vocal (conseillé avec --internet) : il est mis dans le "
+                             "lien des joueurs, les autres ne peuvent pas entrer")
     parser.add_argument("--ecran-entier", action="store_true",
                         help="capturer tout l'écran au lieu de la seule fenêtre Valorant")
     args = parser.parse_args()
@@ -162,7 +191,7 @@ def main():
         zone.get("ecran", 1), zone.get("resolution"), args.ecran_entier)
     serveur = ServeurPositions(args.port)
     panneau = Panneau(controle, args.panneau, args.panneau_public)
-    salon = SalonVocal(controle, args.voix)
+    salon = SalonVocal(controle, args.voix, code=args.code)
     suivi = Suivi()
     lissage = Lissage(force=0.6, oubli=OUBLI_DIFFUSION)
     interface = Interface(controle, suivi) if args.fenetre else None
@@ -177,72 +206,80 @@ def main():
     periode = 1.0 / args.frequence
     premiere, derniere_sauvegarde = True, time.perf_counter()
     detections = []
+    erreurs = Erreurs()
+    vue, info = np.zeros((h_ref, l_ref, 3), np.uint8), "démarrage…"
     evenements = collections.deque(maxlen=8)   # derniers messages, affichés dans le panneau
     try:
         while True:
             debut = time.perf_counter()
-            croix = []
-            for message in controle.traiter(suivi, detections):
-                print(message)
-                evenements.append({"t": time.time(), "texte": message})
-            image = source.image_complete()
-            if args.grande_carte:
-                # La grande carte ne bouge pas : la zone calibrée suffit, pas de recherche
-                zone_trouvee, score = zone, 1.0
-            elif args.rotation:
-                zone_trouvee, score = (localisateur.chercher_rotation(image, zone) if premiere
-                                       else localisateur.suivre_rotation(image, zone))
-            else:
-                zone_trouvee, score = localisateur.localiser(
-                    image, zone, marge=0.3 if premiere else 0.15, echelles=ECHELLE_DIRECT)
-
-            if score >= SCORE_MINIMUM:
-                zone, premiere = zone_trouvee, False
-                minimap = source.minimap(zone)
-                if minimap.shape[:2] != (h_ref, l_ref):
-                    minimap = cv2.resize(minimap, (l_ref, h_ref))
+            try:
+                croix = []
+                for message in controle.traiter(suivi, detections):
+                    print(message)
+                    evenements.append({"t": time.time(), "texte": message})
+                # Grande carte : la zone est fixe, on ne capture que la carte (pas tout l'écran)
+                image = None if args.grande_carte else source.image_complete()
                 if args.grande_carte:
-                    sol_grande.ajouter(minimap)
-                    if sol_grande.nombre % 20 == 0:   # la zone change peu : recalculée de temps en temps
-                        zone_grande = zone_carte(sol_grande)
-                    detections = detecter_cercles(minimap, charger_couleurs()[0], zone_grande)
+                    # La grande carte ne bouge pas : la zone calibrée suffit, pas de recherche
+                    zone_trouvee, score = zone, 1.0
+                elif args.rotation:
+                    zone_trouvee, score = (localisateur.chercher_rotation(image, zone) if premiere
+                                           else localisateur.suivre_rotation(image, zone))
                 else:
-                    modele.ajouter(minimap)
-                    detections = detecter_joueurs(minimap, modele, *charger_couleurs())
-                vus = suivi.mettre_a_jour(detections)
-                texte = f"{len(detections)} icône(s) sur la carte"
-                if args.grande_carte:
-                    croix = detecter_morts(minimap)
-                    for message in controle.morts_vues(croix, suivi.pistes, vus):
-                        print(message)
-                        evenements.append({"t": time.time(), "texte": message})
-            else:
-                # Carte introuvable (écran de chargement, menu...) : on ne bouge personne
-                minimap = source.minimap(zone)
-                if minimap.shape[:2] != (h_ref, l_ref):
-                    minimap = cv2.resize(minimap, (l_ref, h_ref))
-                detections, vus = [], {}
-                texte = f"carte introuvable (ressemblance {score:.2f})"
+                    zone_trouvee, score = localisateur.localiser(
+                        image, zone, marge=0.3 if premiere else 0.15, echelles=ECHELLE_DIRECT)
 
-            # Vus + cachés sous un autre + perdus depuis peu (« pas loin ») : tous gardent une position
-            positions, loin = controle.appliquer(lissage.mettre_a_jour(suivi.positions_estimees()))
-            serveur.diffuser(positions, loin)
-            salon.diffuser(positions, loin, suivi.directions())
-            etat = controle.instantane()
-            vue = vue_annotee(minimap, detections + croix, vus, etat["etats"],
-                              suivi.positions_estimees(), suivi.sans_nom)
-            connectes = serveur.noms_connectes() + salon.noms_connectes()
-            info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
-                    f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")
-            panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements,
-                                                   {**serveur.etats_mumble(), **salon.etats()}))
-
-            if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
-                if args.grande_carte:
-                    sol_grande.sauver(chemin_zone)
+                if score >= SCORE_MINIMUM:
+                    zone, premiere = zone_trouvee, False
+                    minimap = source.minimap(zone)
+                    if minimap.shape[:2] != (h_ref, l_ref):
+                        minimap = cv2.resize(minimap, (l_ref, h_ref))
+                    if args.grande_carte:
+                        sol_grande.ajouter(minimap)
+                        if sol_grande.nombre % 20 == 0:   # la zone change peu : recalculée de temps en temps
+                            zone_grande = zone_carte(sol_grande)
+                        detections = detecter_cercles(minimap, charger_couleurs()[0], zone_grande)
+                    else:
+                        modele.ajouter(minimap)
+                        detections = detecter_joueurs(minimap, modele, *charger_couleurs())
+                    vus = suivi.mettre_a_jour(detections)
+                    texte = f"{len(detections)} icône(s) sur la carte"
+                    if args.grande_carte:
+                        croix = detecter_morts(minimap)
+                        for message in controle.morts_vues(croix, suivi.pistes, vus):
+                            print(message)
+                            evenements.append({"t": time.time(), "texte": message})
                 else:
-                    modele.sauver(chemin_modele)
-                derniere_sauvegarde = time.perf_counter()
+                    # Carte introuvable (écran de chargement, menu...) : on ne bouge personne
+                    minimap = source.minimap(zone)
+                    if minimap.shape[:2] != (h_ref, l_ref):
+                        minimap = cv2.resize(minimap, (l_ref, h_ref))
+                    detections, vus = [], {}
+                    texte = f"carte introuvable (ressemblance {score:.2f})"
+
+                # Vus + cachés sous un autre + perdus depuis peu (« pas loin ») : tous gardent une position
+                positions, loin = controle.appliquer(lissage.mettre_a_jour(suivi.positions_estimees()))
+                serveur.diffuser(positions, loin)
+                salon.diffuser(positions, loin, suivi.directions())
+                etat = controle.instantane()
+                vue = vue_annotee(minimap, detections + croix, vus, etat["etats"],
+                                  suivi.positions_estimees(), suivi.sans_nom)
+                connectes = serveur.noms_connectes() + salon.noms_connectes()
+                info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
+                        f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")
+                panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements,
+                                                       {**serveur.etats_mumble(), **salon.etats()}))
+
+                if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
+                    derniere_sauvegarde = time.perf_counter()   # avant : si ça rate, on ne réessaie pas à chaque capture
+                    if args.grande_carte:
+                        sol_grande.sauver(chemin_zone)
+                    else:
+                        modele.sauver(chemin_modele)
+            except Exception as erreur:   # une capture ratée ne doit jamais arrêter la partie
+                erreurs.signaler(erreur)
+            else:
+                erreurs.ok()
             reste = max(0.001, periode - (time.perf_counter() - debut))
             if interface:
                 interface.afficher(vue, info)
@@ -254,10 +291,13 @@ def main():
         print("Arrêt.")
     finally:
         if not args.image:
-            if args.grande_carte:
-                sol_grande.sauver(chemin_zone)
-            else:
-                modele.sauver(chemin_modele)
+            try:
+                if args.grande_carte:
+                    sol_grande.sauver(chemin_zone)
+                else:
+                    modele.sauver(chemin_modele)
+            except OSError as erreur:   # disque plein, fichier verrouillé (OneDrive)... pas grave
+                print(f"Modèle pas sauvé ({erreur}).")
         serveur.fermer()
         salon.fermer()
         panneau.fermer()

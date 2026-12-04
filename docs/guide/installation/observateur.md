@@ -113,6 +113,16 @@ Les joueurs n'ont **rien à installer** : ils ouvrent un lien, choisissent leur 
 
 :::
 
+::: tip Conseillé : un code pour le salon
+Le lien est public : quelqu'un qui le trouve pourrait entrer et vous écouter. Ajoute `--code` avec un mot de ton choix :
+
+```powershell
+python observateur.py --map breeze --grande-carte --internet --code banane42
+```
+
+La console affiche alors un lien qui **contient le code** (`https://…ts.net/?code=banane42`) : envoie ce lien-là, les joueurs n'ont rien à taper (la page retient le code). Sans le code, la page n'affiche même pas la liste des noms.
+:::
+
 ::: info À savoir
 - Le **panneau de contrôle** reste privé : seul le salon vocal est sur Internet.
 - Un joueur qui rejoint avec un nom inconnu est **ajouté** au panneau : place-le d'un clic.
@@ -120,7 +130,9 @@ Les joueurs n'ont **rien à installer** : ils ouvrent un lien, choisissent leur 
 - Avec `--grande-carte`, le programme **apprend où est la carte** pendant la première minute (20 captures) : la grande carte est transparente, et le jeu vu à travers (fleurs, arme, décor) faisait parfois apparaître de faux joueurs. Ensuite, tout ce qui est hors de la carte est ignoré. Les joueurs dans un cône de vision ou sur le spawn (sol turquoise ou rose au lieu de gris) sont bien trouvés. Ce qui est appris est gardé pour les parties suivantes (`data/maps/<map>/zone_grande_carte_v2.npz`) ; supprime ce fichier si tu changes de résolution ou de calibration.
 - Avec `--grande-carte`, le programme reconnaît chaque joueur au **portrait de son agent** : place chaque joueur **une fois** en début de partie, il le retrouve ensuite tout seul, même après une nouvelle manche. Sur la carte du panneau, un nom suivi de **?** (en gris) = joueur pas vu en ce moment, gardé à sa position estimée ; un **?** seul = icône à qui personne n'est attribué (joueur pas encore placé, ou fausse icône).
 - La **portée**, la façon dont le son baisse et ce qu'entendent les morts se règlent dans le panneau, bloc **[Son de proximité](../utilisation/panneau/#son-de-proximite)**. Chaque joueur règle lui-même son micro, ses touches et le volume de chacun.
-- Jusqu'à une **dizaine de joueurs** : au-delà, chaque PC envoie sa voix à trop de monde.
+- Prévu pour **8 joueurs et plus** (testé à 8 : chacun relié aux 7 autres, 0 perte). Chaque PC envoie une copie de sa voix à chaque joueur : à partir de 7 joueurs, chaque copie passe à 48 kbit/s (toujours très clair) pour ne pas saturer la connexion. Il faut environ 0,5 Mbit/s d'envoi par joueur à 8, 0,8 Mbit/s à 16.
+- Limites de sécurité : **16** joueurs dans le salon, **24** dans la liste du panneau, 40 connexions par minute au plus.
+- Si l'observateur rencontre une erreur imprévue pendant une capture, il l'affiche **une fois** (`ERREUR (le programme continue)`) et continue : la partie ne s'arrête pas. Envoie-moi ce message s'il apparaît.
 - Pour essayer seul : `python simulateur.py --joueurs Alice,Bob`, puis ouvre `http://127.0.0.1:8090/#bip` dans deux onglets (`#bip` remplace le micro par un son).
 :::
 

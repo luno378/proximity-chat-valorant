@@ -184,3 +184,61 @@ class TestFunnel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSecurites(TestSalonVocal):
+    """Lien public : code du salon, limites, navigateur figé."""
+
+    def test_code_du_salon(self):
+        self.salon.fermer()
+        self.salon = SalonVocal(self.controle, port_libre(), code="banane42")
+        self.assertEqual(self.requete("GET", "/noms"), (200, {"noms": [], "code": True}))
+        self.assertEqual(self.requete("GET", "/noms?code=banane42")[1]["noms"], ["Alice", "Bob"])
+        code, r = self.requete("POST", "/rejoindre", {"nom": "Alice"})
+        self.assertEqual(code, 403)
+        code, r = self.requete("POST", "/rejoindre", {"nom": "Alice", "code": "faux"})
+        self.assertEqual(code, 403)
+        code, r = self.requete("POST", "/rejoindre", {"nom": "Inconnu", "code": "pas le bon"})
+        self.assertNotIn("Inconnu", self.controle.instantane()["joueurs"])   # pas ajouté au panneau
+        code, r = self.requete("POST", "/rejoindre", {"nom": "Alice", "code": "banane42"})
+        self.assertEqual(code, 200, r)
+
+    def test_salon_plein_n_ajoute_pas_au_panneau(self):
+        import proximite.salon_vocal as sv
+        ancien, sv.JOUEURS_MAX = sv.JOUEURS_MAX, 2
+        try:
+            self.entrer("Alice")
+            self.entrer("Bob")
+            code, r = self.requete("POST", "/rejoindre", {"nom": "Charlie"})
+            self.assertEqual(code, 503)
+            self.assertNotIn("Charlie", self.controle.instantane()["joueurs"])
+        finally:
+            sv.JOUEURS_MAX = ancien
+
+    def test_trop_d_arrivees_d_un_coup(self):
+        import proximite.salon_vocal as sv
+        codes = [self.requete("POST", "/rejoindre", {"nom": f"J{k % 10}"})[0]
+                 for k in range(sv.ARRIVEES_PAR_MINUTE + 3)]
+        self.assertEqual(codes[-1], 429)
+        self.assertEqual(codes.count(200), sv.ARRIVEES_PAR_MINUTE)
+
+    def test_navigateur_fige_deconnecte(self):
+        """Un joueur qui ne lit plus son flux : sa file se remplit, il est retiré (pas de fuite mémoire)."""
+        import proximite.salon_vocal as sv
+        code, r = self.requete("POST", "/rejoindre", {"nom": "Alice"})   # flux jamais lu
+        participant = self.salon.participants[r["id"]]
+        participant.flux_ouvert = True
+        for _ in range(sv.FILE_MAX + 5):
+            self.salon.relayer(r["id"], r["id"], {"x": 1})
+        self.assertNotIn(r["id"], self.salon.participants)
+        self.assertLessEqual(participant.file.qsize(), sv.FILE_MAX)
+
+    def test_positions_sautees_si_en_retard(self):
+        import proximite.salon_vocal as sv
+        code, r = self.requete("POST", "/rejoindre", {"nom": "Alice"})
+        participant = self.salon.participants[r["id"]]
+        participant.flux_ouvert = True
+        for _ in range(100):
+            self.salon.diffuser({"Alice": (0.5, 0.5)})
+        self.assertLessEqual(participant.file.qsize(), sv.POSITIONS_RETARD)
+        self.assertIn(r["id"], self.salon.participants)   # en retard, pas déconnecté
