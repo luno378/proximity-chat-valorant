@@ -17,6 +17,12 @@ cd "C:\Users\TonNom\Desktop\chat proximité valorant"
 Si tu as installé les paquets dans un **`.venv`**, remplace `python` par `.\.venv\Scripts\python.exe` dans toutes les commandes. → [Côté observateur](./installation/observateur/)
 :::
 
+::: tip Le plus simple : le lien
+Plus besoin de Mumble : lance l'observateur avec `--internet` et envoie le lien affiché aux joueurs. Ils l'ouvrent, choisissent leur nom, autorisent le micro. → [Le lien pour les joueurs](./installation/observateur/#le-lien-pour-les-joueurs-salon-vocal)
+
+Les étapes ci-dessous sont celles de la méthode **Mumble**.
+:::
+
 ::: steps
 
 1. **Un serveur Mumble pour le groupe**

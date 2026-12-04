@@ -81,6 +81,42 @@ Puis ouvre le **[panneau de contrôle](../utilisation/panneau/)** : **http://127
 Au premier lancement, Windows demande d'autoriser Python sur le réseau : accepte pour les **réseaux privés**. Sinon, les joueurs ne pourront pas se connecter.
 :::
 
+## Le lien pour les joueurs (salon vocal) <Badge type="tip" text="nouveau" />
+
+Les joueurs n'ont **rien à installer** : ils ouvrent un lien, choisissent leur nom et autorisent le micro. La voix va directement d'un navigateur à l'autre ; ton PC sert la page et envoie les positions. Il faut **Tailscale** sur ton PC (gratuit), pour donner à la page une adresse https sur Internet (sans https, les navigateurs refusent le micro).
+
+::: steps
+
+1. **Installe et connecte Tailscale (une fois)**
+
+   ```powershell
+   winget install --id Tailscale.Tailscale -e
+   ```
+
+   Puis icône Tailscale près de l'horloge → **Log in**.
+
+2. **Lance l'observateur avec `--internet`**
+
+   ```powershell
+   python observateur.py --map breeze --joueurs Alice,Bob,Chloe --grande-carte --internet
+   ```
+
+   La première fois, Tailscale affiche un lien **« Funnel is not enabled »** : ouvre-le, active **Funnel**, puis relance la commande.
+
+3. **Envoie le lien aux joueurs**
+
+   La console affiche `Salon vocal sur Internet : https://ton-pc.xxxx.ts.net/`. C'est ce lien que tu leur envoies (Discord…). Il reste le même d'une partie à l'autre.
+
+:::
+
+::: info À savoir
+- Le **panneau de contrôle** reste privé : seul le salon vocal est sur Internet.
+- Un joueur qui rejoint avec un nom inconnu est **ajouté** au panneau : place-le d'un clic.
+- Mort, modes *Tout le monde* et *Silence* : comme avec Mumble.
+- Jusqu'à une **dizaine de joueurs** : au-delà, chaque PC envoie sa voix à trop de monde.
+- Pour essayer seul : `python simulateur.py --joueurs Alice,Bob`, puis ouvre `http://127.0.0.1:8090/#bip` dans deux onglets (`#bip` remplace le micro par un son).
+:::
+
 ## Mode grande carte (touche M) <Badge type="tip" text="nouveau" />
 
 Au lieu de la petite minimap, l'observateur peut laisser la **grande carte ouverte** (touche **M**) : les icônes sont plus grosses et la carte ne tourne jamais.

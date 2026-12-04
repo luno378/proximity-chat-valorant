@@ -3,18 +3,54 @@ title: Côté joueur
 permalink: /guide/installation/joueur/
 ---
 
-Tu veux juste **jouer et entendre les autres selon la distance** ? Cette page est pour toi. Pas besoin de savoir coder : **deux fichiers à double-cliquer** sur un PC Windows, et c'est tout. Mumble et Python s'installent tout seuls si besoin.
+Tu veux juste **jouer et entendre les autres selon la distance** ? Cette page est pour toi.
 
-:::: card-grid
-::: card title="10 minutes" icon="noto:stopwatch"
-La première fois seulement. Ensuite, un double-clic par partie.
-:::
-::: card title="Un casque" icon="noto:headphone"
-Obligatoire : la voix vient de gauche ou de droite, et sans casque ça fait de l'écho.
-:::
-::::
+## Avec le lien (le plus simple) <Badge type="tip" text="nouveau" />
 
-## Ce que l'observateur t'envoie
+**Rien à installer.** L'observateur t'envoie un lien, tu l'ouvres dans ton navigateur (Chrome, Edge, Firefox…), et c'est parti.
+
+::: steps
+
+1. **Ouvre le lien de l'observateur**
+
+   Il ressemble à `https://son-pc.xxxx.ts.net/`. Un **casque** est obligatoire : sans casque, les autres s'entendent en écho.
+
+2. **Choisis ton nom et clique sur « Rejoindre »**
+
+   Prends ton nom dans la liste (c'est celui que l'observateur a mis pour toi).
+
+3. **Autorise le micro**
+
+   Le navigateur demande « Autoriser le micro ? » : clique **Autoriser**. La barre jaune « Ton micro » bouge quand tu parles.
+
+4. **Laisse l'onglet ouvert et lance Valorant**
+
+   Tu peux réduire le navigateur. Pendant la partie, tu entends les autres **plus fort quand ils sont près de toi**, et plus du tout au-delà de 6 m.
+
+:::
+
+::: tip C'est bon quand…
+- en haut : **« Vu sur la carte ✔ »** (sinon, l'observateur doit encore te placer) ;
+- dans **Joueurs** : une pastille **verte** devant chaque nom, avec la distance et une barre de volume.
+:::
+
+::: details « Micro refusé ou introuvable »
+Clique sur l'icône à gauche de l'adresse (cadenas ou réglages) → **Micro : Autoriser**, puis recharge la page. Vérifie aussi que ton micro est bien branché.
+:::
+
+::: details Un joueur reste sur « connexion… » ou « connexion impossible »
+La voix va directement de ton PC au sien. Certains réseaux très fermés (réseau d'école, d'entreprise, certains partages de connexion 4G) l'empêchent. Essaie un autre réseau (la box de chez toi).
+:::
+
+::: details « L'observateur ne répond pas »
+Son programme est arrêté ou la carte n'est plus lue : personne ne s'entend tant que ça dure. Préviens-le.
+:::
+
+## Avec Mumble (autre méthode)
+
+Si ton groupe utilise Mumble plutôt que le lien : deux fichiers à double-cliquer sur un PC Windows. Mumble et Python s'installent tout seuls si besoin.
+
+### Ce que l'observateur t'envoie
 
 Avant de commencer, demande à celui qui fait l'observateur :
 
@@ -24,7 +60,7 @@ Avant de commencer, demande à celui qui fait l'observateur :
 | **Son adresse** | `192.168.1.20` |
 | **Ton nom de joueur**, tel qu'il l'a écrit | `Bob` |
 
-## Installation (une seule fois)
+### Installation (une seule fois)
 
 ::: steps
 
@@ -94,7 +130,7 @@ Avant de commencer, demande à celui qui fait l'observateur :
 - le journal de Mumble (le grand cadre de texte) affiche **« Link linked »**.
 :::
 
-## À chaque partie
+### À chaque partie
 
 ::: steps
 
@@ -114,7 +150,7 @@ Avant de commencer, demande à celui qui fait l'observateur :
 
 L'adresse de l'observateur a changé, ou tu changes de nom ? Relance **`INSTALLER_JOUEUR.bat`** : il propose tes anciennes réponses, change juste ce qu'il faut.
 
-## Si ça ne marche pas
+### Si ça ne marche pas
 
 ::: details La fenêtre affiche « NON connecté »
 Le programme de l'observateur ne répond pas.
@@ -140,7 +176,7 @@ Le plugin Link n'est pas relié. Vérifie que la fenêtre noire est ouverte et a
 
 D'autres soucis : [Dépannage](../depannage/).
 
-## Méthode à la main (sans les fichiers .bat)
+### Méthode à la main (sans les fichiers .bat)
 
 ::: details Pour ceux qui préfèrent tout régler eux-mêmes
 1. Installe **Mumble** ([mumble.info](https://www.mumble.info)) et **Python 3** ([python.org](https://www.python.org), coche **« Add python.exe to PATH »**).
@@ -155,7 +191,7 @@ D'autres soucis : [Dépannage](../depannage/).
    ```
 :::
 
-## Les options de joueur.py
+### Les options de joueur.py
 
 Pour les curieux. Sans option, `joueur.py` reprend ce que `INSTALLER_JOUEUR.bat` a retenu (fichier `joueur_reglages.json`).
 

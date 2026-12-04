@@ -334,3 +334,18 @@ Tes 5 nouvelles captures (luno rouge, Luxryc cyan ; un mort sur la 3e) sont dans
 
 (Correction : toutes ces captures sont en **mode observateur**, pas en vue joueur. L'anneau
 jaune est celui du joueur que l'observateur suit. La vérification en observateur est donc faite.)
+
+## Salon vocal dans le navigateur (plus besoin de Mumble chez les joueurs)
+`proximite/salon_vocal.py` : l'observateur (et le simulateur) sert une page sur le port 8090.
+Le joueur ouvre le lien, choisit son nom, autorise le micro. La voix va d'un navigateur à
+l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/droite.
+
+- `--internet` : ouvre la page sur Internet avec Tailscale Funnel (lien https stable).
+  À activer une fois sur le compte Tailscale (lien affiché la première fois).
+- Vérifié dans le navigateur avec deux onglets (son de test `#bip`) : connexion, son à 1,2 m,
+  moitié à 4 m, rien à 8 m, rien quand le joueur est mort, oreille droite plus forte quand
+  l'autre est à droite, départ et retour après rechargement.
+- Pas encore testé : entre deux vrais PC sur Internet (Funnel pas encore activé).
+- Limites : une dizaine de joueurs ; réseaux très fermés (école, entreprise) parfois bloqués.
+
+**130 tests**, tous verts.

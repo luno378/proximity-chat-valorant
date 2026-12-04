@@ -7,7 +7,7 @@ config:
     hero:
       name: Proximity Chat
       tagline: pour Valorant
-      text: "Entends tes amis plus fort quand ils sont près de toi sur la carte, et plus du tout quand ils sont loin. Avec Mumble."
+      text: "Entends tes amis plus fort quand ils sont près de toi sur la carte, et plus du tout quand ils sont loin. Les joueurs ouvrent juste un lien."
       actions:
         - theme: brand
           text: "Démarrage rapide"
@@ -24,10 +24,10 @@ config:
     features:
       - title: Son positionnel
         icon: noto:speaker-high-volume
-        details: "Le volume baisse avec la distance, et la voix arrive à gauche ou à droite. C'est Mumble qui s'en charge, grâce au plugin Link."
-      - title: Deux double-clics pour les joueurs
+        details: "Le volume baisse avec la distance, et la voix arrive à gauche ou à droite. Le navigateur s'en charge (ou Mumble, avec le plugin Link)."
+      - title: Rien à installer pour les joueurs
         icon: noto:video-game
-        details: "INSTALLER_JOUEUR.bat installe et règle Mumble tout seul. Ensuite, LANCER_JOUEUR.bat à chaque partie."
+        details: "Un lien, son nom, « Autoriser le micro » : c'est tout. La voix passe directement d'un navigateur à l'autre. Mumble reste possible."
       - title: Lecture de la minimap
         icon: noto:world-map
         details: "Un PC en mode observateur lit la minimap plusieurs fois par seconde et retrouve chaque joueur, même si la carte tourne."
@@ -39,5 +39,5 @@ config:
         details: "Le simulateur remplace la partie : on déplace les joueurs à la souris pour vérifier que Mumble est bien réglé."
       - title: Solide
         icon: noto:shield
-        details: "106 tests automatiques. Coupure réseau, fichier abîmé, faute de frappe dans un nom… tout a été testé."
+        details: "130 tests automatiques. Coupure réseau, fichier abîmé, faute de frappe dans un nom… tout a été testé."
 ---

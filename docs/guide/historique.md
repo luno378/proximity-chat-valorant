@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Salon vocal dans le navigateur
+  time="4 décembre 2026" type=important
+
+  Les joueurs n'installent plus rien : un lien (Tailscale Funnel), leur nom, le micro. Volume selon la distance et gauche/droite dans le navigateur, morts et modes respectés. `--internet` pour l'observateur. 130 tests.
+
 - Jouer chacun chez soi avec Tailscale
   time="4 décembre 2026" type=success
 
