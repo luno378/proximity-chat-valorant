@@ -75,6 +75,14 @@ La page a pris un autre micro que le tien (souvent celui de la webcam, ou un mic
 3. Si une autre appli (Discord…) utilise le micro en mode exclusif, ferme-la et réessaie.
 :::
 
+::: details Le son est mauvais, « compressé », on se comprend mal
+1. **Recharge la page** (F5) : la dernière version envoie la voix en meilleure qualité. Tous les joueurs doivent recharger.
+2. Mets un **casque** : sans casque, l'anti-écho abîme beaucoup la voix.
+3. Si **tout le monde** a un casque : dans **Mon micro → Qualité du son**, décoche **Anti-écho** (voix plus naturelle).
+4. Laisse **Volume automatique** décoché, et règle plutôt **Volume de mon micro**.
+5. Toujours mauvais ? Ouvre **Qualité du son** : la page affiche ce que tu reçois de chaque joueur. Moins de 40 kbit/s ou plus de 3 % perdus : c'est la connexion Internet de ce joueur (Wi-Fi faible, téléchargement en cours…).
+:::
+
 ::: details Les autres m'entendent couper au début de mes phrases
 En mode **Quand je parle**, la sensibilité est trop haute : baisse un peu le curseur **Sensibilité** (le trait jaune vers la gauche).
 :::

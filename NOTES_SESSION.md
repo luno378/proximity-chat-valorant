@@ -361,3 +361,11 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Le volume selon la distance est calculé en JS (le PannerNode ne sert plus qu'à la direction).
 - Limite : les touches ne marchent que si l'onglet est devant (expliqué sur la page et la doc).
 - Vérifié dans le navigateur (simulateur, ports 8181/8191, `#bip`). **138 tests**, tous verts.
+
+## Qualité de la voix (4 décembre 2026)
+
+- Retour du test réel : voix « compressée ». Corrigé : Opus à 96 kbit/s (fmtp maxaveragebitrate
+  ajouté aux descriptions envoyées + maxBitrate côté envoi), FEC, panoramique equalpower au lieu
+  de HRTF, autoGainControl coupé par défaut, porte avec 60 ms d'avance (DelayNode).
+- Cases « Qualité du son » : anti-écho, anti-bruit, volume auto ; débit / pertes reçus affichés.
+- Vérifié entre deux onglets : 96 kbit/s reçus, 0 % de pertes.

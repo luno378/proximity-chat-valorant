@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Meilleure qualité de voix
+  time="4 décembre 2026" type=success
+
+  Voix envoyée à 96 kbit/s au lieu d'environ 32, avec correction des paquets perdus. Gauche/droite sans filtre HRTF (qui étouffait la voix). Volume automatique coupé par défaut ; anti-écho, anti-bruit et volume auto au choix. Le micro « Quand je parle » s'ouvre avant le début du mot. La page affiche le débit et les pertes reçus.
+
 - Réglages du son
   time="4 décembre 2026" type=important
 

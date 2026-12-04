@@ -352,6 +352,7 @@ PAGE = r"""<!doctype html>
   .alerte { color:var(--jaune); font-size:13px; margin:8px 0 0; }
   .case { display:flex; gap:8px; align-items:center; color:var(--texte); font-size:14px; margin-top:12px; cursor:pointer; }
   .case input { width:16px; height:16px; flex:none; }
+  .avance { margin-top:12px; font-size:14px; } .avance summary { cursor:pointer; color:var(--gris); }
   .nom { flex:1; } .detail { color:var(--gris); font-size:12px; }
   .barre { width:90px; height:6px; background:#0f1923; border-radius:3px; overflow:hidden; }
   .barre i { display:block; height:100%; width:0; background:var(--vert); transition:width .2s; }
@@ -416,6 +417,13 @@ PAGE = r"""<!doctype html>
       </div>
       <button class="gris petit" id="touche-muet"></button>
       <label class="case"><input type="checkbox" id="ecoute">M'entendre (pour tester le micro, avec un casque)</label>
+      <details class="avance">
+        <summary>Qualité du son</summary>
+        <label class="case"><input type="checkbox" id="antiEcho">Anti-écho (à couper si tout le monde a un casque : voix plus naturelle)</label>
+        <label class="case"><input type="checkbox" id="antiBruit">Anti-bruit (clavier, ventilateur)</label>
+        <label class="case"><input type="checkbox" id="volumeAuto">Volume automatique (peut donner un son « compressé »)</label>
+        <p class="detail" id="qualite"></p>
+      </details>
       <p class="astuce">Les touches ne marchent que si <b>cet onglet est devant</b> : pendant que tu joues,
         le navigateur ne voit pas ton clavier. En jeu, choisis <b>« Quand je parle »</b> : ton micro
         s'allume tout seul dès que tu parles.</p>
@@ -450,12 +458,13 @@ PAGE = r"""<!doctype html>
 const ICE = [{urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]},
              {urls: "stun:stun.cloudflare.com:3478"}];
 const SANS_NOUVELLES = 3000;     // ms sans positions : l'observateur ne répond plus
-const MAINTIEN_VOIX = 400;       // ms : le micro reste ouvert un peu après la fin d'un mot
+const MAINTIEN_VOIX = 600;       // ms : le micro reste ouvert un peu après la fin d'un mot
 const $ = (id) => document.getElementById(id);
 const norm = (n) => String(n).trim().replace(/\s+/g, " ").toLowerCase();
 
 // Réglages du joueur, gardés dans ce navigateur
-const DEFAUT = {micro: "", sortie: "", gain: 100, parole: "voix", seuil: 25, volume: 100, volumes: {},
+const DEFAUT = {micro: "", sortie: "", gain: 100, parole: "voix", seuil: 20, volume: 100, volumes: {},
+                antiEcho: true, antiBruit: true, volumeAuto: false,
                 ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"}};
 let cfg = {...DEFAUT};
 try { cfg = {...DEFAUT, ...JSON.parse(localStorage.getItem("reglages-joueur") || "{}")}; } catch (e) {}
@@ -495,9 +504,38 @@ async function chargerNoms() {
 $("choix").onchange = () => { $("autre").hidden = $("choix").value !== ""; if (!$("autre").hidden) $("autre").focus(); };
 
 function contraintes(id) {
-  const c = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
+  const c = {echoCancellation: cfg.antiEcho, noiseSuppression: cfg.antiBruit, autoGainControl: cfg.volumeAuto,
+             channelCount: 1, sampleRate: 48000};
   if (id) c.deviceId = {ideal: id};
   return {audio: c};
+}
+
+// Opus (le codec de la voix) : on demande un meilleur débit que celui par défaut (~32 kbit/s)
+// et la correction des paquets perdus. C'est ce que chaque navigateur veut RECEVOIR : l'autre
+// règle son envoi d'après ça.
+const DEBIT_VOIX = 96000;
+function ameliorerSdp(description) {
+  const sdp = description.sdp, opus = /a=rtpmap:(\d+) opus\/48000/i.exec(sdp);
+  if (!opus) return description;
+  const ligne = new RegExp("a=fmtp:" + opus[1] + " ([^\r\n]*)");
+  const params = {maxaveragebitrate: DEBIT_VOIX, useinbandfec: 1, usedtx: 0, maxplaybackrate: 48000};
+  const nouveau = ligne.test(sdp)
+    ? sdp.replace(ligne, (tout, liste) => {
+        const garde = liste.split(";").filter((x) => !(x.split("=")[0].trim() in params));
+        return "a=fmtp:" + opus[1] + " " + garde.concat(Object.entries(params).map(([k, v]) => k + "=" + v)).join(";");
+      })
+    : sdp.replace(opus[0], opus[0] + "\r\na=fmtp:" + opus[1] + " " +
+                  Object.entries(params).map(([k, v]) => k + "=" + v).join(";"));
+  return {type: description.type, sdp: nouveau};
+}
+async function reglerDebit(pc) {   // côté envoi : ne pas brider le débit, priorité haute
+  for (const envoyeur of pc.getSenders()) {
+    if (!envoyeur.track) continue;
+    const p = envoyeur.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = DEBIT_VOIX; p.encodings[0].priority = "high"; p.encodings[0].networkPriority = "high";
+    await envoyeur.setParameters(p).catch(() => {});
+  }
 }
 
 $("entrer").onclick = async () => {
@@ -535,7 +573,8 @@ function preparerAudio() {
   envoi = ctx.createMediaStreamDestination();
   ecoute = ctx.createGain(); ecoute.gain.value = 0;
   analyse = ctx.createAnalyser(); analyse.fftSize = 1024;
-  gainMicro.connect(porte).connect(envoi);
+  const avance = ctx.createDelay(0.2); avance.delayTime.value = 0.06;
+  gainMicro.connect(avance).connect(porte).connect(envoi);
   gainMicro.connect(analyse);
   gainMicro.connect(ecoute).connect(ctx.destination);
   brancherMicro(micro);
@@ -609,7 +648,7 @@ function surveillerMicro() {
     const ouvert = !muet && (cfg.parole === "toujours"
       || (cfg.parole === "voix" && maintenant - derniereVoix < MAINTIEN_VOIX)
       || (cfg.parole === "touche" && toucheEnfoncee));
-    porte.gain.setTargetAtTime(ouvert ? 1 : 0, ctx.currentTime, 0.01);
+    porte.gain.setTargetAtTime(ouvert ? 1 : 0, ctx.currentTime, ouvert ? 0.005 : 0.05);
     $("niveau").firstElementChild.style.width = n + "%";
     $("niveau").classList.toggle("actif", ouvert);
     $("parle").textContent = muet ? "🔇 coupé" : ouvert ? "🟢 on t'entend" : cfg.parole === "touche" ? "⚪ appuie sur " + cfg.ptt.nom : "⚪ silence";
@@ -637,6 +676,7 @@ function afficherReglages() {
   $("bloc-touche").hidden = cfg.parole !== "touche";
   $("touche-ptt").textContent = attenteTouche === "ptt" ? "Appuie sur une touche…" : `Touche pour parler : ${cfg.ptt.nom} (cliquer pour changer)`;
   $("touche-muet").textContent = attenteTouche === "muet" ? "Appuie sur une touche…" : `Raccourci couper / rétablir : ${cfg.muet.nom} (cliquer pour changer)`;
+  for (const cle of ["antiEcho", "antiBruit", "volumeAuto"]) $(cle).checked = cfg[cle];
   $("micro").textContent = muet ? "🔇 Micro coupé : clique pour parler" : "🎤 Couper mon micro";
   $("micro").className = muet ? "" : "gris";
 }
@@ -646,6 +686,9 @@ $("volume").oninput = () => { cfg.volume = +$("volume").value; sortie.gain.value
 document.querySelectorAll("[data-parole]").forEach((b) => b.onclick = () => { cfg.parole = b.dataset.parole; garder(); afficherReglages(); });
 $("micro").onclick = () => { muet = !muet; afficherReglages(); };
 $("ecoute").onchange = () => { ecoute.gain.value = $("ecoute").checked ? 1 : 0; };
+for (const cle of ["antiEcho", "antiBruit", "volumeAuto"]) {
+  $(cle).onchange = () => { cfg[cle] = $(cle).checked; garder(); if (location.hash !== "#bip") changerMicro(cfg.micro); };
+}
 $("touche-ptt").onclick = () => { attenteTouche = "ptt"; afficherReglages(); };
 $("touche-muet").onclick = () => { attenteTouche = "muet"; afficherReglages(); };
 
@@ -716,7 +759,7 @@ function creerPair(id, nom, initiateur) {
   const proxi = ctx.createGain(); proxi.gain.value = 0;
   const direct = ctx.createGain(); direct.gain.value = 0;
   // Le panner ne sert qu'à la direction (gauche/droite) : le volume est calculé ici (proxi)
-  const panner = new PannerNode(ctx, {panningModel: "HRTF", distanceModel: "linear",
+  const panner = new PannerNode(ctx, {panningModel: "equalpower", distanceModel: "linear",
     refDistance: 1, maxDistance: 10000, rolloffFactor: 0});
   perso.connect(proxi).connect(panner).connect(sortie);
   perso.connect(direct).connect(sortie);
@@ -733,13 +776,14 @@ function creerPair(id, nom, initiateur) {
   };
   pc.onicecandidate = (e) => { if (e.candidate) signaler(id, {candidat: e.candidate}); };
   pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") reglerDebit(pc);
     if (pc.connectionState === "failed" && initiateur) pc.restartIce();
     afficherListe();
   };
   if (initiateur) {
     pc.onnegotiationneeded = async () => {
       await pc.setLocalDescription();
-      signaler(id, {description: pc.localDescription});
+      signaler(id, {description: ameliorerSdp(pc.localDescription)});
     };
   }
   creerLigne(p); afficherListe(); appliquer();
@@ -756,7 +800,7 @@ function surSignal(de, d) {
         for (const c of p.attente.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
         if (d.description.type === "offer") {
           await p.pc.setLocalDescription();
-          signaler(de, {description: p.pc.localDescription});
+          signaler(de, {description: ameliorerSdp(p.pc.localDescription)});
         }
       } else if (d.candidat) {
         if (p.pc.remoteDescription) await p.pc.addIceCandidate(d.candidat).catch(() => {});
@@ -826,7 +870,31 @@ function appliquer() {
   afficherListe();
 }
 
-function veiller() { if (Date.now() - recuA >= SANS_NOUVELLES) appliquer(); }
+function veiller() { if (Date.now() - recuA >= SANS_NOUVELLES) appliquer(); mesurerQualite(); }
+
+const avantStats = new Map();
+async function mesurerQualite() {
+  const lignes = [];
+  for (const p of pairs.values()) {
+    if (p.pc.connectionState !== "connected") continue;
+    const stats = await p.pc.getStats().catch(() => null);
+    if (!stats) continue;
+    stats.forEach((r) => {
+      if (r.type !== "inbound-rtp" || r.kind !== "audio") return;
+      const avant = avantStats.get(p.id), t = r.timestamp;
+      if (avant) {
+        const kbits = (r.bytesReceived - avant.octets) * 8 / (t - avant.t);
+        const recus = r.packetsReceived - avant.recus, perdus = r.packetsLost - avant.perdus;
+        const pertes = recus + perdus > 0 ? Math.max(0, perdus) / (recus + perdus) * 100 : 0;
+        lignes.push(`${p.nom} : ${kbits.toFixed(0)} kbit/s, ${pertes.toFixed(0)} % perdus` +
+                    (r.jitter ? `, gigue ${(r.jitter * 1000).toFixed(0)} ms` : ""));
+      }
+      avantStats.set(p.id, {octets: r.bytesReceived, recus: r.packetsReceived, perdus: r.packetsLost, t});
+    });
+  }
+  $("qualite").textContent = lignes.length ? "Ce que tu reçois — " + lignes.join(" · ") +
+    " (bon : plus de 40 kbit/s et moins de 3 % perdus)" : "";
+}
 
 // --- affichage -------------------------------------------------------------------------------
 function etat(classe, texte) { $("p-etat").className = "pastille " + classe; $("t-etat").textContent = texte; }
