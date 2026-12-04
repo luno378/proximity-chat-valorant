@@ -43,3 +43,8 @@ def zone_pour_map(nom_map: str) -> dict:
             f"Lance d'abord : python calibrer.py --map {nom_map}"
         )
     return zone
+
+
+def fichier_modele_sol(nom_map: str) -> Path:
+    """Modèle de sol appris pour une map (voir proximite/detection.py)."""
+    return DOSSIER_DATA / "maps" / nom_map.lower() / "modele_sol.npz"
