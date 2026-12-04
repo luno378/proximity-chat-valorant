@@ -86,6 +86,8 @@ Ce bloc règle le son du **salon vocal** (le lien des joueurs), en direct, pour 
 Pour une partie de Valorant, essaie une **portée de 15 à 20 m** avec **plein volume jusqu'à 3 m** et la courbe **Doucement**, puis ajuste.
 :::
 
+Ces réglages sont **retenus** d'une partie à l'autre (fichier `config/reglages_son.json`).
+
 Avec Mumble, la portée se règle dans Mumble lui-même (ces réglages ne s'appliquent qu'au salon vocal).
 
 ## Accès depuis un téléphone

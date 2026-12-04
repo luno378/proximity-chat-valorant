@@ -4,10 +4,12 @@
 """
 
 import http.client
+import io
 import json
 import socket
 import sys
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -156,6 +158,20 @@ class TestReglagesSon(unittest.TestCase):
         for mauvais in ({"portee": "loin"}, {"portee": 500}, {"plein": -1}, {"courbe": "carree"},
                         {"morts_entre_eux": "oui"}, {"portee": float("nan")}, {"portee": 0.1}):
             self.assertIsNotNone(c.envoyer(dict(mauvais, action="son")), mauvais)
+
+    def test_retenus_d_un_lancement_a_l_autre(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "son.json"
+            c = Controle(fichier_son=fichier)
+            c.envoyer({"action": "son", "portee": 15, "plein": 4.5, "courbe": "douce"})
+            c.traiter(None, [])
+            relance = Controle(fichier_son=fichier)          # l'observateur redémarre
+            self.assertEqual((relance.son["portee"], relance.son["plein"], relance.son["courbe"]),
+                             (15.0, 4.5, "douce"))
+            fichier.write_text("{abîmé", encoding="utf-8")   # fichier abîmé : réglages de départ
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(Controle(fichier_son=fichier).son["portee"], 6.0)
 
     def test_plein_toujours_plus_petit_que_la_portee(self):
         c = Controle()

@@ -4,3 +4,4 @@ __pycache__/
 joueur_reglages.json
 kit_joueur.zip
 kit_organisateur.zip
+config/reglages_son.json

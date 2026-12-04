@@ -14,9 +14,11 @@ appliquées par la boucle principale, entre deux captures. Rien n'est modifié e
 par deux fils.
 """
 
+import json
 import math
 import queue
 import threading
+from pathlib import Path
 
 from proximite.reseau import nom_normalise
 
@@ -74,7 +76,8 @@ def verifier_son(changements: dict, actuel: dict) -> tuple[dict | None, str | No
 
 
 class Controle:
-    def __init__(self, joueurs=()):
+    def __init__(self, joueurs=(), fichier_son: Path | None = None):
+        """fichier_son : où retenir les réglages du son d'un lancement à l'autre (None = nulle part)."""
         self.verrou = threading.Lock()
         self.joueurs: list[str] = []
         self.mode = "proximite"
@@ -82,6 +85,8 @@ class Controle:
         self.commandes: queue.Queue = queue.Queue()
         self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir]
         self.son: dict = dict(SON_DEFAUT)
+        self.fichier_son = fichier_son
+        self._charger_son()
         for nom in joueurs:
             self._ajouter(nom)
 
@@ -166,6 +171,7 @@ class Controle:
                     nouveau, _ = verifier_son(commande, self.son)
                     if nouveau:
                         self.son = nouveau
+                        self._sauver_son()
                         messages.append(f"Son : plein volume jusqu'à {nouveau['plein']:g} m, "
                                         f"plus rien après {nouveau['portee']:g} m ({nouveau['courbe']})")
                 elif action == "supprimer":
@@ -245,6 +251,31 @@ class Controle:
         return vivants, morts
 
     # --- interne -------------------------------------------------------------------------
+
+    def _charger_son(self) -> None:
+        if not self.fichier_son or not Path(self.fichier_son).exists():
+            return
+        try:
+            garde = json.loads(Path(self.fichier_son).read_text(encoding="utf-8"))
+            nouveau, erreur = verifier_son(garde if isinstance(garde, dict) else {}, self.son)
+        except (OSError, ValueError) as e:
+            nouveau, erreur = None, str(e)
+        if nouveau:
+            self.son = nouveau
+        else:
+            print(f"Réglages du son illisibles ({self.fichier_son} : {erreur}), réglages de départ.")
+
+    def _sauver_son(self) -> None:
+        if not self.fichier_son:
+            return
+        try:
+            chemin = Path(self.fichier_son)
+            chemin.parent.mkdir(parents=True, exist_ok=True)
+            temporaire = chemin.with_suffix(".tmp")   # écrit à côté puis remplacé : jamais à moitié écrit
+            temporaire.write_text(json.dumps(self.son, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporaire.replace(chemin)
+        except OSError as e:
+            print(f"Impossible d'enregistrer les réglages du son ({e}).")
 
     def _connu(self, nom) -> bool:
         with self.verrou:

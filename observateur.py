@@ -22,7 +22,7 @@ import time
 import cv2
 
 from proximite.capture import SourceImage, lire_image, source_jeu
-from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
+from proximite.config import FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
 from proximite.grande_carte import detecter_cercles, detecter_morts
@@ -141,7 +141,7 @@ def main():
                         help="capturer tout l'écran au lieu de la seule fenêtre Valorant")
     args = parser.parse_args()
 
-    controle = Controle(nom.strip() for nom in args.joueurs.split(",") if nom.strip())
+    controle = Controle((nom.strip() for nom in args.joueurs.split(",") if nom.strip()), FICHIER_SON)
     zone = zone_pour_map(args.map)
     reference = fichier_reference(args.map)
     if not reference.exists():
