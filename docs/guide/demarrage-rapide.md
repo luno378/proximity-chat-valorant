@@ -23,15 +23,18 @@ En résumé :
 3. ouvrir le **Terminal** dans le dossier, et installer ce dont le programme a besoin ;
 4. installer **Tailscale** et te connecter ;
 5. faire un essai avec le simulateur ;
-6. montrer la carte au programme (une fois par map).
+6. montrer la carte au programme (une fois par map) ;
+7. mettre Valorant en **« Fenêtré plein écran »**.
 
 ### À chaque partie
+
+L'ordre conseillé : tu lances le programme **avant** la game, les joueurs rejoignent le vocal dans le lobby (mode **« Tout le monde »** dans le panneau), puis tu repasses en **« Proximité »** quand la game démarre.
 
 ::: steps
 
 1. **Lancer le programme**
 
-   Grande carte ouverte (touche **M**), avec les noms des joueurs :
+   Avec les noms des joueurs (tu peux aussi les laisser de côté : chaque joueur tape son nom en rejoignant) :
 
    ```powershell
    python observateur.py --map breeze --joueurs Alice,Bob,Chloe --grande-carte --internet
@@ -51,7 +54,7 @@ En résumé :
 
 3. **Placer les joueurs**
 
-   Ouvre **http://127.0.0.1:8080** : c'est ton panneau de contrôle. Choisis un nom dans la liste, puis clique sur son icône sur la carte. Fais-le pour chaque joueur.
+   Ouvre la grande carte dans Valorant (touche **M**) et laisse-la ouverte. Puis ouvre **http://127.0.0.1:8080** (tu peux mettre le navigateur devant le jeu) : c'est ton panneau de contrôle. Choisis un nom dans la liste, puis clique sur son icône sur la carte. Fais-le pour chaque joueur, puis passe en mode **« Proximité »**.
 
 :::
 

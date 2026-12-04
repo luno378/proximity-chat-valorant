@@ -19,7 +19,7 @@ from pathlib import Path
 
 import cv2
 
-from proximite.capture import SourceEcran, SourceImage, decouper, lire_image
+from proximite.capture import SourceImage, decouper, lire_image, source_jeu
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
 from proximite.grande_carte import detecter_cercles, detecter_morts
@@ -71,7 +71,7 @@ def mode_grande_carte(chemin, zone, frequence):
             if touche_quitter(cv2.waitKey(0) & 0xFF):
                 return
         return
-    source = SourceEcran(zone.get("ecran", 1))
+    source = source_jeu(zone.get("ecran", 1), zone.get("resolution"))
     periode = 1.0 / frequence
     print(f"Grande carte en direct à {frequence:g} fois par seconde. Q pour quitter.")
     while True:
@@ -111,7 +111,7 @@ def mode_images(chemin, zone, localisateur, modele, rotation):
 
 
 def mode_direct(zone, frequence, localisateur, modele, rotation, chemin_modele):
-    source = SourceEcran(zone.get("ecran", 1))
+    source = source_jeu(zone.get("ecran", 1), zone.get("resolution"))
     periode = 1.0 / frequence
     print(f"Détection en direct à {frequence:g} fois par seconde. Q pour quitter.")
     premiere, derniere_sauvegarde = True, time.perf_counter()

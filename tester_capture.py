@@ -18,7 +18,7 @@ from pathlib import Path
 import cv2
 
 from proximite.capture import (
-    SourceEcran,
+    source_jeu,
     SourceImage,
     ecrire_image,
     lire_image,
@@ -112,7 +112,7 @@ def mode_images(chemin, zone, localisateur, rotation=False):
 
 
 def mode_direct(zone, frequence, localisateur, rotation=False):
-    source = SourceEcran(zone.get("ecran", 1))
+    source = source_jeu(zone.get("ecran", 1), zone.get("resolution"))
     verifier_resolution(source, zone)
     periode = 1.0 / frequence
     print(f"Capture en direct à {frequence} fois par seconde. Q pour quitter.")

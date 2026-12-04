@@ -21,7 +21,7 @@ import time
 
 import cv2
 
-from proximite.capture import SourceEcran, SourceImage, lire_image
+from proximite.capture import SourceImage, lire_image, source_jeu
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
@@ -122,6 +122,8 @@ def main():
                         help="ouvrir le salon vocal sur Internet (Tailscale Funnel) : un lien pour les joueurs")
     parser.add_argument("--fenetre", action="store_true", help="afficher aussi la fenêtre OpenCV")
     parser.add_argument("--image", help="(test) une capture fixe au lieu de l'écran")
+    parser.add_argument("--ecran-entier", action="store_true",
+                        help="capturer tout l'écran au lieu de la seule fenêtre Valorant")
     args = parser.parse_args()
 
     controle = Controle(nom.strip() for nom in args.joueurs.split(",") if nom.strip())
@@ -135,7 +137,8 @@ def main():
     modele = ModeleSol.charger(chemin_modele, l_ref, h_ref)
     modele.ajouter(lire_image(reference))
 
-    source = SourceImage(args.image) if args.image else SourceEcran(zone.get("ecran", 1))
+    source = SourceImage(args.image) if args.image else source_jeu(
+        zone.get("ecran", 1), zone.get("resolution"), args.ecran_entier)
     serveur = ServeurPositions(args.port)
     panneau = Panneau(controle, args.panneau, args.panneau_public)
     salon = SalonVocal(controle, args.voix)

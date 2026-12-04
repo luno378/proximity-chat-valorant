@@ -142,6 +142,16 @@ Tailscale donne à ta partie **un lien sur Internet**, que tu envoies aux joueur
 Il reste à montrer la carte au programme (une fois par map), puis à lancer une vraie partie : [Démarrage rapide → À chaque partie](../demarrage-rapide/#a-chaque-partie).
 :::
 
+## Régler Valorant (une fois)
+
+Dans Valorant : **Paramètres → Vidéo → Général → Mode d'affichage : « Fenêtré plein écran »**.
+
+Le programme lit **seulement la fenêtre de Valorant** : tu peux mettre le navigateur (ton panneau, le salon vocal) **devant** le jeu, il continue de voir la carte. Mais en mode « Plein écran », Valorant se réduit dès que tu changes de fenêtre, et là le programme ne voit plus rien.
+
+::: warning Ne réduis pas Valorant
+Pas de clic sur le **—** de la fenêtre, pas de **Windows+D**. Change de fenêtre avec **Alt+Tab** ou la barre des tâches : le jeu reste ouvert derrière.
+:::
+
 ## Montrer la carte au programme (une fois par map)
 
 ::: steps

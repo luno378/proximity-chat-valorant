@@ -13,7 +13,7 @@ import time
 
 import cv2
 
-from proximite.capture import SourceEcran, SourceImage, decouper, ecrire_image
+from proximite.capture import SourceImage, decouper, ecrire_image, source_jeu
 from proximite.config import FICHIER_CALIBRATION, fichier_reference, sauver_calibration
 from proximite.localisation import LocalisateurMinimap
 
@@ -26,14 +26,16 @@ def main():
     parser.add_argument("--image", help="capture d'écran à utiliser (sinon : écran en direct)")
     parser.add_argument("--ecran", type=int, default=1, help="numéro de l'écran (1 = principal)")
     parser.add_argument("--delai", type=int, default=5, help="secondes avant la capture en direct")
+    parser.add_argument("--ecran-entier", action="store_true",
+                        help="capturer tout l'écran au lieu de la seule fenêtre Valorant")
     args = parser.parse_args()
 
     # 1) Récupérer une image complète de l'écran
     if args.image:
         source = SourceImage(args.image)
     else:
-        source = SourceEcran(args.ecran)
-        print(f"Capture dans {args.delai} s : affiche Valorant (minimap visible) !")
+        source = source_jeu(args.ecran, ecran_entier=args.ecran_entier)
+        print(f"Capture dans {args.delai} s : ouvre la carte dans Valorant (touche M, ou minimap visible) !")
         for reste in range(args.delai, 0, -1):
             print(f"  {reste}...")
             time.sleep(1)
