@@ -5,6 +5,18 @@ permalink: /guide/commandes/
 
 Toutes les commandes du projet, à lancer dans un terminal depuis le dossier du projet.
 
+::: important Toujours dans le dossier du projet
+Les commandes `python …` se lancent **depuis le dossier du projet** (celui qui contient `observateur.py`), pas depuis `docs` ni depuis `C:\Users\toi` :
+
+```powershell
+cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant"
+```
+
+(Adapte le chemin. Astuce : dans l'explorateur, ouvre le dossier puis clic droit dans le vide → **Ouvrir dans le Terminal**.)
+
+Si tu as installé les paquets dans un **`.venv`**, remplace `python` par `.\.venv\Scripts\python.exe` dans toutes les commandes. → [Côté observateur](./installation/observateur/)
+:::
+
 ## Pendant la partie
 
 ::: code-tabs

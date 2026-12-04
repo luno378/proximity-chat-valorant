@@ -9,15 +9,41 @@ Une seule personne fait l'observateur : elle rejoint la partie personnalisée **
 
 ::: steps
 
-1. **Python 3 et les paquets**
+1. **Ouvrir un terminal dans le dossier du projet**
 
    ```powershell
-   pip install -r requirements.txt
+   cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant"
    ```
 
-   (`mss` pour capturer l'écran, `opencv-python` et `numpy` pour lire l'image.)
+   Toutes les commandes ci-dessous se lancent **depuis ce dossier**. Depuis un autre (par exemple `docs`), Python répond `can't open file 'calibrer.py'`.
 
-2. **Calibrer la minimap, une fois par map**
+2. **Installer les paquets**
+
+   L'observateur a besoin de `mss` (capture d'écran), `opencv-python` et `numpy` (lecture de l'image). Deux façons, au choix :
+
+   ::: tabs
+   @tab Dans Python directement (le plus simple)
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+   Ensuite, les commandes s'écrivent `python calibrer.py …`.
+
+   @tab Dans un .venv (projet isolé)
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+   Ensuite, remplace **`python`** par **`.\.venv\Scripts\python.exe`** dans toutes les commandes :
+   ```powershell
+   .\.venv\Scripts\python.exe calibrer.py --map breeze
+   ```
+   :::
+
+   ::: warning « No module named 'cv2' »
+   Les paquets ne sont pas installés dans le Python que tu lances. Si tu as un `.venv`, c'est que tu as tapé `python` au lieu de `.\.venv\Scripts\python.exe`.
+   :::
+
+3. **Calibrer la minimap, une fois par map**
 
    Lance la calibration avec Valorant ouvert sur la map (la capture est prise après 5 secondes) :
 
@@ -33,7 +59,7 @@ Une seule personne fait l'observateur : elle rejoint la partie personnalisée **
 
    Dans la fenêtre : **trace un rectangle** autour de la minimap, puis **Entrée**.
 
-3. **Vérifier**
+4. **Vérifier**
 
    ```powershell
    python tester_capture.py --map ascent

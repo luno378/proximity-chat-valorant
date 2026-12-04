@@ -18,6 +18,27 @@ L'observateur ne te voit pas sur la carte :
 - as-tu été **placé** ? Dans le panneau, il faut cliquer sur ton icône au début de la partie.
 :::
 
+::: details « can't open file '…\\calibrer.py' » (ou observateur.py, joueur.py…)
+Le terminal n'est pas dans le dossier du projet (par exemple encore dans `docs`). Va dans le dossier qui contient le script :
+
+```powershell
+cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant"
+```
+:::
+
+::: details « No module named 'cv2' » (ou 'mss', 'numpy')
+Les paquets ne sont pas installés dans ce Python. Soit tu les installes : `python -m pip install -r requirements.txt`. Soit ils sont dans le `.venv` du projet, et il faut lancer `.\.venv\Scripts\python.exe` au lieu de `python`. → [Côté observateur](../installation/observateur/)
+:::
+
+::: details « Could not read package.json » en lançant la doc
+`npm` doit être lancé dans le dossier `docs` du projet :
+
+```powershell
+cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant\docs"
+npm run dev
+```
+:::
+
 ::: details Le panneau affiche « Mumble pas lancé »
 Le joueur a lancé `joueur.py` mais pas Mumble (ou Mumble a planté). Il doit ouvrir Mumble et rejoindre le salon : le panneau se met à jour tout seul en quelques secondes.
 :::
