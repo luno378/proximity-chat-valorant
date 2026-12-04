@@ -3,7 +3,11 @@ title: Côté observateur
 permalink: /guide/installation/observateur/
 ---
 
-Une seule personne fait l'observateur : elle rejoint la partie personnalisée **en mode observateur** et lance `observateur.py`.
+Une seule personne fait l'observateur (l'organisateur) : elle rejoint la partie personnalisée **en mode observateur** et lance `observateur.py`.
+
+::: tip En bref
+Tu veux juste les étapes, sans les détails ? Va sur [Démarrage rapide](../demarrage-rapide/). Cette page explique tout en détail.
+:::
 
 ## Installation
 

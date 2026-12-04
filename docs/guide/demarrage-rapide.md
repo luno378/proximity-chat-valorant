@@ -3,64 +3,87 @@ title: Démarrage rapide
 permalink: /guide/demarrage-rapide/
 ---
 
-En résumé, de zéro à la première partie. Chaque étape est détaillée dans les pages *Installation*.
+Il y a deux rôles : **les joueurs**, qui n'ont presque rien à faire, et **l'organisateur** (une seule personne), qui regarde la partie en mode observateur et fait tourner le programme.
 
-::: important Toujours dans le dossier du projet
-Les commandes `python …` se lancent **depuis le dossier du projet** (celui qui contient `observateur.py`), pas depuis `docs` ni depuis `C:\Users\toi` :
+## Tu es joueur
 
-```powershell
-cd "C:\Users\TonNom\Desktop\chat proximité valorant"
-```
+Ouvre le lien de l'organisateur, choisis ton nom, clique **Autoriser** pour le micro, et laisse la page ouverte. C'est tout. → [Côté joueur](./installation/joueur/)
 
-(Adapte le chemin. Astuce : dans l'explorateur, ouvre le dossier puis clic droit dans le vide → **Ouvrir dans le Terminal**.)
+## Tu es l'organisateur
 
-Si tu as installé les paquets dans un **`.venv`**, remplace `python` par `.\.venv\Scripts\python.exe` dans toutes les commandes. → [Côté observateur](./installation/observateur/)
-:::
+La première fois prend une vingtaine de minutes. Ensuite, une seule commande par partie.
 
-::: tip Le plus simple : le lien
-Plus besoin de Mumble : lance l'observateur avec `--internet` et envoie le lien affiché aux joueurs. Ils l'ouvrent, choisissent leur nom, autorisent le micro. → [Le lien pour les joueurs](./installation/observateur/#le-lien-pour-les-joueurs-salon-vocal)
-
-Les étapes ci-dessous sont celles de la méthode **Mumble**.
-:::
+### Une seule fois
 
 ::: steps
 
-1. **Un serveur Mumble pour le groupe**
+1. **Installer Python et les paquets**
 
-   Une personne installe *Mumble Server*, ou vous en louez un. Tout le monde rejoint **le même salon**. → [Serveur Mumble](./installation/serveur-mumble/)
-
-2. **Chaque joueur double-clique sur `INSTALLER_JOUEUR.bat`**
-
-   Il installe et règle Mumble tout seul (plugin Link, audio positionnel **2 m / 6 m / 0 %**), puis retient le nom du joueur et ton adresse. Pour jouer : **`LANCER_JOUEUR.bat`**. → [Côté joueur](./installation/joueur/)
-
-3. **Essai sans Valorant**
-
-   L'observateur lance le simulateur, les joueurs double-cliquent sur `LANCER_JOUEUR.bat` :
+   Installe **Python 3** depuis [python.org](https://www.python.org) (coche **« Add python.exe to PATH »**). Puis, dans le dossier du projet (clic droit dans le dossier → **Ouvrir dans le Terminal**) :
 
    ```powershell
-   python simulateur.py --joueurs Alice,Bob,Chloe
+   python -m pip install -r requirements.txt
    ```
 
-   On rapproche et on éloigne les points : le volume doit suivre. → [Simulateur](./utilisation/simulateur/)
+2. **Installer Tailscale**
 
-4. **Calibrer la minimap (une fois par map)**
+   C'est lui qui donne un lien sur Internet à ta partie. Gratuit.
 
    ```powershell
-   python calibrer.py --map ascent
+   winget install --id Tailscale.Tailscale -e
    ```
 
-   → [Côté observateur](./installation/observateur/)
+   Ensuite : icône **Tailscale** près de l'horloge → **Log in** (avec ton compte Google ou Microsoft).
 
-5. **La partie**
+3. **Montrer la carte au programme**
+
+   Lance Valorant en observateur, ouvre la grande carte (touche **M**), puis :
 
    ```powershell
-   python observateur.py --map ascent --joueurs Alice,Bob,Chloe
+   python calibrer.py --map breeze
    ```
 
-   Ouvre **http://127.0.0.1:8080** et place chaque joueur d'un clic sur son icône. → [Panneau de contrôle](./utilisation/panneau/)
+   Trace un rectangle autour de la carte. À refaire une fois par map.
 
 :::
 
-::: warning Le même nom partout
-Le nom donné à `joueur.py --nom` doit être celui que l'observateur utilise (`--joueurs`). Les majuscules et les espaces en trop ne comptent pas (`alice` = `Alice`), mais une faute de frappe, si : le panneau la signale.
+### À chaque partie
+
+::: steps
+
+1. **Lancer le programme**
+
+   Grande carte ouverte (touche **M**), avec les noms des joueurs :
+
+   ```powershell
+   python observateur.py --map breeze --joueurs Alice,Bob,Chloe --grande-carte --internet
+   ```
+
+   La toute première fois, Tailscale affiche un lien « Funnel is not enabled » : ouvre-le, clique sur **Enable**, puis relance la commande.
+
+2. **Envoyer le lien aux joueurs**
+
+   Le programme affiche une ligne comme celle-ci :
+
+   ```text
+   Salon vocal sur Internet : https://ton-pc.xxxx.ts.net/
+   ```
+
+   Envoie ce lien aux joueurs (Discord…). Il reste le même à chaque partie.
+
+3. **Placer les joueurs**
+
+   Ouvre **http://127.0.0.1:8080** : c'est ton panneau de contrôle. Choisis un nom dans la liste, puis clique sur son icône sur la carte. Fais-le pour chaque joueur.
+
+:::
+
+::: tip Essayer sans Valorant
+```powershell
+python simulateur.py --joueurs Alice,Bob --internet
+```
+Ouvre le lien sur deux PC, puis déplace les points sur la carte du simulateur : le volume doit changer. → [Simulateur](./utilisation/simulateur/)
+:::
+
+::: details Avec Mumble à la place du lien
+Si ton groupe préfère Mumble : il faut un [serveur Mumble](./installation/serveur-mumble/), et chaque joueur suit [Joueur avec Mumble](./installation/joueur-mumble/). Tu lances l'observateur de la même façon, sans `--internet`.
 :::

@@ -58,9 +58,17 @@ export default defineUserConfig({
                 icon: 'noto:toolbox',
                 collapsed: false,
                 items: [
-                  { text: 'Serveur Mumble', link: '/guide/installation/serveur-mumble/', icon: 'noto:studio-microphone' },
                   { text: 'Côté joueur', link: '/guide/installation/joueur/', icon: 'noto:video-game' },
                   { text: 'Côté observateur', link: '/guide/installation/observateur/', icon: 'noto:eye' },
+                ],
+              },
+              {
+                text: 'Avec Mumble (autre méthode)',
+                icon: 'noto:studio-microphone',
+                collapsed: true,
+                items: [
+                  { text: 'Serveur Mumble', link: '/guide/installation/serveur-mumble/', icon: 'noto:studio-microphone' },
+                  { text: 'Joueur avec Mumble', link: '/guide/installation/joueur-mumble/', icon: 'noto:headphone' },
                 ],
               },
               { text: 'Commandes', link: '/guide/commandes/', icon: 'noto:gear' },
