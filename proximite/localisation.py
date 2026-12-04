@@ -22,6 +22,7 @@ ECHELLES_TEST = tuple(np.arange(0.90, 1.101, 0.02))  # captures de test (taille 
 ECHELLE_DIRECT = (1.0,)  # écran en direct : même résolution que la calibration
 PAS_GROSSIER = 5.0  # degrés : premier passage de la recherche de rotation complète
 PAS_FIN = 0.25  # degrés : précision finale de l'angle
+PART_GRIS_MIN = 0.5  # une position doit contenir au moins la moitié du gris du modèle
 ETENDUE_SUIVI = 6.0  # degrés : de combien la minimap peut tourner entre deux captures
 
 
@@ -90,23 +91,24 @@ class LocalisateurMinimap:
             if modele.shape[0] <= h_m and modele.shape[1] <= l_m:
                 modeles.append((echelle, modele))
 
-        # (score, x, y, echelle, angle, matrice de rotation)
-        meilleur = (-1.0, 0, 0, 1.0, 0.0, cv2.getRotationMatrix2D(centre_masque, 0.0, 1.0))
+        # (score, x, y, echelle, angle, matrice de rotation, taille du modèle utilisé)
+        meilleur = (-1.0, 0, 0, 1.0, 0.0, cv2.getRotationMatrix2D(centre_masque, 0.0, 1.0),
+                    self.modele.shape)
         for angle in angles:
             # On tourne l'image (pas le modèle) pour remettre la carte dans le sens de la référence
             rotation = cv2.getRotationMatrix2D(centre_masque, float(angle), 1.0)
             tourne = masque if angle == 0 else cv2.warpAffine(masque, rotation, (l_m, h_m))
             for echelle, modele in modeles:
-                resultat = cv2.matchTemplate(tourne, modele, cv2.TM_CCOEFF_NORMED)
+                resultat = comparer(tourne, modele)
                 _, score, _, (x, y) = cv2.minMaxLoc(resultat)
                 if score > meilleur[0]:
-                    meilleur = (score, x, y, echelle, float(angle), rotation)
+                    meilleur = (score, x, y, echelle, float(angle), rotation, modele.shape)
 
-        score, x, y, echelle, angle, rotation = meilleur
+        score, x, y, echelle, angle, rotation, (h_trouve, l_trouve) = meilleur
         # Centre du modèle trouvé (dans l'image tournée), ramené dans l'image d'origine
         h_mod, l_mod = self.modele.shape[:2]
         inverse = cv2.invertAffineTransform(rotation)
-        centre_modele = inverse @ np.array([x + l_mod * echelle / 2, y + h_mod * echelle / 2, 1.0])
+        centre_modele = inverse @ np.array([x + l_trouve / 2, y + h_trouve / 2, 1.0])
         # Vecteur "centre du modèle -> centre de la zone", mesuré sur la référence, puis tourné
         vecteur = np.array([
             self.zone_reference["largeur"] / 2 - (self.decalage[0] + l_mod / 2),
@@ -169,6 +171,22 @@ class LocalisateurMinimap:
             zone = meilleur[0]
             pas_precedent, pas = pas, pas / 2
         return meilleur
+
+
+def comparer(masque: np.ndarray, modele: np.ndarray) -> np.ndarray:
+    """Ressemblance du modèle à chaque position du masque (de -1 à 1).
+
+    TM_CCOEFF_NORMED divise par la variation de l'image sous le modèle : sur une zone
+    uniforme (vide, ou le noir ajouté par une rotation) ça donne des scores absurdes,
+    parfois 1.0. On écarte donc les positions où il y a trop peu de "gris de carte".
+    """
+    resultat = cv2.matchTemplate(masque, modele, cv2.TM_CCOEFF_NORMED)
+    h, l = modele.shape[:2]
+    integrale = cv2.integral(masque.astype(np.float32), sdepth=cv2.CV_64F)
+    sommes = (integrale[h:, l:] - integrale[:-h, l:] - integrale[h:, :-l] + integrale[:-h, :-l])
+    invalide = (sommes < PART_GRIS_MIN * float(modele.sum())) | ~np.isfinite(resultat)
+    resultat[invalide] = -1.0
+    return resultat
 
 
 def normaliser_angle(angle: float) -> float:
