@@ -82,7 +82,11 @@ class TestControle(unittest.TestCase):
         self.controle.envoyer({"action": "attribuer", "nom": "Alice", "nx": 0.32, "ny": 0.29})
         self.controle.envoyer({"action": "attribuer", "nom": "Bob", "nx": 0.5, "ny": 0.5})  # dans le vide
         messages = self.controle.traiter(suivi, icones)
-        self.assertEqual(messages, ["Alice placé", "Pas d'icône à cet endroit pour Bob"])
+        self.assertEqual(messages, ["Alice placé"])          # Bob : on réessaie un moment
+        for _ in range(10):
+            messages += self.controle.traiter(suivi, icones)
+        self.assertEqual(len(messages), 2)
+        self.assertIn("Pas d'icône à cet endroit pour Bob", messages[1])
         self.assertEqual(list(suivi.pistes), ["Alice"])
         self.controle.envoyer({"action": "retirer", "nom": "ALICE"})
         self.controle.traiter(suivi, icones)
@@ -117,6 +121,26 @@ class TestDirectionSuivie(unittest.TestCase):
         icone.direction = None                     # pointe cachée : on garde la dernière
         suivi.mettre_a_jour([icone])
         self.assertEqual(suivi.directions(), {"Alice": 90.0})
+
+
+class TestClicReessaye(unittest.TestCase):
+    def test_icone_pas_vue_au_moment_du_clic(self):
+        c = Controle(["Luno"])
+        suivi = Suivi()
+        c.envoyer({"action": "attribuer", "nom": "Luno", "nx": 0.5, "ny": 0.1})
+        self.assertEqual(c.traiter(suivi, []), [])               # pas d'icône à cette capture
+        self.assertEqual(c.traiter(suivi, []), [])
+        self.assertEqual(c.traiter(suivi, [D(0.52, 0.11, "cyan")]), ["Luno placé"])   # elle revient
+        self.assertIn("Luno", suivi.pistes)
+
+    def test_abandon_au_bout_de_2_secondes(self):
+        c = Controle(["Luno"])
+        c.envoyer({"action": "attribuer", "nom": "Luno", "nx": 0.5, "ny": 0.1})
+        messages = []
+        for _ in range(12):
+            messages += c.traiter(Suivi(), [])
+        self.assertEqual(len(messages), 1)
+        self.assertIn("Pas d'icône", messages[0])
 
 
 class TestSupprimer(unittest.TestCase):

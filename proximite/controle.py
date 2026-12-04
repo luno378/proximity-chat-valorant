@@ -25,7 +25,8 @@ from proximite.reseau import nom_normalise
 MODES = ("proximite", "tous", "silence")
 ETATS = ("vivant", "mort")
 POINT_COMMUN = (0.5, 0.5)    # mode "tous" : tout le monde au même endroit = plein volume
-RAYON_CLIC = 0.05            # un clic attribue l'icône la plus proche, à moins de 5 % de carte
+RAYON_CLIC = 0.07            # un clic attribue l'icône la plus proche, à moins de 7 % de carte
+ESSAIS_CLIC = 8              # icône pas vue à cette capture : on réessaie (8 captures = 2 s)
 RAYON_CROIX = 0.04           # une croix (mort) à moins de 4 % de la dernière position d'un joueur
 OUBLI_CROIX = 30             # captures sans voir une croix avant de l'oublier (nouvelle manche)
 
@@ -147,11 +148,13 @@ class Controle:
         l'endroit cliqué au lieu de chercher une icône ; "ajouter" l'ajoute aussi au simulateur.
         supprimer_libre(nom) : si fourni (simulateur), "supprimer" l'enlève aussi du simulateur.
         """
-        messages = []
+        messages, a_reessayer = [], []
         while True:
             try:
                 commande = self.commandes.get_nowait()
             except queue.Empty:
+                for commande in a_reessayer:   # aux captures suivantes
+                    self.commandes.put(commande)
                 return messages
             action = commande["action"]
             with self.verrou:
@@ -200,8 +203,13 @@ class Controle:
                 elif action == "attribuer":
                     nom = self._vrai_nom(commande["nom"])
                     cible = _plus_proche(detections, float(commande["nx"]), float(commande["ny"]))
-                    if cible is None:
-                        messages.append(f"Pas d'icône à cet endroit pour {nom}")
+                    if cible is None and commande.get("essais", 0) < ESSAIS_CLIC:
+                        # L'icône clignote parfois (cônes de vision, carte transparente) : on
+                        # réessaie aux captures suivantes avant d'abandonner
+                        a_reessayer.append(dict(commande, essais=commande.get("essais", 0) + 1))
+                    elif cible is None:
+                        messages.append(f"Pas d'icône à cet endroit pour {nom} : clique bien sur son icône "
+                                        f"(grande carte ouverte, touche M)")
                     else:
                         suivi.attribuer(nom, cible)
                         messages.append(f"{nom} placé")
