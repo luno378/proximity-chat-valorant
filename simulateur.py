@@ -33,6 +33,7 @@ from proximite.controle import Controle
 from proximite.mumble_link import TAILLE_CARTE_M
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
+from proximite.salon_vocal import PORT_VOIX, SalonVocal, ouvrir_salon
 
 TAILLE = 600
 FENETRE = "Simulateur (Q pour quitter)"
@@ -166,6 +167,9 @@ def main():
     parser.add_argument("--panneau", type=int, default=PORT_PANNEAU, help="port du panneau web")
     parser.add_argument("--panneau-public", action="store_true",
                         help="panneau accessible depuis les autres PC du réseau")
+    parser.add_argument("--voix", type=int, default=PORT_VOIX, help="port du salon vocal (page web)")
+    parser.add_argument("--internet", action="store_true",
+                        help="ouvrir le salon vocal sur Internet (Tailscale Funnel)")
     args = parser.parse_args()
 
     joueurs = [nom.strip() for nom in args.joueurs.split(",") if nom.strip()]
@@ -176,11 +180,14 @@ def main():
     serveur = ServeurPositions(args.port)
     controle = Controle(joueurs)
     panneau = Panneau(controle, args.panneau, args.panneau_public)
+    salon = SalonVocal(controle, args.voix, taille_carte=args.taille_carte,
+                       distance_min=args.min, distance_max=args.max)
     evenements = collections.deque(maxlen=8)
     adresse = adresse_locale()
     print(f"Simulateur prêt. Panneau : http://{adresse if args.panneau_public else '127.0.0.1'}:{panneau.port}\n"
           f"Les joueurs lancent :\n"
           f"  python joueur.py --observateur {adresse} --port {serveur.port} --nom <leur nom>")
+    ouvrir_salon(salon, args.internet)
     cv2.namedWindow(FENETRE)
     cv2.setMouseCallback(FENETRE, simulateur.souris)
     precedent = time.perf_counter()
@@ -194,13 +201,16 @@ def main():
                 evenements.append({"t": time.time(), "texte": message})
             positions, loin = controle.appliquer(simulateur.visibles())
             serveur.diffuser(positions, loin)
+            salon.diffuser(positions, loin)
             instantane = controle.instantane()
             morts = {nom for nom, etat in instantane["etats"].items() if etat == "mort"}
-            vue = simulateur.dessiner(serveur.nombre_clients(), morts, instantane["mode"])
+            nombre = serveur.nombre_clients() + len(salon.noms_connectes())
+            vue = simulateur.dessiner(nombre, morts, instantane["mode"])
             cv2.imshow(FENETRE, vue)
-            info = f"Simulateur - {serveur.nombre_clients()} joueur(s) connecté(s)"
-            panneau.publier(vue, resumer_partie(controle, serveur.noms_connectes(), simulateur.positions,
-                                                simulateur.visibles(), info, evenements, serveur.etats_mumble()))
+            info = f"Simulateur - {nombre} joueur(s) connecté(s)"
+            panneau.publier(vue, resumer_partie(controle, serveur.noms_connectes() + salon.noms_connectes(),
+                                                simulateur.positions, simulateur.visibles(), info, evenements,
+                                                {**serveur.etats_mumble(), **salon.etats()}))
             touche = cv2.waitKey(100) & 0xFF   # 10 mises à jour par seconde
             if touche in (ord("q"), ord("Q"), 27):
                 break
@@ -208,6 +218,7 @@ def main():
                 simulateur.balade = not simulateur.balade
     finally:
         serveur.fermer()
+        salon.fermer()
         panneau.fermer()
         cv2.destroyAllWindows()
 

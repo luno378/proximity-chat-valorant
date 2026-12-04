@@ -29,6 +29,7 @@ from proximite.grande_carte import detecter_cercles, detecter_morts
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
+from proximite.salon_vocal import PORT_VOIX, SalonVocal, ouvrir_salon
 from proximite.suivi import Suivi
 from proximite.voix import Lissage
 
@@ -116,6 +117,9 @@ def main():
     parser.add_argument("--panneau", type=int, default=PORT_PANNEAU, help="port du panneau web")
     parser.add_argument("--panneau-public", action="store_true",
                         help="panneau accessible depuis le réseau local (téléphone)")
+    parser.add_argument("--voix", type=int, default=PORT_VOIX, help="port du salon vocal (page web)")
+    parser.add_argument("--internet", action="store_true",
+                        help="ouvrir le salon vocal sur Internet (Tailscale Funnel) : un lien pour les joueurs")
     parser.add_argument("--fenetre", action="store_true", help="afficher aussi la fenêtre OpenCV")
     parser.add_argument("--image", help="(test) une capture fixe au lieu de l'écran")
     args = parser.parse_args()
@@ -134,15 +138,17 @@ def main():
     source = SourceImage(args.image) if args.image else SourceEcran(zone.get("ecran", 1))
     serveur = ServeurPositions(args.port)
     panneau = Panneau(controle, args.panneau, args.panneau_public)
+    salon = SalonVocal(controle, args.voix)
     suivi = Suivi()
     lissage = Lissage(force=0.6, oubli=OUBLI_DIFFUSION)
     interface = Interface(controle, suivi) if args.fenetre else None
     adresse = adresse_locale()
     lien_panneau = f"http://{adresse if args.panneau_public else '127.0.0.1'}:{panneau.port}"
     print(f"Panneau de contrôle : {lien_panneau}\n"
-          f"Les joueurs lancent :\n"
-          f"  python joueur.py --observateur {adresse} --port {serveur.port} --nom <leur nom>\n"
-          f"Ctrl+C pour arrêter.")
+          f"Avec Mumble, les joueurs lancent :\n"
+          f"  python joueur.py --observateur {adresse} --port {serveur.port} --nom <leur nom>")
+    ouvrir_salon(salon, args.internet)
+    print("Ctrl+C pour arrêter.")
 
     periode = 1.0 / args.frequence
     premiere, derniere_sauvegarde = True, time.perf_counter()
@@ -193,12 +199,14 @@ def main():
 
             positions, loin = controle.appliquer(lissage.mettre_a_jour(vus))
             serveur.diffuser(positions, loin)
+            salon.diffuser(positions, loin)
             etat = controle.instantane()
             vue = vue_annotee(minimap, detections + croix, vus, etat["etats"])
-            connectes = serveur.noms_connectes()
+            connectes = serveur.noms_connectes() + salon.noms_connectes()
             info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
                     f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")
-            panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements, serveur.etats_mumble()))
+            panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements,
+                                                   {**serveur.etats_mumble(), **salon.etats()}))
 
             if time.perf_counter() - derniere_sauvegarde > 30 and not args.image and not args.grande_carte:
                 modele.sauver(chemin_modele)
@@ -216,6 +224,7 @@ def main():
         if not args.image:
             modele.sauver(chemin_modele)
         serveur.fermer()
+        salon.fermer()
         panneau.fermer()
         if interface:
             cv2.destroyAllWindows()
