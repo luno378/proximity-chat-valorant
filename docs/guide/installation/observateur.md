@@ -157,7 +157,38 @@ En profil **Public**, Windows bloque les connexions des autres PC, même si tu a
 
 ## Joueurs sur d'autres réseaux
 
-`joueur.py` doit joindre l'observateur sur le port **47800**. Deux solutions :
+Les joueurs doivent joindre ton PC : le serveur Mumble (port **64738**) et `observateur.py` (port **47800**). Chez toi, la box et Windows bloquent ça. Le plus simple : **Tailscale**, un réseau privé gratuit entre vos PC, sans rien ouvrir sur la box.
 
-- un **VPN de jeu** (Tailscale, ZeroTier, Radmin VPN…), le plus simple : on utilise l'adresse de l'observateur dans ce réseau ;
-- ou ouvrir le port **47800 (TCP)** sur la box de l'observateur.
+::: steps
+
+1. **Installe Tailscale sur ton PC**
+
+   ```powershell
+   winget install --id Tailscale.Tailscale -e
+   ```
+
+   Puis icône Tailscale près de l'horloge → **Log in** (compte Google, Microsoft ou GitHub, gratuit).
+
+2. **Note ton adresse Tailscale**
+
+   ```powershell
+   & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+   ```
+
+   Elle commence par **100.** : c'est elle que les joueurs tapent, pour l'observateur **et** pour Mumble.
+
+3. **Invite les joueurs**
+
+   Sur [login.tailscale.com](https://login.tailscale.com) → **Users** → **Invite users**, ou partage ton PC (**Share**). Envoie-leur le lien.
+
+4. **Côté joueurs**
+
+   `INSTALLER_JOUEUR.bat` pose la question « Tu joues depuis un autre endroit ? » : ils répondent **o**, il installe Tailscale, ils ouvrent ton lien et se connectent. Puis ils tapent ton adresse en **100.**
+
+:::
+
+::: tip Même maison
+Sur le même Wi-Fi, Tailscale marche aussi : utile si la box empêche les appareils de se voir (réseau invité, 2,4 / 5 GHz séparés).
+:::
+
+Autre solution, plus technique : ouvrir les ports **47800 (TCP)** et **64738 (TCP et UDP)** sur la box.

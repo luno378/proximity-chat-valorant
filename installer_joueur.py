@@ -3,7 +3,8 @@
 Ce que ça fait :
   1. installe Mumble s'il manque (avec ton accord) ;
   2. règle Mumble : plugin Link + audio positionnel 2 m / 6 m / 0 % ;
-  3. retient ton nom et l'adresse de l'observateur (pour LANCER_JOUEUR.bat).
+  3. si tu joues depuis chez toi : installe Tailscale (le réseau commun avec l'observateur) ;
+  4. retient ton nom et l'adresse de l'observateur (pour LANCER_JOUEUR.bat).
 On peut le relancer autant de fois qu'on veut (pour changer de nom ou d'adresse).
 """
 
@@ -13,12 +14,15 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from joueur import mumble_lance
 from proximite.reglages_mumble import (FICHIER_JOUEUR, charger_joueur, configurer_mumble,
                                        sauver_joueur, trouver_mumble)
 
 ID_WINGET = "Mumble.Mumble.Client"
+ID_TAILSCALE = "Tailscale.Tailscale"
+TAILSCALE = Path(r"C:\Program Files\Tailscale\tailscale.exe")
 
 
 def titre(texte):
@@ -78,8 +82,35 @@ def regler_mumble(mumble):
         print(f"OK, {ligne}")
 
 
+def installer_tailscale(chemin=TAILSCALE):
+    """Tailscale : un réseau privé entre l'observateur et toi, même si vous êtes chacun chez vous."""
+    titre("3. Jouer depuis chez toi (Tailscale)")
+    if chemin.exists():
+        print("OK, Tailscale est installé. Vérifie qu'il est connecté (icône près de l'horloge).")
+        return True
+    print("Même maison / même Wi-Fi que l'observateur : pas besoin, réponds n.")
+    print("Chacun chez soi : il faut Tailscale (gratuit). L'observateur t'envoie une invitation.")
+    if not oui("Tu joues depuis un autre endroit que l'observateur ?"):
+        return False
+    if not shutil.which("winget"):
+        print("Installe-le depuis https://tailscale.com/download puis connecte-toi.")
+        return False
+    print("Installation... (Windows peut te demander l'autorisation : clique Oui)")
+    subprocess.call(["winget", "install", "--id", ID_TAILSCALE, "--exact", "--source", "winget",
+                     "--accept-package-agreements", "--accept-source-agreements"])
+    if not chemin.exists():
+        print("L'installation n'a pas marché : installe-le depuis https://tailscale.com/download")
+        return False
+    print("OK, Tailscale est installé. Maintenant :")
+    print("  1. ouvre le lien d'invitation que l'observateur t'a envoyé ;")
+    print("  2. connecte-toi (Google, Microsoft...) puis clique sur l'icône Tailscale > Log in.")
+    print("L'adresse de l'observateur commencera alors par 100. (il te la donne).")
+    input("Appuie sur Entrée quand c'est fait...")
+    return True
+
+
 def retenir_joueur():
-    titre("3. Toi et la partie")
+    titre("4. Toi et la partie")
     ancien = charger_joueur()
     print("L'observateur te donne son adresse (elle s'affiche quand il lance son programme).")
     nom = ""
@@ -101,6 +132,7 @@ def main():
         input("\nAppuie sur Entrée pour fermer.")
         return 1
     regler_mumble(mumble)
+    installer_tailscale()
     retenir_joueur()
     titre("C'est prêt !")
     print("Pour jouer : double-clic sur LANCER_JOUEUR.bat.")

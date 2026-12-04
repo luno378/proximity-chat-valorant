@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Jouer chacun chez soi avec Tailscale
+  time="4 décembre 2026" type=success
+
+  `INSTALLER_JOUEUR.bat` propose d'installer Tailscale pour les joueurs qui ne sont pas chez l'observateur. Guide pas à pas côté observateur. 120 tests.
+
 - Grande carte : morts automatiques et spike
   time="4 décembre 2026" type=success
 

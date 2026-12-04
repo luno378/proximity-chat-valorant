@@ -41,7 +41,8 @@ Avant de commencer, demande à celui qui fait l'observateur :
    Une fenêtre noire s'ouvre et te guide. Elle :
    - installe **Mumble** s'il manque (elle te demande d'abord) ;
    - le **règle toute seule** : plugin Link, audio positionnel 2 m / 6 m / 0 % ;
-   - te demande **ton nom** et **l'adresse de l'observateur** (tape-les, puis Entrée).
+   - si tu joues **depuis chez toi** (pas chez l'observateur), installe **Tailscale** : réponds **o**, puis ouvre le lien d'invitation de l'observateur et connecte-toi ;
+   - te demande **ton nom** et **l'adresse de l'observateur** (tape-les, puis Entrée). Avec Tailscale, elle commence par **100.**
 
    Ça ressemble à ça :
 
@@ -119,7 +120,7 @@ L'adresse de l'observateur a changé, ou tu changes de nom ? Relance **`INSTALLE
 Le programme de l'observateur ne répond pas.
 - L'observateur a-t-il **lancé son programme** ?
 - L'**adresse** est-elle la bonne ? Relance `INSTALLER_JOUEUR.bat` pour la corriger.
-- Vous n'êtes pas sur le même Wi-Fi ? Il faut un VPN de jeu : voir [Côté observateur](./observateur/#joueurs-sur-d-autres-reseaux).
+- Vous n'êtes pas sur le même Wi-Fi ? Il faut **Tailscale** : relance `INSTALLER_JOUEUR.bat` et réponds **o**. L'icône Tailscale doit être **connectée**. Voir [Côté observateur](./observateur/#joueurs-sur-d-autres-reseaux).
 - Sur le PC de l'observateur, le Wi-Fi doit être en profil **Privé** (sinon Windows bloque).
 :::
 

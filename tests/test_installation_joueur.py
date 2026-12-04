@@ -153,6 +153,27 @@ class TestInstallateur(unittest.TestCase):
         configurer.assert_called_once()
 
 
+class TestTailscale(unittest.TestCase):
+    def test_deja_installe(self):
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            chemin = Path(d) / "tailscale.exe"
+            chemin.write_text("")
+            with mock.patch("builtins.input", side_effect=AssertionError("pas de question")):
+                self.assertTrue(installer_joueur.installer_tailscale(chemin))
+
+    def test_meme_reseau_rien_a_installer(self):
+        with redirect_stdout(io.StringIO()), mock.patch("builtins.input", return_value="n"),                 mock.patch("subprocess.call") as appel:
+            self.assertFalse(installer_joueur.installer_tailscale(Path("Z:/absent/tailscale.exe")))
+        appel.assert_not_called()
+
+    def test_installe_si_ailleurs(self):
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            chemin = Path(d) / "tailscale.exe"
+            with mock.patch("builtins.input", side_effect=["o", ""]),                     mock.patch("shutil.which", return_value="winget"),                     mock.patch("subprocess.call", side_effect=lambda *a, **k: chemin.write_text("")) as appel:
+                self.assertTrue(installer_joueur.installer_tailscale(chemin))
+            self.assertIn("Tailscale.Tailscale", appel.call_args[0][0])
+
+
 class TestOuvrirMumble(unittest.TestCase):
     def test_lance_mumble_connecte(self):
         lances = []
