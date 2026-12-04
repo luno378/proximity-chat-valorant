@@ -122,3 +122,29 @@ la carte. C'est corrigé et testé. Le code d'origine n'avait pas ce problème.
    `tester_detection.py` dessus.
 2. Reconnaître les portraits des agents (qui est qui).
 3. Option A : un bot Discord minimal qui applique `GroupesStables`.
+
+---
+
+# Suite : passage à Mumble (son positionnel)
+
+Mode d'emploi complet : **[MUMBLE.md](MUMBLE.md)**.
+
+| Fichier | Rôle |
+|---|---|
+| `observateur.py` | PC observateur : minimap, détection, attribution des noms au clic, suivi, diffusion réseau |
+| `joueur.py` | chez chaque joueur : reçoit sa position et l'écrit pour Mumble. **Python de base seulement**, rien à installer |
+| `proximite/mumble_link.py` | la mémoire partagée « MumbleLink » (struct officielle de 5460 octets, vérifiée champ par champ) |
+| `proximite/reseau.py` | serveur et client TCP (lignes JSON), reconnexion automatique |
+| `proximite/suivi.py` | qui est qui : clic au départ, puis icône la plus proche de même couleur |
+
+Vérifications faites :
+- **Chaîne complète testée sur ce PC**, sans Mumble ni Valorant : faux écran avec minimap qui
+  tourne → détection → clic « Alice » → réseau → vrai `joueur.py` → mémoire Mumble relue.
+  Position obtenue : 17,88 m / 71,48 m pour 17,9 / 71,5 attendus, et le compteur avance de
+  50 par seconde comme Mumble l'attend. Une fois l'observateur coupé : dernière position
+  gardée 3 s, puis « loin de tout ».
+- 37 tests automatiques (13 nouveaux : joueurs qui se croisent, reconnexion réseau, Mumble
+  qui réinitialise la mémoire…). 5 sabotages volontaires, tous attrapés.
+
+**Pas encore testé : avec le vrai Mumble et de vrais joueurs.** Ce PC n'a pas Mumble, et
+je n'ai pas de capture en mode observateur. C'est la prochaine étape, à faire ensemble.
