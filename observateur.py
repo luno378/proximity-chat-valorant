@@ -22,7 +22,7 @@ import time
 import cv2
 
 from proximite.capture import SourceEcran, SourceImage, lire_image
-from proximite.config import fichier_modele_sol, fichier_reference, zone_pour_map
+from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
@@ -160,7 +160,7 @@ def main():
                 if minimap.shape[:2] != (h_ref, l_ref):
                     minimap = cv2.resize(minimap, (l_ref, h_ref))
                 modele.ajouter(minimap)
-                detections = detecter_joueurs(minimap, modele)
+                detections = detecter_joueurs(minimap, modele, *charger_couleurs())
                 vus = suivi.mettre_a_jour(detections)
                 texte = f"{len(detections)} icone(s), {serveur.nombre_clients()} joueur(s) connecte(s)"
             else:

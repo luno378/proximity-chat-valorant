@@ -48,3 +48,22 @@ def zone_pour_map(nom_map: str) -> dict:
 def fichier_modele_sol(nom_map: str) -> Path:
     """Modèle de sol appris pour une map (voir proximite/detection.py)."""
     return DOSSIER_DATA / "maps" / nom_map.lower() / "modele_sol.npz"
+
+
+FICHIER_COULEURS = DOSSIER_CONFIG / "couleurs.json"
+
+
+def charger_couleurs():
+    """Couleurs d'équipe réglées avec regler_couleurs.py : (couleurs, detectees), ou (None, None)."""
+    if not FICHIER_COULEURS.exists():
+        return None, None
+    donnees = json.loads(FICHIER_COULEURS.read_text(encoding="utf-8"))
+    couleurs = {nom: [tuple(plage) for plage in plages] for nom, plages in donnees["couleurs"].items()}
+    return couleurs, list(donnees.get("detectees", couleurs))
+
+
+def sauver_couleurs(couleurs: dict, detectees) -> None:
+    DOSSIER_CONFIG.mkdir(parents=True, exist_ok=True)
+    FICHIER_COULEURS.write_text(json.dumps(
+        {"couleurs": {nom: [list(p) for p in plages] for nom, plages in couleurs.items()},
+         "detectees": list(detectees)}, indent=2, ensure_ascii=False), encoding="utf-8")

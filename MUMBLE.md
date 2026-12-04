@@ -51,9 +51,22 @@ Créez un salon pour la partie : **tout le monde doit être dans le même salon*
 
 La console affiche `connecté - vu x=… m` quand tout marche.
 
+## 2 bis. Premier essai SANS Valorant (recommandé)
+
+Pour vérifier que Mumble est bien réglé chez tout le monde avant de jouer :
+```powershell
+python simulateur.py --joueurs Alice,Bob,Chloe
+```
+Les joueurs lancent `joueur.py` exactement comme d'habitude, avec l'adresse affichée. Dans la
+fenêtre, **fais glisser leurs points** : en les rapprochant, ils doivent s'entendre plus fort,
+et en les éloignant au-delà du cercle rouge, ne plus s'entendre du tout. Clic droit sur un point
+= joueur « non détecté », touche B = les joueurs se baladent tout seuls.
+
 ## 3. L'observateur
 
-Une fois `calibrer.py` fait pour la map :
+Une fois `calibrer.py` fait pour la map (et, si les couleurs d'équipe ne sont pas rouge et
+cyan en mode observateur, `python regler_couleurs.py --image <capture>` : clic sur une icône
+de chaque équipe, une lettre pour la nommer, S pour enregistrer) :
 ```powershell
 python observateur.py --map ascent --joueurs Alice,Bob,Chloe,David --rotation
 ```

@@ -19,7 +19,7 @@ from pathlib import Path
 import cv2
 
 from proximite.capture import SourceEcran, SourceImage, lire_image
-from proximite.config import fichier_modele_sol, fichier_reference, zone_pour_map
+from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
 from proximite.localisation import ECHELLE_DIRECT, ECHELLES_TEST, LocalisateurMinimap
 from tester_capture import EXTENSIONS, retrouver, touche_quitter
@@ -70,7 +70,7 @@ def mode_images(chemin, zone, localisateur, modele, rotation):
 
     # 2e passage : détecter et montrer
     for fichier, minimap in minimaps:
-        detections = detecter_joueurs(minimap, modele)
+        detections = detecter_joueurs(minimap, modele, *charger_couleurs())
         print(f"{fichier.name} : {len(detections)} icône(s)\n{resumer(detections)}")
         afficher(minimap, detections, fichier.name)
         touche = cv2.waitKey(0) & 0xFF
@@ -92,7 +92,7 @@ def mode_direct(zone, frequence, localisateur, modele, rotation, chemin_modele):
             zone = zone_trouvee
             premiere = premiere and score < 0.5
             modele.ajouter(minimap)
-            detections = detecter_joueurs(minimap, modele)
+            detections = detecter_joueurs(minimap, modele, *charger_couleurs())
             mesure = (time.perf_counter() - debut) * 1000
             afficher(minimap, detections, f"{len(detections)} icone(s) - {mesure:.0f} ms")
             if time.perf_counter() - derniere_sauvegarde > 30:

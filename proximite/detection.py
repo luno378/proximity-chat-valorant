@@ -38,6 +38,7 @@ SATURATION_ANNEAU = 110
 AIRE_MIN = 0.0003      # aire minimale d'une icône (fraction de largeur²) ~ 36 px à 345 px
 REGROUPEMENT = 0.012   # morceaux plus proches que ça = même icône (~4 px à 345 px)
 ENVELOPPE = 0.035      # on cherche les anneaux jusqu'à cette distance du sol (~12 px)
+PART_CONTOUR = 0.75    # l'anneau = les pixels à plus de 75 % du rayon de l'icône
 PART_SOL_MIN = 0.1     # un pixel est du sol s'il a été gris dans au moins 10 % des captures
 
 
@@ -117,8 +118,16 @@ class ModeleSol:
         return cv2.erode(sol, np.ones((3, 3), np.uint8)) > 0
 
 
-def detecter_joueurs(minimap: np.ndarray, modele: ModeleSol) -> list[Detection]:
-    """Renvoie les icônes trouvées sur une minimap (découpée et redressée)."""
+def detecter_joueurs(minimap: np.ndarray, modele: ModeleSol, couleurs: dict | None = None,
+                     detectees=None) -> list[Detection]:
+    """Renvoie les icônes trouvées sur une minimap (découpée et redressée).
+
+    couleurs : {nom: [(teinte_min, teinte_max), ...]} (défaut : COULEURS_EQUIPES)
+    detectees : les couleurs utilisées pour l'indice 2 (défaut : COULEURS_DETECTEES)
+    Voir regler_couleurs.py pour les régler à partir d'une capture.
+    """
+    couleurs = COULEURS_EQUIPES if couleurs is None else couleurs
+    detectees = COULEURS_DETECTEES if detectees is None else detectees
     minimap = modele._au_format(minimap)
     hauteur, largeur = minimap.shape[:2]
     hsv = cv2.cvtColor(minimap, cv2.COLOR_BGR2HSV)
@@ -134,7 +143,7 @@ def detecter_joueurs(minimap: np.ndarray, modele: ModeleSol) -> list[Detection]:
     rayon = _impair(ENVELOPPE * largeur)
     pres_du_sol = cv2.dilate(sol.astype(np.uint8),
                              cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rayon, rayon))) > 0
-    plages = [p for nom in COULEURS_DETECTEES for p in COULEURS_EQUIPES[nom]]
+    plages = [p for nom in detectees for p in couleurs.get(nom, ())]
     anneaux = (pres_du_sol & (saturation >= SATURATION_ANNEAU) & (luminosite >= 90)
                & masque_teinte(teinte, plages)).astype(np.uint8)
 
@@ -158,18 +167,35 @@ def detecter_joueurs(minimap: np.ndarray, modele: ModeleSol) -> list[Detection]:
         par_anneau = bool((anneaux[dans_groupe] > 0).any())
         resultats.append(Detection(
             x=cx, y=cy, nx=cx / largeur, ny=cy / hauteur, aire=aire,
-            couleur=_couleur_dominante(teinte[(etiquettes == k) & colores]),
+            couleur=_couleur_dominante(_teintes_contour(teinte, (etiquettes == k) & colores, cx, cy),
+                                       couleurs),
             indices="+".join(n for n, ok in (("sol", par_sol), ("couleur", par_anneau)) if ok),
         ))
     return resultats
 
 
-def _couleur_dominante(teintes: np.ndarray) -> str:
+def _teintes_contour(teinte: np.ndarray, masque: np.ndarray, cx: float, cy: float) -> np.ndarray:
+    """Teintes de l'anneau extérieur de l'icône (la couleur d'équipe), sans le portrait du centre.
+
+    Le portrait de l'agent peut être de n'importe quelle couleur (rouge, bleu...) : s'en servir
+    ferait classer un cyan au portrait rouge comme "rouge".
+    """
+    ys, xs = np.nonzero(masque)
+    if xs.size == 0:
+        return teinte[masque]
+    distances = np.hypot(xs - cx, ys - cy)
+    exterieur = distances >= PART_CONTOUR * np.percentile(distances, 95)
+    if exterieur.sum() < 5:
+        return teinte[ys, xs]
+    return teinte[ys[exterieur], xs[exterieur]]
+
+
+def _couleur_dominante(teintes: np.ndarray, couleurs: dict) -> str:
     """La couleur d'équipe la plus présente parmi les pixels colorés d'une icône."""
-    if teintes.size == 0:
+    if teintes.size == 0 or not couleurs:
         return "inconnue"
     comptes = {nom: int(masque_teinte(teintes, plages).sum())
-               for nom, plages in COULEURS_EQUIPES.items()}
+               for nom, plages in couleurs.items()}
     nom, compte = max(comptes.items(), key=lambda paire: paire[1])
     return nom if compte >= 0.25 * teintes.size else "inconnue"
 

@@ -148,3 +148,21 @@ Vérifications faites :
 
 **Pas encore testé : avec le vrai Mumble et de vrais joueurs.** Ce PC n'a pas Mumble, et
 je n'ai pas de capture en mode observateur. C'est la prochaine étape, à faire ensemble.
+
+---
+
+# En attendant les captures observateur
+
+- **`simulateur.py`** : remplace l'observateur pour tester Mumble sans Valorant. On déplace les
+  joueurs à la souris, on peut les cacher, et une balade automatique est disponible. Testé de
+  bout en bout : Alice glissée à 3,6 m de Bob, et la position suit dans Mumble.
+- **Couleurs d'équipe réglables** : `regler_couleurs.py --image <capture>`. On clique sur une
+  icône de chaque équipe et on appuie sur une lettre pour la nommer. Le réglage est écrit dans
+  `config/couleurs.json` et pris en compte à chaud par `observateur.py` et `tester_detection.py`.
+- **Défaut corrigé** : la couleur d'équipe était calculée sur toute l'icône, **portrait de
+  l'agent compris**. Un coéquipier cyan jouant un agent au portrait rouge pouvait donc être
+  classé « rouge », et le suivi se serait trompé de joueur. Désormais, seul l'anneau extérieur
+  compte, dans la détection comme dans l'outil de réglage. Mon premier test ne prouvait rien
+  (l'anneau dessiné était trop épais, et le sabotage passait) : je l'ai refait avec des icônes
+  réalistes, et il attrape maintenant le sabotage.
+- Résultats sur tes vraies captures inchangés (7/9, 0 faux positif). **46 tests** au total.
