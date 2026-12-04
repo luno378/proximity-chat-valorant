@@ -1,5 +1,7 @@
 # Jouer avec le proximity chat sur Mumble
 
+> Documentation complète (illustrée) : dossier `docs/`, à ouvrir avec `npm install` puis `npm run dev` dans ce dossier.
+
 ```
  PC observateur                              Chaque joueur
  ─────────────                               ─────────────

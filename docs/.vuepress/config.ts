@@ -1,0 +1,92 @@
+import { viteBundler } from '@vuepress/bundler-vite'
+import { defineUserConfig } from 'vuepress'
+import { plumeTheme } from 'vuepress-theme-plume'
+
+export default defineUserConfig({
+  lang: 'fr-FR',
+  title: 'Proximity Chat',
+  description: 'Chat vocal de proximité pour Valorant, avec Mumble',
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
+  bundler: viteBundler(),
+  theme: plumeTheme({
+    logo: '/logo.svg',
+    appearance: 'dark',
+    autoFrontmatter: false,
+    readingTime: false,
+    createTime: false,
+    contributors: false,
+    lastUpdated: false,
+    footer: { message: 'Proximity Chat Valorant · projet perso, non affilié à Riot Games' },
+    markdown: { mermaid: true, chartjs: true, field: true, timeline: true },
+    navbar: [
+      { text: 'Accueil', link: '/', icon: 'mdi:home' },
+      { text: 'Démarrage rapide', link: '/guide/demarrage-rapide/', icon: 'mdi:rocket-launch' },
+      {
+        text: 'Guides',
+        icon: 'mdi:book-open-variant',
+        items: [
+          { text: 'Panneau de contrôle', link: '/guide/utilisation/panneau/' },
+          { text: 'Simulateur', link: '/guide/utilisation/simulateur/' },
+          { text: 'Dépannage', link: '/guide/depannage/' },
+        ],
+      },
+      { text: 'Commandes', link: '/guide/commandes/', icon: 'mdi:console' },
+    ],
+    collections: [
+      {
+        type: 'doc',
+        dir: 'guide',
+        title: 'Proximity Chat',
+        sidebar: [
+          {
+            text: 'Proximity Chat',
+            icon: 'noto:headphone',
+            items: [
+              { text: 'Présentation', link: '/guide/', icon: 'noto:direct-hit' },
+              { text: 'Démarrage rapide', link: '/guide/demarrage-rapide/', icon: 'noto:rocket' },
+              { text: 'Recommandations', link: '/guide/recommandations/', icon: 'noto:scroll' },
+              {
+                text: 'Installation',
+                icon: 'noto:toolbox',
+                collapsed: false,
+                items: [
+                  { text: 'Serveur Mumble', link: '/guide/installation/serveur-mumble/', icon: 'noto:studio-microphone' },
+                  { text: 'Côté joueur', link: '/guide/installation/joueur/', icon: 'noto:video-game' },
+                  { text: 'Côté observateur', link: '/guide/installation/observateur/', icon: 'noto:eye' },
+                ],
+              },
+              { text: 'Commandes', link: '/guide/commandes/', icon: 'noto:gear' },
+            ],
+          },
+          {
+            text: 'Pendant la partie',
+            icon: 'noto:crossed-swords',
+            items: [
+              { text: 'Panneau de contrôle', link: '/guide/utilisation/panneau/', icon: 'noto:control-knobs', badge: { text: 'NEW', type: 'tip' } },
+              { text: 'Modes et morts', link: '/guide/utilisation/modes/', icon: 'noto:skull' },
+              { text: 'Simulateur', link: '/guide/utilisation/simulateur/', icon: 'noto:test-tube' },
+              { text: "Couleurs d'équipe", link: '/guide/utilisation/couleurs/', icon: 'noto:artist-palette' },
+            ],
+          },
+          {
+            text: 'Comment ça marche',
+            icon: 'noto:light-bulb',
+            items: [
+              { text: 'Lire la minimap', link: '/guide/fonctionnement/minimap/', icon: 'noto:world-map' },
+              { text: 'Son et distances', link: '/guide/fonctionnement/son/', icon: 'noto:speaker-high-volume' },
+              { text: 'Réseau', link: '/guide/fonctionnement/reseau/', icon: 'noto:satellite-antenna' },
+            ],
+          },
+          {
+            text: 'Aide',
+            icon: 'noto:books',
+            items: [
+              { text: 'Dépannage', link: '/guide/depannage/', icon: 'noto:wrench' },
+              { text: 'Historique des versions', link: '/guide/historique/', icon: 'noto:bookmark-tabs' },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+})

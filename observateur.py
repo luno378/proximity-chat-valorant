@@ -183,7 +183,7 @@ def main():
             connectes = serveur.noms_connectes()
             info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
                     f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")
-            panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements))
+            panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements, serveur.etats_mumble()))
 
             if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
                 modele.sauver(chemin_modele)

@@ -200,7 +200,7 @@ def main():
             cv2.imshow(FENETRE, vue)
             info = f"Simulateur - {serveur.nombre_clients()} joueur(s) connecté(s)"
             panneau.publier(vue, resumer_partie(controle, serveur.noms_connectes(), simulateur.positions,
-                                                simulateur.visibles(), info, evenements))
+                                                simulateur.visibles(), info, evenements, serveur.etats_mumble()))
             touche = cv2.waitKey(100) & 0xFF   # 10 mises à jour par seconde
             if touche in (ord("q"), ord("Q"), 27):
                 break

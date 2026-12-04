@@ -29,6 +29,7 @@ class Connexion:
     socket: socket.socket
     adresse: str
     nom: str | None = None            # annoncé par le joueur (None = ancien joueur.py / pas encore)
+    mumble: bool | None = None        # Mumble lancé chez ce joueur ? (None = on ne sait pas)
     depuis: float = field(default_factory=time.monotonic)
 
 
@@ -80,12 +81,17 @@ class ServeurPositions:
             while b"\n" in tampon:
                 ligne, tampon = tampon.split(b"\n", 1)
                 try:
-                    nom = str(json.loads(ligne)["nom"]).strip()[:64]
-                except (ValueError, KeyError, TypeError):
+                    message = json.loads(ligne)
+                except ValueError:
                     continue
-                if nom:
+                if not isinstance(message, dict):
+                    continue
+                nom = str(message.get("nom") or "").strip()[:64]
+                if nom and nom != connexion.nom:
                     connexion.nom = nom
                     print(f"  {connexion.adresse} s'annonce : {nom}")
+                if isinstance(message.get("mumble"), bool):
+                    connexion.mumble = message["mumble"]
         self._retirer(connexion)
 
     def _retirer(self, connexion: Connexion):
@@ -108,6 +114,11 @@ class ServeurPositions:
         """Noms annoncés par les joueurs connectés (None pour ceux qui n'ont rien annoncé)."""
         with self.verrou:
             return [c.nom for c in self.connexions]
+
+    def etats_mumble(self) -> dict:
+        """{nom annoncé: Mumble lancé ? (True / False / None si inconnu)}."""
+        with self.verrou:
+            return {c.nom: c.mumble for c in self.connexions if c.nom}
 
     def diffuser(self, positions: dict, loin=()) -> None:
         message = json.dumps({
@@ -143,6 +154,7 @@ class ClientPositions:
         self.adresse = (hote, port)
         self.attente = attente_reconnexion
         self.nom = nom
+        self.mumble: bool | None = None     # dernier état de Mumble annoncé à l'observateur
         self.positions: dict = {}
         self.loin: set = set()
         self.recu_a = 0.0          # heure (time.monotonic) du dernier message
@@ -159,7 +171,7 @@ class ClientPositions:
                     self._socket = connexion
                     connexion.settimeout(5)
                     if self.nom:
-                        connexion.sendall(json.dumps({"nom": self.nom}).encode("utf-8") + b"\n")
+                        connexion.sendall(self._presentation())
                     self.connecte = True
                     tampon = b""
                     while self.actif:
@@ -175,6 +187,24 @@ class ClientPositions:
             self.connecte = False
             if self.actif:
                 time.sleep(self.attente)
+
+    def _presentation(self) -> bytes:
+        message = {"nom": self.nom}
+        if self.mumble is not None:
+            message["mumble"] = self.mumble
+        return json.dumps(message).encode("utf-8") + b"\n"
+
+    def signaler_mumble(self, lance: bool | None) -> None:
+        """Dit à l'observateur si Mumble tourne chez ce joueur (affiché dans le panneau)."""
+        if lance == self.mumble:
+            return
+        self.mumble = lance
+        connexion = self._socket
+        if self.connecte and self.nom and connexion is not None:
+            try:
+                connexion.sendall(self._presentation())
+            except OSError:
+                pass  # la boucle de réception verra la coupure et se reconnectera
 
     def _lire(self, ligne: bytes):
         try:

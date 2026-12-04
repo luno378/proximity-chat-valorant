@@ -100,7 +100,7 @@ class Panneau:
         self.serveur.server_close()
 
 
-def resumer_partie(controle, noms_connectes, places, vus, info: str, evenements=()) -> dict:
+def resumer_partie(controle, noms_connectes, places, vus, info: str, evenements=(), mumble=None) -> dict:
     """État à afficher : pour chaque joueur, connecté ? placé ? vu ? + les anomalies."""
     from collections import Counter
 
@@ -110,10 +110,12 @@ def resumer_partie(controle, noms_connectes, places, vus, info: str, evenements=
     compte = Counter(nom_normalise(n) for n in annonces)
     places_norm = {nom_normalise(n) for n in places}
     vus_norm = {nom_normalise(n) for n in vus}
+    mumble_norm = {nom_normalise(n): etat for n, etat in (mumble or {}).items()}
     return {
         "info": info,
         "liste": [{"nom": nom, "connecte": compte[nom_normalise(nom)] > 0,
-                   "place": nom_normalise(nom) in places_norm, "vu": nom_normalise(nom) in vus_norm}
+                   "place": nom_normalise(nom) in places_norm, "vu": nom_normalise(nom) in vus_norm,
+                   "mumble": mumble_norm.get(nom_normalise(nom))}
                   for nom in controle.instantane()["joueurs"]],
         "inconnus": sorted({n for n in annonces if nom_normalise(n) not in connus}),
         "doublons": sorted({n for n in annonces if compte[nom_normalise(n)] > 1}),
@@ -175,6 +177,7 @@ PAGE = r"""<!doctype html>
   #alertes { margin-top: 10px; font-size: 13px; color: var(--alerte); }
   #message { min-height: 1.4em; font-size: 13px; color: var(--doux); margin-top: 8px; }
   .colonne { display: flex; flex-direction: column; gap: 16px; }
+  .mumble-absent { color: var(--alerte); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -224,7 +227,9 @@ function ligneJoueur(j, etat) {
   const connecte = j.connecte ? '<span class="pastille ok"></span>connecté'
                               : '<span class="pastille alerte"></span>pas connecté';
   const vu = j.place ? (j.vu ? "vu sur la carte" : "placé, pas vu") : "à placer";
-  div.innerHTML = `<div><div class="nom"></div><div class="details">${connecte} · ${vu}</div></div>`;
+  const mumble = !j.connecte || j.mumble == null ? ""
+    : j.mumble ? " · Mumble ✓" : ' · <span class="mumble-absent">Mumble pas lancé</span>';
+  div.innerHTML = `<div><div class="nom"></div><div class="details">${connecte} · ${vu}${mumble}</div></div>`;
   div.querySelector(".nom").textContent = j.nom;
   const bascule = document.createElement("button");
   bascule.className = "petit"; bascule.textContent = mort ? "Ranimer" : "Mort";

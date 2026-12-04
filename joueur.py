@@ -17,6 +17,9 @@ Ctrl+C pour quitter.
 
 import argparse
 import math
+import subprocess
+import sys
+import threading
 import time
 
 from proximite.mumble_link import POSITION_LOIN, TAILLE_CARTE_M, MumbleLink, vers_metres
@@ -28,6 +31,49 @@ VITESSE_LISSAGE = 12.0  # plus grand = suit plus vite la position reçue (moins 
 PAS_ORIENTATION = 1.5   # m : il faut avoir bougé de ça pour changer de direction (évite le tremblement)
 VITESSE_ROTATION = 6.0  # plus grand = tourne plus vite vers la nouvelle direction
 NORD = (0.0, 0.0, 1.0)  # haut de la minimap
+VERIF_MUMBLE = 5.0      # s entre deux vérifications « Mumble est-il lancé ? »
+
+
+def mumble_lance(programme: str = "mumble.exe") -> bool | None:
+    """Mumble (le client) tourne-t-il sur ce PC ? None si on ne peut pas le savoir."""
+    try:
+        if sys.platform == "win32":
+            # Lu en octets : la sortie de tasklist dépend de la langue de Windows (« 86 168 Ko »
+            # avec une espace spéciale en français), et seul le nom du programme nous intéresse.
+            sortie = subprocess.run(
+                ["tasklist", "/FI", f"IMAGENAME eq {programme}", "/FO", "CSV", "/NH"],
+                capture_output=True, timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            return f'"{programme.lower()}"'.encode("ascii", "replace") in sortie.lower()
+        return subprocess.run(["pgrep", "-x", programme.removesuffix(".exe")],
+                              capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+class SurveillanceMumble:
+    """Vérifie de temps en temps que Mumble tourne (dans un fil à part : la vérification prend
+    un peu de temps, et la boucle principale doit écrire la position 50 fois par seconde)."""
+
+    def __init__(self, client, verifier=mumble_lance, periode: float = VERIF_MUMBLE):
+        self.client, self.verifier, self.periode = client, verifier, periode
+        self.lance = None
+        self.actif = True
+        threading.Thread(target=self._boucle, daemon=True).start()
+
+    def _boucle(self):
+        while self.actif:
+            try:
+                lance = self.verifier()
+            except Exception:  # une vérification ratée ne doit jamais arrêter la surveillance
+                lance = None
+            if lance is False and self.lance is not False:
+                print("ATTENTION : Mumble n'est pas lancé ! Sans lui, tu n'entendras personne en proximité.")
+            elif lance and self.lance is False:
+                print("Mumble est lancé.")
+            self.lance = lance
+            self.client.signaler_mumble(lance)
+            time.sleep(self.periode)
 
 
 class PositionJoueur:
@@ -117,6 +163,7 @@ def main():
     client = ClientPositions(args.observateur, args.port, nom=args.nom)
     suivi = PositionJoueur(args.nom, args.taille_carte)
     orientation = Orientation() if args.orientation else None
+    surveillance = SurveillanceMumble(client)
     print(f"Joueur '{args.nom}', partie '{args.partie}'. Connexion à {args.observateur}:{args.port}...")
 
     periode = 1.0 / FREQUENCE
@@ -140,6 +187,7 @@ def main():
     except KeyboardInterrupt:
         print("Arrêt.")
     finally:
+        surveillance.actif = False
         client.fermer()
         lien.fermer()
 

@@ -1,0 +1,51 @@
+/* Couleurs « Valorant » : rouge vif à la place du bleu du thème */
+:root {
+  --vp-c-brand-1: #ff4655;
+  --vp-c-brand-2: #e63946;
+  --vp-c-brand-3: #c22f3b;
+  --vp-c-brand-soft: rgba(255, 70, 85, 0.14);
+}
+html.dark {
+  --vp-c-bg: #1d1d1d;
+  --vp-c-bg-alt: #181818;
+  --vp-c-bg-elv: #232323;
+  --vp-c-bg-soft: #262626;
+  --vp-c-brand-1: #ff6b77;
+  --vp-c-brand-2: #ff4655;
+}
+
+/* Titre du site : police « affiche » en capitales, comme les logos de jeux */
+.vp-navbar .title,
+.VPNavBarTitle .title {
+  font-family: 'Bebas Neue', Inter, sans-serif;
+  font-size: 26px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Images de la doc : coins arrondis et légende en italique */
+.vp-doc .illustration {
+  text-align: center;
+  margin: 24px 0;
+}
+.vp-doc .illustration img {
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-divider);
+  max-width: 100%;
+}
+.vp-doc .illustration figcaption {
+  color: var(--vp-c-text-2);
+  font-style: italic;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+/* Menu latéral plus aéré, comme les docs de serveurs de jeu */
+aside p.text {
+  font-size: 15.5px !important;
+  line-height: 34px !important;
+}
+aside h2.text {
+  font-size: 16px !important;
+  line-height: 36px !important;
+}

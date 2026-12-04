@@ -1,0 +1,38 @@
+---
+title: Historique des versions
+permalink: /guide/historique/
+---
+
+::: timeline card
+
+- Documentation et vérification de Mumble
+  time="4 décembre 2026 (soir)" type=important
+
+  Cette documentation. `joueur.py` vérifie que Mumble est lancé et le panneau l'affiche pour chaque joueur. 84 tests.
+
+- Panneau de contrôle, modes de jeu, orientation
+  time="4 décembre 2026 (après-midi)" type=success
+
+  Page web pour piloter la partie, modes Proximité / Tout le monde / Silence, Mort / Ranimer, simulateur relié au panneau, option `--orientation`. 78 tests.
+
+- Chasse aux bugs
+  time="4 décembre 2026" type=warning
+
+  9 problèmes réels corrigés : fichiers lus pendant leur écriture, port déjà pris, joueur bloqué qui gelait tout le monde, noms écrits différemment…
+
+- Passage à Mumble
+  time="4 décembre 2026"
+
+  Abandon de l'idée du bot Discord (impossible de régler le volume par joueur). `joueur.py` donne la position à Mumble avec le plugin Link. Simulateur pour tester sans Valorant.
+
+- Détection des joueurs
+  time="4 décembre 2026"
+
+  Modèle du sol, anneaux de couleur, suivi des joueurs, gestion de la minimap qui tourne.
+
+- Calibration de la minimap
+  time="Début du projet"
+
+  Capture de l'écran et repérage de la minimap.
+
+:::

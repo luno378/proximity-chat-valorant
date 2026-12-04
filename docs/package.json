@@ -1,0 +1,21 @@
+{
+  "name": "doc-proximity-chat-valorant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vuepress dev . --port 8081",
+    "build": "vuepress build ."
+  },
+  "devDependencies": {
+    "@fontsource/bebas-neue": "^5.3.0",
+    "@iconify-json/mdi": "^1.2.3",
+    "@iconify-json/noto": "^1.2.10",
+    "@vuepress/bundler-vite": "^2.0.0-rc.33",
+    "chart.js": "^4.6.2",
+    "mermaid": "^12.4.1",
+    "typescript": "^5.9.3",
+    "vue": "^3.5.47",
+    "vuepress": "^2.0.0-rc.33",
+    "vuepress-theme-plume": "^1.0.0-rc.220"
+  }
+}

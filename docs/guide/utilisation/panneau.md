@@ -1,0 +1,81 @@
+---
+title: Panneau de contrôle
+permalink: /guide/utilisation/panneau/
+badge: { text: 'NEW', type: 'tip' }
+---
+
+Le panneau de contrôle est une **page web** ouverte par l'observateur (ou par le simulateur). Elle sert à tout piloter pendant la partie, sans toucher au terminal.
+
+```text
+http://127.0.0.1:8080
+```
+
+<figure class="illustration">
+  <img src="/images/panneau.jpg" alt="Le panneau de contrôle">
+  <figcaption>Le panneau : la minimap en direct à gauche, les modes et les joueurs à droite</figcaption>
+</figure>
+
+## Placer les joueurs
+
+Au début de la partie, le programme ne sait pas **quelle icône est quel joueur**. Il faut le lui dire une fois :
+
+::: steps
+
+1. **Choisis un joueur** dans la liste (il est encadré).
+2. **Clique sur son icône** sur la minimap. Le panneau confirme « Alice placé » et **passe tout seul au joueur suivant** pas encore placé.
+3. **Recommence** jusqu'au dernier.
+
+:::
+
+Ensuite, chaque icône est **suivie automatiquement** d'image en image. Si deux joueurs se croisent et que les noms s'inversent : bouton **Replacer**, puis reclique sur la bonne icône.
+
+::: tip Clic à côté ?
+Le panneau affiche « Pas d'icône à cet endroit pour … ». Il faut cliquer à moins de 5 % de la carte de l'icône.
+:::
+
+## La liste des joueurs
+
+Pour chaque joueur, le panneau affiche :
+
+| Indication | Signification |
+|---|---|
+| **connecté** / pas connecté | son `joueur.py` est-il relié à l'observateur ? |
+| **vu sur la carte** | son icône est-elle détectée en ce moment ? |
+| **Mumble ✓** / Mumble pas lancé | Mumble tourne-t-il sur son PC ? (vérifié toutes les 5 s par `joueur.py`) |
+| nom barré | joueur **mort** (bouton *Ranimer* pour le remettre) |
+
+Boutons : **Mort / Ranimer**, **Replacer**. En bas : **Ajouter un joueur** arrivé en cours de route.
+
+## Les alertes
+
+Le panneau prévient quand quelque chose cloche :
+
+::: warning Nom inconnu
+Quelqu'un s'est connecté sous un nom qui n'est pas dans la liste, souvent une faute de frappe (« Alcie » au lieu d'« Alice »). Ce joueur ne recevra aucune position : il doit relancer `joueur.py` avec le bon `--nom`, ou tu l'ajoutes.
+:::
+
+::: warning Même nom sur deux PC
+Deux `joueur.py` utilisent le même nom : l'un des deux joue sous le mauvais nom.
+:::
+
+::: info joueur.py ancien
+Un joueur utilise une ancienne version qui n'annonce pas son nom. Ça marche, mais le panneau ne peut pas dire qui c'est.
+:::
+
+## Modes de jeu
+
+Trois boutons en haut à droite changent le son **pour toute la partie**. → [Modes et morts](./modes/)
+
+## Accès depuis un téléphone
+
+Par sécurité, le panneau n'est accessible **que depuis le PC observateur**. Pour le piloter depuis un téléphone ou un autre PC du réseau :
+
+```powershell
+python observateur.py --map ascent --joueurs Alice,Bob --panneau-public
+```
+
+et ouvre l'adresse affichée au lancement (`http://192.168.x.x:8080`).
+
+::: info Sécurité
+Les commandes doivent être envoyées en JSON : un autre site web ouvert dans ton navigateur ne peut donc pas piloter le panneau à ta place.
+:::

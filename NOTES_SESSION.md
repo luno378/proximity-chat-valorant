@@ -214,3 +214,39 @@ le calcul passe maintenant par l'angle.
 ## Ce qui reste à faire ensemble
 - tes **captures en mode observateur** : vérifier la détection et régler les couleurs ;
 - un premier essai à plusieurs sur Mumble avec `simulateur.py`, puis en vraie partie.
+
+---
+
+# Documentation du projet + vérification de Mumble
+
+## La documentation (`docs/`)
+Même forme que la doc d'exemple : c'est le même outil (**VuePress 2** + le thème libre
+**Plume**), avec la police Inter, le menu latéral à emojis, les encadrés, le fil d'Ariane,
+les badges « NEW » et les liens page précédente / suivante. Ce qui est à nous : le contenu,
+la couleur rouge « Valorant », le titre en police Bebas Neue, le logo, les images (tes
+captures annotées, le simulateur, le panneau) et les graphiques :
+- **score de reconnaissance de la minimap** sur tes 3 captures, avec et sans recherche de
+  l'angle (vraies mesures : 0,52 → 0,97 sur la capture tournée) ;
+- **courbe de volume selon la distance**, calculée avec la formule du code source de Mumble ;
+- schémas (architecture, réseau, modes) et frise de l'historique.
+
+Pour l'ouvrir (Node.js est déjà installé sur ton PC) :
+```powershell
+cd docs
+npm install
+npm run dev
+```
+puis http://localhost:8081 (pas 8080, déjà pris par le panneau). `npm run build` produit un site statique
+dans `docs/.vuepress/dist`, qu'on peut héberger gratuitement (GitHub Pages, Netlify…).
+
+## Mumble : « est-ce que Mumble est lancé ? »
+`joueur.py` vérifie toutes les 5 secondes que Mumble tourne sur le PC du joueur. Sinon, il le
+dit dans sa console, **et le panneau de l'observateur affiche « Mumble pas lancé »** sous son
+nom. Avant, un joueur sans Mumble n'entendait rien et personne ne savait pourquoi.
+
+Bug trouvé par les tests au passage : sur un Windows en français, la sortie de `tasklist`
+contient une espace spéciale (« 86 168 Ko ») qui faisait planter la vérification dans
+certains réglages de Python. Corrigé (lecture en octets) et testé dans les deux réglages.
+
+**84 tests**, tous verts. Vérifié aussi de bout en bout : le vrai `joueur.py` lancé sans Mumble
+→ « Mumble pas lancé » dans le panneau du simulateur.
