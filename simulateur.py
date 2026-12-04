@@ -103,6 +103,16 @@ class Simulateur:
         self.caches.discard(nom)
         self.selection = nom
 
+    def supprimer(self, nom):
+        """Depuis le panneau : enlève un joueur."""
+        self.positions.pop(nom, None)
+        self.directions.pop(nom, None)
+        self.caches.discard(nom)
+        if self.selection == nom:
+            self.selection = next(iter(self.positions), None)
+        if self.tire == nom:
+            self.tire = None
+
     def visibles(self):
         return {nom: p for nom, p in self.positions.items() if nom not in self.caches}
 
@@ -196,7 +206,8 @@ def main():
             maintenant = time.perf_counter()
             simulateur.avancer(maintenant - precedent)
             precedent = maintenant
-            for message in controle.traiter(None, [], placer_libre=simulateur.placer):
+            for message in controle.traiter(None, [], placer_libre=simulateur.placer,
+                                           supprimer_libre=simulateur.supprimer):
                 print(message)
                 evenements.append({"t": time.time(), "texte": message})
             positions, loin = controle.appliquer(simulateur.visibles())

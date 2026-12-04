@@ -104,6 +104,27 @@ class TestControle(unittest.TestCase):
         self.assertEqual(places, {"Bob": (1.0, 0.4), "Chloe": (0.5, 0.5)})
 
 
+class TestSupprimer(unittest.TestCase):
+    def test_supprimer_un_joueur(self):
+        c = Controle(["Alice", "Bob"])
+        c.envoyer({"action": "etat", "nom": "Bob", "valeur": "mort"})
+        self.assertIsNone(c.envoyer({"action": "supprimer", "nom": "bob"}))   # écrit autrement
+        enleves = []
+        messages = c.traiter(None, [], supprimer_libre=enleves.append)
+        self.assertEqual(c.instantane()["joueurs"], ["Alice"])
+        self.assertNotIn("Bob", c.instantane()["etats"])
+        self.assertEqual(enleves, ["Bob"])
+        self.assertIn("Joueur supprimé : Bob", messages)
+        self.assertIsNotNone(c.envoyer({"action": "supprimer", "nom": "Bob"}))   # plus là
+
+    def test_double_clic_sans_erreur(self):
+        c = Controle(["Alice"])
+        c.envoyer({"action": "supprimer", "nom": "Alice"})
+        c.envoyer({"action": "supprimer", "nom": "Alice"})   # validé avant la 1re suppression
+        c.traiter(None, [])
+        self.assertEqual(c.instantane()["joueurs"], [])
+
+
 class TestReglagesSon(unittest.TestCase):
     def test_defaut_et_changement(self):
         c = Controle(["Alice"])

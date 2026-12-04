@@ -46,6 +46,10 @@ Pour chaque joueur, le panneau affiche :
 
 Boutons : **Mort / Ranimer**, **Replacer**. En bas : **Ajouter un joueur** arrivé en cours de route.
 
+::: tip Supprimer un joueur
+Le bouton **✕** au bout de sa ligne l'enlève de la liste (une faute de frappe, un joueur parti…). **Replacer** ne fait qu'oublier sa position sur la carte. Si ce joueur est encore dans le salon vocal, il revient dans la liste la prochaine fois qu'il rejoint.
+:::
+
 ## Les alertes
 
 Le panneau prévient quand quelque chose cloche :

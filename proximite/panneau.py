@@ -3,7 +3,7 @@
 Montre la minimap en direct, les joueurs (connecté ? vu ? vivant ?), et permet de :
   - placer un joueur : le choisir dans la liste, puis cliquer sur son icône ;
   - changer de mode (proximité / tout le monde / silence) ;
-  - déclarer un joueur mort ou vivant, ajouter un joueur ;
+  - déclarer un joueur mort ou vivant, ajouter ou supprimer un joueur ;
   - régler le son de proximité du salon vocal (portée, comment le son baisse, les morts).
 
 Bibliothèque standard uniquement. Par défaut, accessible seulement depuis ce PC
@@ -161,7 +161,7 @@ PAGE = r"""<!doctype html>
            border-radius: 8px; padding: 9px 8px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button.actif { background: var(--accent); color: var(--accent-texte); border-color: var(--accent); }
-  .joueur { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px;
+  .joueur { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px;
             padding: 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
   .joueur + .joueur { margin-top: 4px; }
   .joueur.choisi { border-color: var(--accent); }
@@ -172,6 +172,7 @@ PAGE = r"""<!doctype html>
   .pastille.ok { background: var(--ok); } .pastille.alerte { background: var(--alerte); }
   .joueur.mort .nom { color: var(--mort); text-decoration: line-through; }
   .petit { padding: 5px 8px; font-size: 13px; }
+  .supprimer:hover { border-color: var(--mort); color: var(--mort); }
   form { display: flex; gap: 6px; margin-top: 10px; }
   input { flex: 1; min-width: 0; font: inherit; padding: 8px; border-radius: 8px;
           border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
@@ -268,7 +269,15 @@ function ligneJoueur(j, etat) {
   const retirer = document.createElement("button");
   retirer.className = "petit"; retirer.textContent = "Replacer"; retirer.title = "Oublier sa position pour le replacer";
   retirer.onclick = (e) => { e.stopPropagation(); commande({ action: "retirer", nom: j.nom }); };
-  div.append(bascule, retirer);
+  const supprimer = document.createElement("button");
+  supprimer.className = "petit supprimer"; supprimer.textContent = "✕"; supprimer.title = "Supprimer ce joueur de la liste";
+  supprimer.onclick = (e) => {
+    e.stopPropagation();
+    if (!confirm(`Supprimer ${j.nom} de la liste ?`)) return;
+    if (choisi === j.nom) choisi = null;
+    commande({ action: "supprimer", nom: j.nom });
+  };
+  div.append(bascule, retirer, supprimer);
   div.onclick = () => { choisi = j.nom; afficher(dernier); };
   return div;
 }

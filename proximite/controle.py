@@ -103,7 +103,7 @@ class Controle:
                 return "position manquante"
             if not (math.isfinite(nx) and math.isfinite(ny)) or not self._connu(commande.get("nom")):
                 return "joueur ou position invalide"
-        elif action == "retirer":
+        elif action in ("retirer", "supprimer"):
             if not self._connu(commande.get("nom")):
                 return "joueur inconnu"
         elif action == "ajouter":
@@ -135,11 +135,12 @@ class Controle:
 
     # --- appelé par la boucle principale ------------------------------------------------
 
-    def traiter(self, suivi, detections, placer_libre=None) -> list[str]:
+    def traiter(self, suivi, detections, placer_libre=None, supprimer_libre=None) -> list[str]:
         """Applique les commandes en attente. Renvoie des messages pour la console.
 
         placer_libre(nom, nx, ny) : si fourni (simulateur), "attribuer" place le joueur à
         l'endroit cliqué au lieu de chercher une icône ; "ajouter" l'ajoute aussi au simulateur.
+        supprimer_libre(nom) : si fourni (simulateur), "supprimer" l'enlève aussi du simulateur.
         """
         messages = []
         while True:
@@ -167,8 +168,21 @@ class Controle:
                         self.son = nouveau
                         messages.append(f"Son : plein volume jusqu'à {nouveau['plein']:g} m, "
                                         f"plus rien après {nouveau['portee']:g} m ({nouveau['courbe']})")
+                elif action == "supprimer":
+                    nom = self._vrai_nom(commande["nom"])
+                    if nom is None:
+                        continue   # déjà supprimé (double clic)
+                    self.joueurs.remove(nom)
+                    self.etats.pop(nom, None)
+                    if suivi is not None:
+                        suivi.retirer(nom)
+                    if supprimer_libre:
+                        supprimer_libre(nom)
+                    messages.append(f"Joueur supprimé : {nom}")
                 elif action == "retirer":
                     nom = self._vrai_nom(commande["nom"])
+                    if nom is None:
+                        continue
                     if suivi is not None:
                         suivi.retirer(nom)
                     messages.append(f"{nom} n'est plus placé")
