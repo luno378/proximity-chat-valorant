@@ -92,27 +92,29 @@ Au lieu de la petite minimap, l'observateur peut laisser la **grande carte ouver
    Ouvre la carte avec **M**, puis lance la calibration et trace le rectangle autour de **la carte entière** :
 
    ```powershell
-   python calibrer.py --map ascent
+   python calibrer.py --map breeze
    ```
 
 2. **Vérifier la détection**
 
    ```powershell
-   python tester_detection.py --map ascent --grande-carte
+   python tester_detection.py --map breeze --grande-carte
    ```
 
-   Chaque joueur doit être entouré, et rien d'autre (ni les portes rouges, ni les cercles du décor).
+   Chaque joueur doit être entouré, et rien d'autre (ni les portes rouges, ni les cercles du décor). Les joueurs morts apparaissent avec un carré **MORT** sur leur croix.
 
 3. **Lancer avec `--grande-carte`**
 
    ```powershell
-   python observateur.py --map ascent --joueurs Alice,Bob,Chloe,David --grande-carte
+   python observateur.py --map breeze --joueurs Alice,Bob,Chloe,David --grande-carte
    ```
 
 :::
 
 ::: warning À savoir
-- La carte doit faire **au moins 500 pixels de large** à l'écran (plus petite, les icônes sont trop petites).
+- La carte doit faire **au moins 600 pixels de large** à l'écran (plus petite, les icônes et les croix sont trop petites).
+- **Morts automatiques** : quand une croix apparaît là où un joueur vient de disparaître, il passe **mort** tout seul (message dans le panneau). Tu peux toujours le **ranimer** à la main : la même croix ne le retuera pas. À la manche suivante, les croix disparaissent et tout repart.
+- Le porteur du **spike** est trouvé même si l'icône du spike cache une partie de son cercle.
 - Si M doit être **maintenue** dans tes réglages, passe-la en mode « bascule » (appuyer une fois pour ouvrir).
 - Réglé sur des captures en vue joueur : à vérifier en vrai en mode observateur.
 :::

@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Grande carte : morts automatiques et spike
+  time="4 décembre 2026" type=success
+
+  Réglage sur 5 nouvelles captures à 2 joueurs : la croix d'un joueur mort le met **mort** tout seul, le porteur du spike est trouvé, les cercles du décor et le jeu vu à travers la carte sont ignorés. 117 tests.
+
 - Installation joueur en deux double-clics
   time="4 décembre 2026 (nuit)" type=success
 

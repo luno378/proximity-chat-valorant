@@ -23,6 +23,8 @@ MODES = ("proximite", "tous", "silence")
 ETATS = ("vivant", "mort")
 POINT_COMMUN = (0.5, 0.5)    # mode "tous" : tout le monde au même endroit = plein volume
 RAYON_CLIC = 0.05            # un clic attribue l'icône la plus proche, à moins de 5 % de carte
+RAYON_CROIX = 0.04           # une croix (mort) à moins de 4 % de la dernière position d'un joueur
+OUBLI_CROIX = 30             # captures sans voir une croix avant de l'oublier (nouvelle manche)
 
 
 class Controle:
@@ -32,6 +34,7 @@ class Controle:
         self.mode = "proximite"
         self.etats: dict[str, str] = {}
         self.commandes: queue.Queue = queue.Queue()
+        self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir]
         for nom in joueurs:
             self._ajouter(nom)
 
@@ -115,6 +118,35 @@ class Controle:
                     else:
                         suivi.attribuer(nom, cible)
                         messages.append(f"{nom} placé")
+
+    def morts_vues(self, croix, pistes: dict, vus: dict) -> list[str]:
+        """Grande carte : une croix apparaît là où un joueur a disparu -> il est mort.
+
+        croix : détections "mort" (avec nx, ny, couleur) ; pistes : Suivi.pistes ;
+        vus : joueurs vus vivants à cette capture (ceux-là ne peuvent pas être morts).
+        Chaque croix ne sert qu'une fois : si l'organisateur remet le joueur vivant, la croix
+        restée sur la carte ne le retue pas. Renvoie des messages pour la console.
+        """
+        messages = []
+        for ancienne in self.croix:
+            ancienne[2] += 1
+        for c in croix:
+            deja = next((a for a in self.croix if math.hypot(a[0] - c.nx, a[1] - c.ny) < RAYON_CROIX / 2), None)
+            if deja:
+                deja[0], deja[1], deja[2] = c.nx, c.ny, 0
+                continue
+            self.croix.append([c.nx, c.ny, 0])
+            with self.verrou:
+                candidats = [(math.hypot(p.nx - c.nx, p.ny - c.ny), p.nom) for p in pistes.values()
+                             if p.nom not in vus and p.couleur in (c.couleur, "inconnue")
+                             and self.etats.get(self._vrai_nom(p.nom) or p.nom) != "mort"]
+                candidats = [t for t in candidats if t[0] <= RAYON_CROIX]
+                if candidats:
+                    nom = self._vrai_nom(min(candidats)[1]) or min(candidats)[1]
+                    self.etats[nom] = "mort"
+                    messages.append(f"{nom} : mort (croix sur la carte)")
+        self.croix = [a for a in self.croix if a[2] <= OUBLI_CROIX]
+        return messages
 
     def appliquer(self, positions: dict) -> tuple[dict, set]:
         """Positions vues -> (positions à envoyer, joueurs à mettre "loin")."""

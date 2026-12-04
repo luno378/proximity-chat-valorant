@@ -22,7 +22,7 @@ import cv2
 from proximite.capture import SourceEcran, SourceImage, decouper, lire_image
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
-from proximite.grande_carte import detecter_cercles
+from proximite.grande_carte import detecter_cercles, detecter_morts
 from proximite.localisation import ECHELLE_DIRECT, ECHELLES_TEST, LocalisateurMinimap
 from tester_capture import EXTENSIONS, retrouver, touche_quitter
 
@@ -65,7 +65,7 @@ def mode_grande_carte(chemin, zone, frequence):
             raise SystemExit(f"Aucune image trouvée dans {chemin}")
         for fichier in fichiers:
             carte = decouper(lire_image(fichier), zone)
-            detections = detecter_cercles(carte, charger_couleurs()[0])
+            detections = detecter_cercles(carte, charger_couleurs()[0]) + detecter_morts(carte)
             print(f"{fichier.name} : {len(detections)} icône(s)\n{resumer(detections)}")
             afficher(carte, detections, fichier.name)
             if touche_quitter(cv2.waitKey(0) & 0xFF):
@@ -77,7 +77,7 @@ def mode_grande_carte(chemin, zone, frequence):
     while True:
         debut = time.perf_counter()
         carte = source.minimap(zone)
-        detections = detecter_cercles(carte, charger_couleurs()[0])
+        detections = detecter_cercles(carte, charger_couleurs()[0]) + detecter_morts(carte)
         mesure = (time.perf_counter() - debut) * 1000
         afficher(carte, detections, f"{len(detections)} icone(s) - {mesure:.0f} ms")
         attente = max(1, int((periode - (time.perf_counter() - debut)) * 1000))

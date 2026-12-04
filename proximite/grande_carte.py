@@ -35,6 +35,7 @@ LUMINOSITE_VIVE = 120
 PART_VIVE_MIN = 0.04       # au moins 4 % du contour en couleur vive (décor : 0 %)
 BLANC_MAX = 0.24           # anneau blanc = décor (mesuré : décor 31 à 55 %, icônes 16 % au plus)
 TEXTURE_MIN = 25.0         # dedans, un portrait (contrasté) et pas un aplat (cône de vision : ~10)
+SOL_MIN = 0.05             # un joueur est sur le sol gris de la carte (hors carte : ~0 %, joueurs : 8 % et plus)
 # Teintes OpenCV (0 à 180). Le jaune n'est pas une équipe : c'est l'anneau de TON icône
 # (vue joueur) ou le spike. Il ne compte que s'il n'y a aucune couleur d'équipe.
 COULEURS_GRANDE_CARTE = {
@@ -43,6 +44,11 @@ COULEURS_GRANDE_CARTE = {
     "jaune": ((15, 35),),
 }
 PIXELS_EQUIPE_MIN = 3
+
+# Icône du spike (triangle jaune) : elle cache une partie du cercle de celui qui le porte.
+# Autour d'elle, on cherche un cercle avec une exigence plus faible.
+SEUIL_PRES_DU_SPIKE = 1.0
+SPIKE_TAILLE = (0.012, 0.035)   # largeur de l'icône / largeur de la carte
 
 # Croix des joueurs morts : bleue pour l'équipe cyan, rouge pour l'équipe rouge
 TEINTES_CROIX = {"cyan": ((95, 125),), "rouge": ((0, 9), (165, 180))}
@@ -56,26 +62,66 @@ def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None) -> list[De
     r_min = max(4, round(RAYON_MIN * largeur))
     r_max = max(r_min + 1, round(RAYON_MAX * largeur))
     gris = cv2.GaussianBlur(cv2.cvtColor(carte, cv2.COLOR_BGR2GRAY), (3, 3), 0)
-    cercles = cv2.HoughCircles(gris, cv2.HOUGH_GRADIENT, dp=1, minDist=1.5 * r_min,
-                               param1=CONTRASTE, param2=SEUIL_CERCLE * r_min,
-                               minRadius=r_min, maxRadius=r_max)
-    if cercles is None:
-        return []
     hsv = cv2.cvtColor(carte, cv2.COLOR_BGR2HSV)
+
     detections = []
-    for x, y, r in cercles[0]:
-        teintes, part_vive = _contour_vif(hsv, x, y, r)
-        if part_vive < PART_VIVE_MIN:
-            continue  # cercle du décor
-        if _anneau_blanc(hsv, x, y, r) > BLANC_MAX:
-            continue  # cercle du décor (anneau blanc), avec le jeu visible à travers
-        if _texture_interieure(gris, x, y, r) < TEXTURE_MIN:
-            continue  # bord de cône de vision ou aplat coloré : pas de portrait dedans
-        detections.append(Detection(
-            x=float(x), y=float(y), nx=float(x) / largeur, ny=float(y) / hauteur,
-            aire=round(np.pi * r * r), couleur=couleur_equipe(teintes, couleurs),
-            indices="cercle"))
+    for x, y, r in _cercles(gris, r_min, r_max, SEUIL_CERCLE):
+        icone = _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur)
+        if icone:
+            detections.append(icone)
+
+    # Deuxième passage près de l'icône du spike : celui qui le porte est en partie caché
+    for sx, sy in _icones_spike(hsv, largeur):
+        marge = 3 * r_max
+        x0, y0 = max(0, int(sx) - marge), max(0, int(sy) - marge)
+        morceau = gris[y0:int(sy) + marge, x0:int(sx) + marge]
+        trouves = []
+        for x, y, r in _cercles(morceau, r_min, r_max, SEUIL_PRES_DU_SPIKE):
+            x, y = x + x0, y + y0
+            if any(np.hypot(x - d.x, y - d.y) < 2 * r_min for d in detections):
+                continue  # déjà trouvé
+            icone = _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur)
+            if icone and icone.couleur not in ("jaune", "inconnue"):
+                trouves.append((np.hypot(x - sx, y - sy), icone))
+        if trouves:
+            detections.append(min(trouves, key=lambda t: t[0])[1])   # le plus proche du spike
     return detections
+
+
+def _cercles(gris: np.ndarray, r_min: int, r_max: int, seuil: float):
+    """Cercles de la taille d'une icône (transformée de Hough)."""
+    if gris.shape[0] < 2 * r_min or gris.shape[1] < 2 * r_min:
+        return []
+    cercles = cv2.HoughCircles(gris, cv2.HOUGH_GRADIENT, dp=1, minDist=1.5 * r_min,
+                               param1=CONTRASTE, param2=seuil * r_min,
+                               minRadius=r_min, maxRadius=r_max)
+    return [] if cercles is None else cercles[0]
+
+
+def _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur) -> Detection | None:
+    """Le cercle est-il une icône de joueur ? (sinon None)"""
+    teintes, part_vive = _contour_vif(hsv, x, y, r)
+    if part_vive < PART_VIVE_MIN:
+        return None  # cercle du décor
+    if _anneau_blanc(hsv, x, y, r) > BLANC_MAX:
+        return None  # cercle du décor (anneau blanc), avec le jeu visible à travers
+    if _texture_interieure(gris, x, y, r) < TEXTURE_MIN:
+        return None  # bord de cône de vision ou aplat coloré : pas de portrait dedans
+    if _sol_autour(hsv, x, y, r) < SOL_MIN:
+        return None  # hors de la carte (le jeu vu à travers : mains, arme, décor)
+    return Detection(x=float(x), y=float(y), nx=float(x) / largeur, ny=float(y) / hauteur,
+                     aire=round(np.pi * r * r), couleur=couleur_equipe(teintes, couleurs),
+                     indices="cercle")
+
+
+def _icones_spike(hsv: np.ndarray, largeur: int) -> list[tuple[float, float]]:
+    """Centres des icônes jaunes de la taille du spike."""
+    jaune = ((hsv[..., 0] >= 18) & (hsv[..., 0] <= 35) & (hsv[..., 1] > 120)
+             & (hsv[..., 2] > 150)).astype(np.uint8)
+    t_min, t_max = (round(f * largeur) for f in SPIKE_TAILLE)
+    n, _, stats, centres = cv2.connectedComponentsWithStats(jaune, connectivity=8)
+    return [tuple(centres[i]) for i in range(1, n)
+            if t_min <= stats[i][2] <= t_max and t_min <= stats[i][3] <= t_max]
 
 
 def couleur_equipe(teintes: np.ndarray, couleurs: dict = COULEURS_GRANDE_CARTE) -> str:
@@ -143,6 +189,20 @@ def _anneau_blanc(hsv: np.ndarray, x: float, y: float, r: float) -> float:
         return 0.0
     s, v = morceau[..., 1][anneau], morceau[..., 2][anneau]
     return float(((s < 50) & (v > 190)).mean())
+
+
+def _sol_autour(hsv: np.ndarray, x: float, y: float, r: float) -> float:
+    """Part de sol gris de la carte juste autour de l'icône (anneau de r+3 à r+9)."""
+    marge = int(r + 10)
+    x0, y0 = max(0, int(x) - marge), max(0, int(y) - marge)
+    morceau = hsv[y0:int(y) + marge + 1, x0:int(x) + marge + 1]
+    yy, xx = np.ogrid[:morceau.shape[0], :morceau.shape[1]]
+    distance = np.hypot(xx + x0 - x, yy + y0 - y)
+    autour = (distance >= r + 3) & (distance <= r + 9)
+    if not autour.any():
+        return 0.0
+    s, v = morceau[..., 1][autour], morceau[..., 2][autour]
+    return float(((s < 35) & (v > 95) & (v < 150)).mean())
 
 
 def _texture_interieure(gris: np.ndarray, x: float, y: float, r: float) -> float:

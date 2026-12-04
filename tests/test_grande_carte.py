@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from proximite.capture import decouper, lire_image  # noqa: E402
 from proximite.detection import ModeleSol, detecter_joueurs  # noqa: E402
-from proximite.grande_carte import detecter_cercles  # noqa: E402
+from proximite.grande_carte import couleur_equipe, detecter_cercles, detecter_morts  # noqa: E402
 
 CAPTURES = Path(__file__).resolve().parent / "captures"
 ZONE = {"x": 620, "y": 275, "largeur": 665, "hauteur": 640}
@@ -59,7 +59,7 @@ class TestVraiesCaptures(unittest.TestCase):
         icone = source[331:358, 297:324]
         fond = source[331:358, 337:364]          # le même sol, à côté, sans icône
         masque = np.abs(icone.astype(int) - fond.astype(int)).sum(axis=2) > 40
-        cibles = [(150, 230), (500, 560), (530, 560), (250, 150), (600, 260), (60, 300)]
+        cibles = [(150, 230), (500, 560), (470, 560), (250, 150), (600, 260), (60, 300)]
         for x, y in cibles:
             morceau = carte[y - 13:y + 14, x - 13:x + 14]
             morceau[masque] = icone[masque]
@@ -78,11 +78,93 @@ class TestVraiesCaptures(unittest.TestCase):
         self.assertGreater(fausses, 10)
 
 
+# Deux joueurs (luno rouge, Luxryc cyan), vus depuis l'un puis l'autre. (x, y, couleur)
+DEUX_JOUEURS = {
+    "breeze_2joueurs_1.webp": [(368, 258, "cyan"), (363, 290, "rouge")],   # presque collés
+    "breeze_2joueurs_2.webp": [(324, 78, "cyan"), (238, 430, "rouge")],    # rouge porte le spike
+    "breeze_2joueurs_3.webp": [(270, 200, "rouge")],                       # cyan est mort (croix)
+    "breeze_2joueurs_4.webp": [(244, 216, "cyan"), (203, 261, "rouge")],   # carte transparente
+    "breeze_2joueurs_5.webp": [(373, 265, "cyan")],                        # rouge caché dessous
+}
+
+
+def proche(detections, x, y, couleur=None, distance=9):
+    return any(np.hypot(d.x - x, d.y - y) < distance and couleur in (None, d.couleur) for d in detections)
+
+
+@unittest.skipUnless((CAPTURES / "breeze_2joueurs_1.webp").exists(), "captures absentes")
+class TestDeuxJoueurs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cartes = {f: decouper(lire_image(CAPTURES / f), ZONE) for f in DEUX_JOUEURS}
+
+    def test_tous_trouves_bonne_couleur(self):
+        """Joueurs collés, porteur du spike, ta propre icône (anneau jaune) : tous trouvés."""
+        en_trop = 0
+        for fichier, attendus in DEUX_JOUEURS.items():
+            detections = detecter_cercles(self.cartes[fichier])
+            for x, y, couleur in attendus:
+                with self.subTest(fichier=fichier, joueur=(x, y)):
+                    self.assertTrue(proche(detections, x, y, couleur),
+                                    [(round(d.x), round(d.y), d.couleur) for d in detections])
+            en_trop += sum(not any(np.hypot(d.x - x, d.y - y) < 9 for x, y, _ in attendus) for d in detections)
+        # Une seule fausse icône sur les 5 captures (quelque chose de rouge vu à travers la carte)
+        self.assertLessEqual(en_trop, 1)
+
+    def test_cercles_du_decor_ignores(self):
+        """Mid Pillar et le cercle du site B ont un anneau blanc, même quand on voit à travers."""
+        for fichier, carte in self.cartes.items():
+            detections = detecter_cercles(carte)
+            with self.subTest(fichier=fichier):
+                self.assertFalse(proche(detections, 325, 328), "Mid Pillar pris pour un joueur")
+                self.assertFalse(proche(detections, 98, 187), "cercle du site B pris pour un joueur")
+
+    def test_porteur_du_spike_carte_agrandie(self):
+        """L'icône du spike cache une partie de son cercle : deuxième passage autour du spike."""
+        for fichier, (x, y, _) in (("breeze_2joueurs_2.webp", DEUX_JOUEURS["breeze_2joueurs_2.webp"][1]),
+                                   ("breeze_2joueurs_3.webp", DEUX_JOUEURS["breeze_2joueurs_3.webp"][0])):
+            carte = cv2.resize(self.cartes[fichier], None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+            with self.subTest(fichier=fichier):
+                self.assertTrue(proche(detecter_cercles(carte), 2 * x, 2 * y, "rouge", 18))
+
+    def test_mort(self):
+        """La croix bleue du joueur cyan mort est trouvée, et aucune croix ailleurs."""
+        for fichier, carte in self.cartes.items():
+            morts = detecter_morts(carte)
+            with self.subTest(fichier=fichier):
+                if fichier == "breeze_2joueurs_3.webp":
+                    self.assertEqual(len(morts), 1)
+                    self.assertTrue(proche(morts, 373, 34, "cyan", 4))
+                    self.assertEqual(morts[0].indices, "mort")
+                else:
+                    self.assertEqual(morts, [])
+
+    def test_mort_autres_tailles(self):
+        carte = self.cartes["breeze_2joueurs_3.webp"]
+        for echelle in (1.33, 2.0):   # en dessous de 600 px de large, la croix devient trop petite
+            agrandie = cv2.resize(carte, None, fx=echelle, fy=echelle,
+                                  interpolation=cv2.INTER_AREA if echelle < 1 else cv2.INTER_CUBIC)
+            with self.subTest(echelle=echelle):
+                morts = detecter_morts(agrandie)
+                self.assertEqual(len(morts), 1)
+                self.assertTrue(proche(morts, 373 * echelle, 34 * echelle, "cyan", 5 * echelle))
+
+
+class TestCouleurEquipe(unittest.TestCase):
+    def test_le_jaune_passe_apres(self):
+        """Ton icône a un anneau jaune : la couleur d'équipe (sa pointe) l'emporte."""
+        teintes = np.array([20] * 60 + [90] * 12, np.uint8)
+        self.assertEqual(couleur_equipe(teintes), "cyan")
+        self.assertEqual(couleur_equipe(np.array([20] * 60, np.uint8)), "jaune")
+        self.assertEqual(couleur_equipe(np.array([2] * 30 + [175] * 10 + [90] * 5, np.uint8)), "rouge")
+        self.assertEqual(couleur_equipe(np.array([50, 140], np.uint8)), "inconnue")
+
+
 class TestSynthetique(unittest.TestCase):
     """Sur une carte dessinée : seuls les cercles « icône » sont gardés."""
 
     def setUp(self):
-        self.carte = np.full((600, 600, 3), 70, np.uint8)              # sol gris foncé, comme le jeu
+        self.carte = np.full((600, 600, 3), 125, np.uint8)             # sol gris, comme le jeu
         rng = np.random.default_rng(1)
         # un « visage » : de grandes taches claires et sombres (pas du bruit fin)
         taches = rng.choice(np.array([25, 225], np.uint8), (4, 4, 3))
@@ -93,6 +175,7 @@ class TestSynthetique(unittest.TestCase):
         dedans = np.hypot(xx, yy) <= 8
         morceau = self.carte[y - 10:y + 11, x - 10:x + 11]
         morceau[dedans] = self.portrait[dedans]
+        cv2.circle(self.carte, (x, y), 11, (35, 35, 35), 1, cv2.LINE_AA)   # liseré sombre, comme dans le jeu
         cv2.circle(self.carte, (x, y), 9, couleur_bgr, 2, cv2.LINE_AA)
 
     def test_icones_et_decor(self):
@@ -107,6 +190,19 @@ class TestSynthetique(unittest.TestCase):
 
     def test_carte_vide(self):
         self.assertEqual(detecter_cercles(self.carte), [])
+        self.assertEqual(detecter_morts(self.carte), [])
+
+    def test_croix_et_pas_les_autres_formes(self):
+        """Une croix bleue = mort. Un carré, un trait ou un triangle de la même couleur : non."""
+        bleu = (230, 120, 30)
+        cv2.line(self.carte, (100, 100), (114, 114), bleu, 3)
+        cv2.line(self.carte, (114, 100), (100, 114), bleu, 3)
+        cv2.rectangle(self.carte, (200, 100), (214, 114), bleu, -1)
+        cv2.line(self.carte, (300, 100), (340, 102), bleu, 3)
+        cv2.fillPoly(self.carte, [np.array([(400, 114), (414, 114), (407, 100)])], bleu)
+        morts = detecter_morts(self.carte)
+        self.assertEqual(len(morts), 1)
+        self.assertTrue(proche(morts, 107, 107, "cyan", 3))
 
 
 if __name__ == "__main__":

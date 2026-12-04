@@ -25,7 +25,7 @@ from proximite.capture import SourceEcran, SourceImage, lire_image
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
-from proximite.grande_carte import detecter_cercles
+from proximite.grande_carte import detecter_cercles, detecter_morts
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
@@ -151,6 +151,7 @@ def main():
     try:
         while True:
             debut = time.perf_counter()
+            croix = []
             for message in controle.traiter(suivi, detections):
                 print(message)
                 evenements.append({"t": time.time(), "texte": message})
@@ -177,6 +178,11 @@ def main():
                     detections = detecter_joueurs(minimap, modele, *charger_couleurs())
                 vus = suivi.mettre_a_jour(detections)
                 texte = f"{len(detections)} icône(s) sur la carte"
+                if args.grande_carte:
+                    croix = detecter_morts(minimap)
+                    for message in controle.morts_vues(croix, suivi.pistes, vus):
+                        print(message)
+                        evenements.append({"t": time.time(), "texte": message})
             else:
                 # Carte introuvable (écran de chargement, menu...) : on ne bouge personne
                 minimap = source.minimap(zone)
@@ -188,7 +194,7 @@ def main():
             positions, loin = controle.appliquer(lissage.mettre_a_jour(vus))
             serveur.diffuser(positions, loin)
             etat = controle.instantane()
-            vue = vue_annotee(minimap, detections, vus, etat["etats"])
+            vue = vue_annotee(minimap, detections + croix, vus, etat["etats"])
             connectes = serveur.noms_connectes()
             info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
                     f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")

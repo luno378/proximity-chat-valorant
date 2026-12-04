@@ -104,6 +104,52 @@ class TestControle(unittest.TestCase):
         self.assertEqual(places, {"Bob": (1.0, 0.4), "Chloe": (0.5, 0.5)})
 
 
+class TestMortsAutomatiques(unittest.TestCase):
+    """Grande carte : une croix là où un joueur a disparu -> il passe mort tout seul."""
+
+    def setUp(self):
+        self.controle = Controle(["Alice", "Bob"])
+        self.suivi = Suivi()
+        self.suivi.attribuer("Alice", D(0.30, 0.30, "cyan"))
+        self.suivi.attribuer("Bob", D(0.70, 0.70, "rouge"))
+
+    def croix(self, nx, ny, couleur):
+        return D(nx, ny, couleur)
+
+    def test_croix_au_dernier_endroit(self):
+        vus = self.suivi.mettre_a_jour([D(0.70, 0.70, "rouge")])        # Alice a disparu
+        messages = self.controle.morts_vues([self.croix(0.31, 0.30, "cyan")], self.suivi.pistes, vus)
+        self.assertEqual(self.controle.etats, {"Alice": "mort", "Bob": "vivant"})
+        self.assertEqual(len(messages), 1)
+        # La croix reste à l'écran : pas de nouveau message
+        self.assertEqual(self.controle.morts_vues([self.croix(0.31, 0.30, "cyan")], self.suivi.pistes, vus), [])
+
+    def test_pas_un_joueur_encore_visible_ni_l_autre_equipe(self):
+        vus = self.suivi.mettre_a_jour([D(0.30, 0.30, "cyan"), D(0.70, 0.70, "rouge")])
+        self.controle.morts_vues([self.croix(0.31, 0.30, "cyan")], self.suivi.pistes, vus)   # Alice est là
+        vus = self.suivi.mettre_a_jour([D(0.30, 0.30, "cyan")])
+        self.controle.morts_vues([self.croix(0.71, 0.70, "cyan")], self.suivi.pistes, vus)   # mauvaise couleur
+        self.controle.morts_vues([self.croix(0.50, 0.50, "rouge")], self.suivi.pistes, vus)  # trop loin
+        self.assertEqual(self.controle.etats, {"Alice": "vivant", "Bob": "vivant"})
+
+    def test_remis_vivant_la_croix_ne_le_retue_pas(self):
+        vus = self.suivi.mettre_a_jour([])
+        self.controle.morts_vues([self.croix(0.30, 0.30, "cyan")], self.suivi.pistes, vus)
+        self.controle.envoyer({"action": "etat", "nom": "Alice", "valeur": "vivant"})  # l'organisateur
+        self.controle.traiter(self.suivi, [])
+        self.controle.morts_vues([self.croix(0.30, 0.30, "cyan")], self.suivi.pistes, vus)
+        self.assertEqual(self.controle.etats["Alice"], "vivant")
+
+    def test_croix_oubliee_a_la_manche_suivante(self):
+        vus = self.suivi.mettre_a_jour([])
+        self.controle.morts_vues([self.croix(0.30, 0.30, "cyan")], self.suivi.pistes, vus)
+        self.controle.etats["Alice"] = "vivant"
+        for _ in range(40):                                     # plus de croix : nouvelle manche
+            self.controle.morts_vues([], self.suivi.pistes, vus)
+        self.controle.morts_vues([self.croix(0.30, 0.30, "cyan")], self.suivi.pistes, vus)
+        self.assertEqual(self.controle.etats["Alice"], "mort")
+
+
 class TestResumer(unittest.TestCase):
     def test_anomalies(self):
         controle = Controle(["Alice", "Bob", "Chloe"])

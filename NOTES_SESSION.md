@@ -314,3 +314,20 @@ se connecter à ton PC.
 ## Kit joueur
 `python faire_kit_joueur.py` fabrique `kit_joueur.zip` (18 fichiers, environ 40 Ko) : juste ce qu'il
 faut aux joueurs. À envoyer par Discord ou clé USB, et à refaire après chaque mise à jour.
+
+## Grande carte : 5 captures à 2 joueurs, morts automatiques
+Tes 5 nouvelles captures (luno rouge, Luxryc cyan ; un mort sur la 3e) sont dans
+`tests/captures/breeze_2joueurs_*.webp` et servent de tests.
+
+- **Joueurs collés, ta propre icône (anneau jaune), carte transparente** : tous trouvés avec la
+  bonne couleur. La pointe de ton icône garde la couleur d'équipe, le jaune compte en dernier.
+- **Cercles du décor** (Mid Pillar, site B) : rejetés grâce à leur anneau blanc.
+- **Le jeu vu à travers la carte** (mains, arme) : rejeté s'il n'y a pas de sol gris autour.
+- **Porteur du spike** : deuxième recherche autour de l'icône du spike.
+- **Morts** : `detecter_morts()` trouve la croix bleue/rouge. Dans `observateur.py --grande-carte`,
+  une croix près de l'endroit où un joueur vient de disparaître le met **mort** tout seul
+  (message dans le panneau). Ranimé à la main, la même croix ne le retue pas.
+- Bilan à taille réelle : tous les joueurs trouvés, 1 fausse icône sur les 5 captures.
+  Sous 600 px de large, des icônes sont manquées : **mets la carte à au moins 600 px**.
+
+**117 tests**, tous verts.

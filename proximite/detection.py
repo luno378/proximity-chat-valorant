@@ -214,6 +214,12 @@ def dessiner(minimap: np.ndarray, detections: list[Detection]) -> np.ndarray:
     rayon = max(6, round(0.03 * minimap.shape[1]))
     for d in detections:
         couleur = traits.get(d.couleur, (255, 0, 255))
+        if d.indices == "mort":   # croix de joueur mort (grande carte) : un carré + "MORT"
+            cv2.rectangle(vue, (round(d.x) - rayon, round(d.y) - rayon),
+                          (round(d.x) + rayon, round(d.y) + rayon), couleur, 1)
+            cv2.putText(vue, "MORT", (round(d.x) + rayon, round(d.y) - rayon),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.35, couleur, 1)
+            continue
         cv2.circle(vue, (round(d.x), round(d.y)), rayon, couleur, 1)
         cv2.putText(vue, d.couleur[0].upper(), (round(d.x) + rayon, round(d.y) - rayon),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, couleur, 1)
