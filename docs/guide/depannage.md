@@ -22,7 +22,7 @@ L'observateur ne te voit pas sur la carte :
 Le terminal n'est pas dans le dossier du projet (par exemple encore dans `docs`). Va dans le dossier qui contient le script :
 
 ```powershell
-cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant"
+cd "C:\Users\TonNom\Desktop\chat proximité valorant"
 ```
 :::
 
@@ -34,7 +34,7 @@ Les paquets ne sont pas installés dans ce Python. Soit tu les installes : `pyth
 `npm` doit être lancé dans le dossier `docs` du projet :
 
 ```powershell
-cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant\docs"
+cd "C:\Users\TonNom\Desktop\chat proximité valorant\docs"
 npm run dev
 ```
 :::

@@ -20,7 +20,7 @@ Avant de commencer, demande à celui qui fait l'observateur :
 
 | | Exemple |
 |---|---|
-| **Le dossier du jeu** (un fichier `.zip`) | `chat proximité valorant.zip` |
+| **Le kit joueur** (un fichier `.zip`) | `kit_joueur.zip` |
 | **Son adresse** | `192.168.1.20` |
 | **Ton nom de joueur**, tel qu'il l'a écrit | `Bob` |
 
@@ -30,7 +30,7 @@ Avant de commencer, demande à celui qui fait l'observateur :
 
 1. **Extraire le dossier**
 
-   Clic droit sur le `.zip` → **Extraire tout…** → **Extraire**. Range le dossier où tu veux (sur le Bureau, c'est très bien).
+   Clic droit sur `kit_joueur.zip` → **Extraire tout…** → **Extraire**. Tu obtiens un dossier `chat-proximite-valorant` : range-le où tu veux (sur le Bureau, c'est très bien).
 
    ::: caution Pas depuis le zip
    Si tu double-cliques dans le `.zip` sans l'extraire, rien ne marchera. Ouvre bien le dossier **extrait**.

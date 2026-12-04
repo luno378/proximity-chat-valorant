@@ -12,7 +12,7 @@ Une seule personne fait l'observateur : elle rejoint la partie personnalisée **
 1. **Ouvrir un terminal dans le dossier du projet**
 
    ```powershell
-   cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant"
+   cd "C:\Users\TonNom\Desktop\chat proximité valorant"
    ```
 
    Toutes les commandes ci-dessous se lancent **depuis ce dossier**. Depuis un autre (par exemple `docs`), Python répond `can't open file 'calibrer.py'`.
@@ -127,9 +127,13 @@ Les joueurs n'ont presque rien à faire si tu leur envoies les bonnes choses.
 
 ::: steps
 
-1. **Le dossier du jeu, en .zip**
+1. **Le kit joueur**
 
-   Clic droit sur le dossier du projet → **Compresser en fichier ZIP**. Il leur faut au minimum `joueur.py`, `installer_joueur.py`, le dossier `proximite`, `INSTALLER_JOUEUR.bat`, `LANCER_JOUEUR.bat` et `LISEZ-MOI_JOUEUR.txt`. Ne mets pas ton dossier `.venv` : il est lourd et ne marche que sur ton PC.
+   ```powershell
+   .\.venv\Scripts\python.exe faire_kit_joueur.py
+   ```
+
+   Ça fabrique **`kit_joueur.zip`** (environ 40 Ko) avec juste ce qu'il faut aux joueurs : pas ton `.venv`, ni tes captures. Envoie-le par Discord, clé USB… Refais-le après chaque mise à jour du projet.
 
 2. **Ton adresse**
 

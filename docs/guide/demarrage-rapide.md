@@ -9,7 +9,7 @@ En résumé, de zéro à la première partie. Chaque étape est détaillée dans
 Les commandes `python …` se lancent **depuis le dossier du projet** (celui qui contient `observateur.py`), pas depuis `docs` ni depuis `C:\Users\toi` :
 
 ```powershell
-cd "C:\Users\termi\OneDrive\Bureau\chat proximité valorant"
+cd "C:\Users\TonNom\Desktop\chat proximité valorant"
 ```
 
 (Adapte le chemin. Astuce : dans l'explorateur, ouvre le dossier puis clic droit dans le vide → **Ouvrir dans le Terminal**.)

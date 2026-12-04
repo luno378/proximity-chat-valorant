@@ -2,11 +2,16 @@ import { viteBundler } from '@vuepress/bundler-vite'
 import { defineUserConfig } from 'vuepress'
 import { plumeTheme } from 'vuepress-theme-plume'
 
+// En ligne (GitHub Pages) le site est dans un sous-dossier : DOC_BASE=/proximity-chat-valorant/
+// En local (npm run dev) : à la racine.
+const base = (process.env.DOC_BASE ?? '/') as `/${string}/`
+
 export default defineUserConfig({
+  base,
   lang: 'fr-FR',
   title: 'Proximity Chat',
   description: 'Chat vocal de proximité pour Valorant, avec Mumble',
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }]],
   bundler: viteBundler(),
   theme: plumeTheme({
     logo: '/logo.svg',

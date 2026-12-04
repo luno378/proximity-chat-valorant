@@ -300,3 +300,17 @@ bout en bout (dans une copie du projet) ont connecté « Bob » au simulateur.
 se connecter à ton PC.
 
 **106 tests**, tous verts.
+
+## La doc est en ligne
+**https://rooky378.github.io/proximity-chat-valorant/** : c'est ce lien qu'on envoie aux joueurs
+(page joueur : `.../guide/installation/joueur/`).
+
+- Le dépôt GitHub public `rooky378/proximity-chat-valorant` ne contient **que la doc compilée**.
+  Ni ton code, ni tes captures, ni ces notes.
+- Ton nom d'utilisateur Windows a été retiré des exemples (`C:\Users\TonNom\Desktop\...`).
+- Pour mettre à jour la doc en ligne après une modification : `cd docs` puis `.\publier.ps1`.
+- `npm run dev` marche toujours en local (le sous-dossier n'est utilisé que pour la version en ligne).
+
+## Kit joueur
+`python faire_kit_joueur.py` fabrique `kit_joueur.zip` (18 fichiers, environ 40 Ko) : juste ce qu'il
+faut aux joueurs. À envoyer par Discord ou clé USB, et à refaire après chaque mise à jour.
