@@ -45,6 +45,15 @@ COULEURS_GRANDE_CARTE = {
 }
 PIXELS_EQUIPE_MIN = 3
 
+# Direction du regard : chaque icône a une pointe claire, de la couleur de l'équipe, qui sort
+# du cercle du côté où le joueur regarde (le cône de vision, plus pâle, part de là aussi).
+# On cherche ces pixels juste autour du cercle, et on fait la moyenne de leurs directions.
+TEINTES_POINTE = {"rouge": ((0, 12), (160, 180)), "cyan": ((35, 110),)}   # cyan : pointe jaune-turquoise
+POINTE_SATURATION = 30
+POINTE_LUMINOSITE = 150    # la pointe est claire ; le sol de la carte est gris moyen (~120)
+POINTE_PIXELS_MIN = 4
+POINTE_CONCENTRATION = 0.7  # 1 = tous les pixels du même côté ; plus bas = pas une pointe nette
+
 # Icône du spike (triangle jaune) : elle cache une partie du cercle de celui qui le porte.
 # Autour d'elle, on cherche un cercle avec une exigence plus faible.
 SEUIL_PRES_DU_SPIKE = 1.0
@@ -109,9 +118,36 @@ def _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur) -> Detection | Non
         return None  # bord de cône de vision ou aplat coloré : pas de portrait dedans
     if _sol_autour(hsv, x, y, r) < SOL_MIN:
         return None  # hors de la carte (le jeu vu à travers : mains, arme, décor)
+    couleur = couleur_equipe(teintes, couleurs)
     return Detection(x=float(x), y=float(y), nx=float(x) / largeur, ny=float(y) / hauteur,
-                     aire=round(np.pi * r * r), couleur=couleur_equipe(teintes, couleurs),
-                     indices="cercle")
+                     aire=round(np.pi * r * r), couleur=couleur, indices="cercle",
+                     direction=direction_regard(hsv, x, y, r, couleur))
+
+
+def direction_regard(hsv: np.ndarray, x: float, y: float, r: float, couleur: str) -> float | None:
+    """Où regarde le joueur (degrés, 0 = haut de la carte, sens horaire), ou None si pas sûr."""
+    plages = TEINTES_POINTE.get(couleur)
+    if not plages:
+        return None
+    marge = int(r * 2)
+    x0, y0 = max(0, int(x) - marge), max(0, int(y) - marge)
+    morceau = hsv[y0:int(y) + marge + 1, x0:int(x) + marge + 1]
+    yy, xx = np.mgrid[:morceau.shape[0], :morceau.shape[1]]
+    dx, dy = xx + x0 - x, yy + y0 - y
+    distance = np.hypot(dx, dy)
+    teinte = morceau[..., 0]
+    bonne_teinte = np.zeros(teinte.shape, bool)
+    for bas, haut in plages:
+        bonne_teinte |= (teinte >= bas) & (teinte <= haut)
+    pointe = ((distance > r + 1.5) & (distance < r * 1.75) & bonne_teinte
+              & (morceau[..., 1] > POINTE_SATURATION) & (morceau[..., 2] > POINTE_LUMINOSITE))
+    n = int(pointe.sum())
+    if n < POINTE_PIXELS_MIN:
+        return None   # pointe cachée (autre icône, spike) ou pas vue
+    vx, vy = float((dx[pointe] / distance[pointe]).sum()), float((dy[pointe] / distance[pointe]).sum())
+    if np.hypot(vx, vy) / n < POINTE_CONCENTRATION:
+        return None   # pixels de tous les côtés : pas une pointe
+    return float(np.degrees(np.arctan2(vx, -vy)) % 360)
 
 
 def _icones_spike(hsv: np.ndarray, largeur: int) -> list[tuple[float, float]]:

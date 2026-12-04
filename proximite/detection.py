@@ -16,6 +16,7 @@ anneau rouge/cyan (le joueur jaune collé à un mur) peut être ratée ; le spik
 est détecté comme une icône "jaune".
 """
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,6 +53,8 @@ class Detection:
     aire: int           # en pixels
     couleur: str        # "rouge", "cyan", "jaune" ou "inconnue"
     indices: str        # "sol", "couleur" ou "sol+couleur"
+    direction: float | None = None   # où regarde le joueur, en degrés : 0 = haut de la carte,
+                                     # 90 = droite (sens des aiguilles d'une montre). None = inconnu
 
 
 def masque_gris(hsv: np.ndarray) -> np.ndarray:
@@ -223,4 +226,8 @@ def dessiner(minimap: np.ndarray, detections: list[Detection]) -> np.ndarray:
         cv2.circle(vue, (round(d.x), round(d.y)), rayon, couleur, 1)
         cv2.putText(vue, d.couleur[0].upper(), (round(d.x) + rayon, round(d.y) - rayon),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, couleur, 1)
+        if d.direction is not None:   # trait = là où il regarde
+            a = math.radians(d.direction)
+            fin = (round(d.x + 2 * rayon * math.sin(a)), round(d.y - 2 * rayon * math.cos(a)))
+            cv2.line(vue, (round(d.x), round(d.y)), fin, couleur, 1)
     return vue

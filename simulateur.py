@@ -113,6 +113,11 @@ class Simulateur:
         if self.tire == nom:
             self.tire = None
 
+    def regards(self):
+        """{nom: degrés} : chacun regarde là où il marche (0 = haut de la carte, sens horaire)."""
+        return {nom: math.degrees(math.atan2(math.cos(a), -math.sin(a))) % 360
+                for nom, a in self.directions.items() if nom in self.positions}
+
     def visibles(self):
         return {nom: p for nom, p in self.positions.items() if nom not in self.caches}
 
@@ -212,7 +217,7 @@ def main():
                 evenements.append({"t": time.time(), "texte": message})
             positions, loin = controle.appliquer(simulateur.visibles())
             serveur.diffuser(positions, loin)
-            salon.diffuser(positions, loin)
+            salon.diffuser(positions, loin, simulateur.regards())
             instantane = controle.instantane()
             morts = {nom for nom, etat in instantane["etats"].items() if etat == "mort"}
             nombre = serveur.nombre_clients() + len(salon.noms_connectes())

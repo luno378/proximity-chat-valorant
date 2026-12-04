@@ -202,7 +202,7 @@ def main():
 
             positions, loin = controle.appliquer(lissage.mettre_a_jour(vus))
             serveur.diffuser(positions, loin)
-            salon.diffuser(positions, loin)
+            salon.diffuser(positions, loin, suivi.directions())
             etat = controle.instantane()
             vue = vue_annotee(minimap, detections + croix, vus, etat["etats"])
             connectes = serveur.noms_connectes() + salon.noms_connectes()

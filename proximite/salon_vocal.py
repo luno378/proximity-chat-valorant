@@ -17,7 +17,9 @@ Messages envoyés au navigateur (flux « server-sent events », une ligne JSON p
   {"type": "arrivee", "id": ..., "nom": ...}      un joueur arrive
   {"type": "depart", "id": ...}                    un joueur part
   {"type": "signal", "de": id, "donnees": {...}}   message WebRTC d'un autre joueur
-  {"type": "positions", "positions": {...}, "loin": [...], "morts": [...], "reglages": {...}}
+  {"type": "positions", "positions": {...}, "directions": {nom: degrés}, "loin": [...],
+   "morts": [...], "reglages": {...}}
+     directions : où regarde chaque joueur (0 = haut de la carte, sens horaire), si on le sait
      reglages : plein, portee, courbe, morts_entre_eux, morts_ecoutent, taille, mode
   {"type": "remplace"}                             même nom connecté ailleurs : celui-ci s'arrête
 
@@ -223,10 +225,11 @@ class SalonVocal:
         etat = self.controle.instantane()
         return dict(etat["son"], taille=self.taille_carte, mode=etat["mode"])
 
-    def diffuser(self, positions: dict, loin=()) -> None:
+    def diffuser(self, positions: dict, loin=(), directions=None) -> None:
         etat = self.controle.instantane()
         message = {"type": "positions",
                    "positions": {nom: [round(x, 4), round(y, 4)] for nom, (x, y) in positions.items()},
+                   "directions": {nom: round(a) for nom, a in (directions or {}).items()},
                    "loin": sorted(loin),
                    "morts": sorted(n for n, e in etat["etats"].items() if e == "mort"),
                    "reglages": dict(etat["son"], taille=self.taille_carte, mode=etat["mode"])}
@@ -437,6 +440,7 @@ PAGE = r"""<!doctype html>
       </div>
       <label for="volume" class="titre-curseur">Volume général <b id="v-volume"></b></label>
       <input id="volume" type="range" min="0" max="200" step="5">
+      <label class="case"><input type="checkbox" id="stereo">Son à gauche / à droite (selon où tu regardes dans le jeu)</label>
     </div>
 
     <div class="bloc">
@@ -447,7 +451,7 @@ PAGE = r"""<!doctype html>
 
     <div class="bloc">
       <h2>Carte</h2>
-      <p class="detail" style="margin:0 0 8px">Toi en blanc, les autres en vert si tu les entends. Cercle plein = plein volume, cercle pointillé = portée.</p>
+      <p class="detail" style="margin:0 0 8px">Toi en blanc (le trait montre où tu regardes), les autres en vert si tu les entends. Cercle plein = plein volume, cercle pointillé = portée.</p>
       <canvas id="carte" width="300" height="300"></canvas>
     </div>
     <p class="astuce">Laisse cet onglet ouvert pendant la partie (tu peux aller sur Valorant).</p>
@@ -464,7 +468,7 @@ const norm = (n) => String(n).trim().replace(/\s+/g, " ").toLowerCase();
 
 // Réglages du joueur, gardés dans ce navigateur
 const DEFAUT = {micro: "", sortie: "", gain: 100, parole: "voix", seuil: 20, volume: 100, volumes: {},
-                antiEcho: false, antiBruit: false, volumeAuto: false, version: 2,
+                antiEcho: false, antiBruit: false, volumeAuto: false, stereo: true, version: 2,
                 ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"}};
 let cfg = {...DEFAUT};
 try {
@@ -479,8 +483,9 @@ const garder = () => localStorage.setItem("reglages-joueur", JSON.stringify(cfg)
 let moi = null, reglages = null, ctx = null, flux = null;
 let micro = null, sourceMicro = null, gainMicro = null, porte = null, envoi = null, ecoute = null, analyse = null;
 let sortie = null, muet = false, toucheEnfoncee = false, attenteTouche = null, derniereVoix = 0, silenceDepuis = 0;
+let directions = {};
 let pairs = new Map(), positions = {}, loin = new Set(), morts = new Set(), recuA = 0, envois = Promise.resolve();
-let premierePosition = true;
+let premierePosition = true, sonTourne = false;
 
 async function poster(chemin, donnees) {
   const r = await fetch(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
@@ -682,7 +687,7 @@ function afficherReglages() {
   $("bloc-touche").hidden = cfg.parole !== "touche";
   $("touche-ptt").textContent = attenteTouche === "ptt" ? "Appuie sur une touche…" : `Touche pour parler : ${cfg.ptt.nom} (cliquer pour changer)`;
   $("touche-muet").textContent = attenteTouche === "muet" ? "Appuie sur une touche…" : `Raccourci couper / rétablir : ${cfg.muet.nom} (cliquer pour changer)`;
-  for (const cle of ["antiEcho", "antiBruit", "volumeAuto"]) $(cle).checked = cfg[cle];
+  for (const cle of ["antiEcho", "antiBruit", "volumeAuto", "stereo"]) $(cle).checked = cfg[cle];
   $("micro").textContent = muet ? "🔇 Micro coupé : clique pour parler" : "🎤 Couper mon micro";
   $("micro").className = muet ? "" : "gris";
 }
@@ -692,6 +697,7 @@ $("volume").oninput = () => { cfg.volume = +$("volume").value; sortie.gain.value
 document.querySelectorAll("[data-parole]").forEach((b) => b.onclick = () => { cfg.parole = b.dataset.parole; garder(); afficherReglages(); });
 $("micro").onclick = () => { muet = !muet; afficherReglages(); };
 $("ecoute").onchange = () => { ecoute.gain.value = $("ecoute").checked ? 1 : 0; };
+$("stereo").onchange = () => { cfg.stereo = $("stereo").checked; garder(); appliquer(); };
 for (const cle of ["antiEcho", "antiBruit", "volumeAuto"]) {
   $(cle).onchange = () => { cfg[cle] = $(cle).checked; garder(); if (location.hash !== "#bip") changerMicro(cfg.micro); };
 }
@@ -743,6 +749,7 @@ function reconnecter() {   // coupure (Wi-Fi, veille...) : on repart de zéro, m
 function recevoir(m) {
   if (m.type === "positions") {
     positions = m.positions; loin = new Set(m.loin.map(norm)); morts = new Set((m.morts || []).map(norm));
+    directions = {}; for (const [n, a] of Object.entries(m.directions || {})) directions[norm(n)] = a;
     if (m.reglages) reglages = m.reglages;
     recuA = Date.now(); appliquer();
   }
@@ -844,21 +851,33 @@ function appliquer() {
   const jeSuisMort = morts.has(norm(moi.nom));
   const ecarte = !ici || loin.has(norm(moi.nom));
   const L = ctx.listener;
+  // Où je regarde : 0° = haut de la carte. Inconnu ou gauche/droite coupé : face au haut de la carte.
+  const regard = cfg.stereo && ici ? directions[norm(moi.nom)] : undefined;
+  const a = (regard === undefined ? 0 : regard) * Math.PI / 180;
+  const devant = [Math.sin(a), -Math.cos(a)];   // carte : x vers la droite, y (= z audio) vers le bas
   if (ici) {
     const [x, z] = enMetres(ici);
-    if (L.positionX) { L.positionX.setTargetAtTime(x, t, lissage); L.positionZ.setTargetAtTime(z, t, lissage); }
-    else L.setPosition(x, 0, z);
+    if (L.positionX) {
+      L.positionX.setTargetAtTime(x, t, lissage); L.positionZ.setTargetAtTime(z, t, lissage);
+      L.forwardX.setTargetAtTime(devant[0], t, lissage); L.forwardY.value = 0;
+      L.forwardZ.setTargetAtTime(devant[1], t, lissage);
+      L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
+    } else { L.setPosition(x, 0, z); L.setOrientation(devant[0], 0, devant[1], 0, 1, 0); }
     premierePosition = false;
   }
+  sonTourne = regard !== undefined;
   for (const p of pairs.values()) {
     const sa = frais ? pos[norm(p.nom)] : null, ilEstMort = morts.has(norm(p.nom));
     p.place = !!sa;
     let proche = 0, direct = 0;
     if (sa) {
-      const [x, z] = enMetres(sa);
+      let [x, z] = enMetres(sa);
+      if (!cfg.stereo && ici) {   // gauche/droite coupé : la voix vient de devant
+        const [mx, mz] = enMetres(ici); x = mx + devant[0]; z = mz + devant[1];
+      }
       p.panner.positionX.setTargetAtTime(x, t, lissage);
       p.panner.positionZ.setTargetAtTime(z, t, lissage);
-      p.distance = ici ? Math.hypot(x - enMetres(ici)[0], z - enMetres(ici)[1]) : null;
+      p.distance = ici ? Math.hypot(enMetres(sa)[0] - enMetres(ici)[0], enMetres(sa)[1] - enMetres(ici)[1]) : null;
     } else p.distance = null;
     if (frais && s.mode !== "silence") {
       if (jeSuisMort) {
@@ -915,7 +934,9 @@ function afficherEtatCarte(ici, ecarte, frais, jeSuisMort) {
   else if (loin.has(norm(moi.nom))) texte = "Tu es mis à l'écart : tu n'entends personne.";
   else if (!ici) texte = "Pas encore vu sur la carte : l'observateur doit te placer.";
   else texte = s.mode === "tous" ? "Mode « tout le monde » : tu entends tout le monde ✔"
-    : `Vu sur la carte ✔ · plein volume jusqu'à ${s.plein} m, plus rien après ${s.portee} m`;
+    : `Vu sur la carte ✔ · plein volume jusqu'à ${s.plein} m, plus rien après ${s.portee} m · ` +
+      (!cfg.stereo ? "gauche/droite coupé" : sonTourne ? "gauche/droite selon où tu regardes"
+                                                       : "direction pas vue : gauche/droite selon la carte (haut = devant)");
   $("t-carte").textContent = texte;
   const connectes = [...pairs.values()].filter((p) => p.pc.connectionState === "connected").length;
   if (moi) etat(ici && !ecarte ? "ok" : "attente", `${moi.nom} · ${connectes} joueur(s) relié(s)`);
@@ -988,7 +1009,15 @@ function dessiner() {
     g.fillStyle = p.volume > 0 ? "#3ddc97" : "#ff4655";
     g.beginPath(); g.arc(sa[0] * w, sa[1] * w, 4, 0, 7); g.fill();
   }
-  if (ici) { g.fillStyle = "#fff"; g.beginPath(); g.arc(ici[0] * w, ici[1] * w, 5, 0, 7); g.fill(); }
+  if (ici) {
+    const regard = directions[norm(moi.nom)];
+    if (regard !== undefined) {   // trait blanc : là où je regarde
+      const a = regard * Math.PI / 180;
+      g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(ici[0] * w, ici[1] * w);
+      g.lineTo(ici[0] * w + 14 * Math.sin(a), ici[1] * w - 14 * Math.cos(a)); g.stroke(); g.lineWidth = 1;
+    }
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(ici[0] * w, ici[1] * w, 5, 0, 7); g.fill();
+  }
   requestAnimationFrame(dessiner);
 }
 

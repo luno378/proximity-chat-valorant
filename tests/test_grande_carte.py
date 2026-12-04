@@ -88,6 +88,19 @@ DEUX_JOUEURS = {
 }
 
 
+# Où regarde chaque joueur (degrés, 0 = haut, sens horaire), mesuré à l'œil sur les captures
+REGARDS = {
+    "breeze_2joueurs_1.webp": [(368, 258, 205), (363, 290, 315)],
+    "breeze_2joueurs_2.webp": [(324, 78, 135), (238, 430, 330)],
+    "breeze_2joueurs_3.webp": [(270, 200, 40)],
+    "breeze_2joueurs_4.webp": [(244, 216, 115), (203, 261, 340)],
+}
+
+
+def ecart_angle(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
 def proche(detections, x, y, couleur=None, distance=9):
     return any(np.hypot(d.x - x, d.y - y) < distance and couleur in (None, d.couleur) for d in detections)
 
@@ -110,6 +123,21 @@ class TestDeuxJoueurs(unittest.TestCase):
             en_trop += sum(not any(np.hypot(d.x - x, d.y - y) < 9 for x, y, _ in attendus) for d in detections)
         # Une seule fausse icône sur les 5 captures (quelque chose de rouge vu à travers la carte)
         self.assertLessEqual(en_trop, 1)
+
+    def test_direction_du_regard(self):
+        """La pointe de chaque icône donne la direction du regard (pour le gauche/droite)."""
+        for fichier, attendus in REGARDS.items():
+            detections = detecter_cercles(self.cartes[fichier])
+            for x, y, angle in attendus:
+                with self.subTest(fichier=fichier, joueur=(x, y)):
+                    d = min(detections, key=lambda d: np.hypot(d.x - x, d.y - y))
+                    self.assertIsNotNone(d.direction)
+                    self.assertLess(ecart_angle(d.direction, angle), 25, d.direction)
+
+    def test_pointe_cachee_pas_de_direction(self):
+        """Rouge caché sous cyan : on ne devine pas une direction au hasard."""
+        detections = detecter_cercles(self.cartes["breeze_2joueurs_5.webp"])
+        self.assertTrue(all(d.direction is None for d in detections))
 
     def test_cercles_du_decor_ignores(self):
         """Mid Pillar et le cercle du site B ont un anneau blanc, même quand on voit à travers."""

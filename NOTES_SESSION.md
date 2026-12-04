@@ -371,3 +371,14 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   réel : c'étaient eux qui abîmaient la voix). Réglages enregistrés : version 2, les anciens
   réglages sont remis à décoché une fois. Débit / pertes reçus affichés.
 - Vérifié entre deux onglets : 96 kbit/s reçus, 0 % de pertes.
+
+## Direction du regard (4 décembre 2026)
+
+- grande_carte.direction_regard() : pixels clairs de la couleur d'équipe juste autour du cercle
+  (r+1,5 à 1,75 r) = la pointe de l'icône ; moyenne des directions, refus si < 4 pixels ou
+  concentration < 0,7. Juste sur les 7 icônes visibles des captures (écart < 25°), None pour
+  l'icône cachée.
+- Suivi garde la dernière direction ; salon_vocal envoie "directions" ; la page tourne
+  l'auditeur (forward = sin a, -cos a). Case « Son à gauche / à droite ». Simulateur : chacun
+  regarde là où il marche. Pas fait pour Mumble.
+- Panneau : bouton ✕ (action "supprimer"). **143 tests**.

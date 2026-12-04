@@ -104,6 +104,19 @@ class TestControle(unittest.TestCase):
         self.assertEqual(places, {"Bob": (1.0, 0.4), "Chloe": (0.5, 0.5)})
 
 
+class TestDirectionSuivie(unittest.TestCase):
+    def test_derniere_direction_gardee(self):
+        suivi = Suivi()
+        icone = D(0.5, 0.5, "rouge")
+        suivi.attribuer("Alice", icone)
+        icone.direction = 90.0
+        suivi.mettre_a_jour([icone])
+        self.assertEqual(suivi.directions(), {"Alice": 90.0})
+        icone.direction = None                     # pointe cachée : on garde la dernière
+        suivi.mettre_a_jour([icone])
+        self.assertEqual(suivi.directions(), {"Alice": 90.0})
+
+
 class TestSupprimer(unittest.TestCase):
     def test_supprimer_un_joueur(self):
         c = Controle(["Alice", "Bob"])

@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Gauche / droite selon où on regarde
+  time="4 décembre 2026" type=important
+
+  La pointe de chaque icône de la grande carte donne la direction du regard : le son tourne avec le joueur (un joueur à ta droite dans le jeu s'entend à droite). Case pour couper le gauche/droite. Bouton ✕ pour supprimer un joueur dans le panneau. 143 tests.
+
 - Meilleure qualité de voix
   time="4 décembre 2026" type=success
 

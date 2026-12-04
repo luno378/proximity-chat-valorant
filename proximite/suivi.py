@@ -23,6 +23,7 @@ class Piste:
     ny: float
     couleur: str
     absences: int = 0
+    direction: float | None = None   # où il regarde (degrés), la dernière fois qu'on l'a vu
 
 
 class Suivi:
@@ -68,6 +69,8 @@ class Suivi:
             piste.nx, piste.ny, piste.absences = d.nx, d.ny, 0
             if d.couleur != "inconnue":
                 piste.couleur = d.couleur
+            if getattr(d, "direction", None) is not None:
+                piste.direction = d.direction
             vus[nom] = (d.nx, d.ny)
             prises.add(i)
 
@@ -76,6 +79,11 @@ class Suivi:
                 piste.absences += 1
         self.sans_nom = [d for i, d in enumerate(detections) if i not in prises]
         return vus
+
+    def directions(self) -> dict:
+        """{nom: degrés} : où regarde chaque joueur vu récemment (si on le sait)."""
+        return {p.nom: p.direction for p in self.pistes.values()
+                if p.direction is not None and p.absences <= self.oubli}
 
     def positions_connues(self) -> dict:
         """Joueurs vus récemment (on garde leur dernière position quelques captures)."""
