@@ -252,7 +252,7 @@ certains réglages de Python. Corrigé (lecture en octets) et testé dans les de
 → « Mumble pas lancé » dans le panneau du simulateur.
 
 ## Grande carte (touche M) : `--grande-carte`
-Tes 3 captures (Ascent, 1920x1200, carte M ouverte) ont servi à régler un nouveau mode :
+Tes 3 captures (Breeze, 1920x1200, carte M ouverte) ont servi à régler un nouveau mode :
 
 - L'ancienne méthode (celle de la minimap) voyait **12 à 19 fausses icônes par capture** sur la
   grande carte : portes rouges, barrières turquoise, cônes de vision, trous de la carte.
@@ -276,3 +276,5 @@ les icônes peuvent être un peu différentes : envoie des captures de la carte 
 avec plusieurs joueurs, pour vérifier. Les captures sont gardées dans `tests/captures/`.
 
 **90 tests**, tous verts.
+(Correction : les captures sont sur **Breeze**, pas Ascent. Pour la calibrer :
+`python calibrer.py --map breeze`, puis `--map breeze` dans les autres commandes.)

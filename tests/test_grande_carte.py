@@ -1,4 +1,4 @@
-"""Détection sur la grande carte (touche M), à partir de 3 vraies captures (Ascent, 1920x1200).
+"""Détection sur la grande carte (touche M), à partir de 3 vraies captures (Breeze, 1920x1200).
 
     python -m unittest discover tests -v
 """
@@ -19,12 +19,12 @@ from proximite.grande_carte import detecter_cercles  # noqa: E402
 CAPTURES = Path(__file__).resolve().parent / "captures"
 ZONE = {"x": 620, "y": 275, "largeur": 665, "hauteur": 640}
 # (fichier, position de l'icône dans la carte découpée, couleur d'équipe)
-VERITE = [("grande_carte_1.webp", (402, 34), "cyan"),
-          ("grande_carte_2.webp", (112, 226), "cyan"),
-          ("grande_carte_3.webp", (310, 344), "rouge")]   # après « changer d'équipe »
+VERITE = [("breeze_grande_carte_1.webp", (402, 34), "cyan"),
+          ("breeze_grande_carte_2.webp", (112, 226), "cyan"),
+          ("breeze_grande_carte_3.webp", (310, 344), "rouge")]   # après « changer d'équipe »
 
 
-@unittest.skipUnless((CAPTURES / "grande_carte_1.webp").exists(), "captures absentes")
+@unittest.skipUnless((CAPTURES / "breeze_grande_carte_1.webp").exists(), "captures absentes")
 class TestVraiesCaptures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

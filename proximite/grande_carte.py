@@ -11,7 +11,7 @@ garde ceux dont le contour contient de la couleur d'équipe vive. Les cercles du
 (cercle de pose du spike, piliers...) ont un contour gris ou blanc : ils sont écartés.
 
 Toutes les tailles sont relatives à la largeur de la carte : ça marche à toute résolution.
-Réglé sur des captures en mode joueur (Ascent, 1920x1200) ; à vérifier en mode observateur.
+Réglé sur des captures en mode joueur (Breeze, 1920x1200) ; à vérifier en mode observateur.
 """
 
 import cv2
