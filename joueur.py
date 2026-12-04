@@ -19,7 +19,7 @@ import math
 import time
 
 from proximite.mumble_link import POSITION_LOIN, TAILLE_CARTE_M, MumbleLink, vers_metres
-from proximite.reseau import PORT_DEFAUT, ClientPositions
+from proximite.reseau import PORT_DEFAUT, ClientPositions, nom_normalise
 
 FREQUENCE = 50          # Mumble lit la position 50 fois par seconde
 DELAI_ABSENCE = 3.0     # s : sans nouvelle de sa position depuis ce délai -> "loin de tout"
@@ -31,13 +31,18 @@ class PositionJoueur:
 
     def __init__(self, nom: str, taille_carte: float = TAILLE_CARTE_M,
                  delai_absence: float = DELAI_ABSENCE, vitesse: float = VITESSE_LISSAGE):
-        self.nom, self.taille = nom, taille_carte
+        self.nom, self.taille = nom_normalise(nom), taille_carte
         self.delai_absence, self.vitesse = delai_absence, vitesse
         self.actuelle = None        # position lissée, en mètres (None = pas encore vue)
         self.vue_a = None           # dernier instant où on a eu notre position
 
-    def mettre_a_jour(self, positions: dict, age_message: float, maintenant: float, dt: float):
+    def mettre_a_jour(self, positions: dict, age_message: float, maintenant: float, dt: float,
+                      loin=()):
         """Renvoie la position (mètres) à donner à Mumble, et un petit état lisible."""
+        if age_message < self.delai_absence and self.nom in {nom_normalise(n) for n in loin}:
+            self.actuelle, self.vue_a = POSITION_LOIN, None
+            return POSITION_LOIN, "mis à l'écart par l'observateur (mort / silence)"
+        positions = {nom_normalise(nom): p for nom, p in positions.items()}
         if self.nom in positions and age_message < self.delai_absence:
             cible = vers_metres(*positions[self.nom], self.taille)
             self.vue_a = maintenant - age_message
@@ -70,7 +75,7 @@ def main():
     # entre eux (plutôt que des distances fausses).
     contexte = f"{args.partie}|{args.taille_carte:g}"
     lien = MumbleLink(identite=args.nom, contexte=contexte)
-    client = ClientPositions(args.observateur, args.port)
+    client = ClientPositions(args.observateur, args.port, nom=args.nom)
     suivi = PositionJoueur(args.nom, args.taille_carte)
     print(f"Joueur '{args.nom}', partie '{args.partie}'. Connexion à {args.observateur}:{args.port}...")
 
@@ -80,8 +85,8 @@ def main():
     try:
         while True:
             maintenant = time.monotonic()
-            positions, age = client.dernieres_positions()
-            position, etat = suivi.mettre_a_jour(positions, age, maintenant, maintenant - precedent)
+            positions, loin, age = client.dernier_message()
+            position, etat = suivi.mettre_a_jour(positions, age, maintenant, maintenant - precedent, loin)
             lien.ecrire(position)
             precedent = maintenant
             etat_complet = f"{'connecté' if client.connecte else 'NON connecté'} - {etat}"

@@ -101,18 +101,19 @@ class Lissage:
 
     Moyenne exponentielle : force = 1 -> pas de lissage, plus petit -> plus lisse.
     Un joueur non vu depuis `oubli` mises à jour est retiré.
+    Au-delà de `saut` (téléportation, nom réattribué ailleurs), on saute directement.
     """
 
-    def __init__(self, force: float = 0.5, oubli: int = 4):
+    def __init__(self, force: float = 0.5, oubli: int = 4, saut: float = 0.15):
         if not 0 < force <= 1:
             raise ValueError("force doit être entre 0 (exclu) et 1.")
-        self.force, self.oubli = force, oubli
+        self.force, self.oubli, self.saut = force, oubli, saut
         self.positions: dict = {}
         self.absences: dict = {}
 
     def mettre_a_jour(self, vus: dict) -> dict:
         for nom, (x, y) in vus.items():
-            if nom in self.positions:
+            if nom in self.positions and distance(self.positions[nom], (x, y)) < self.saut:
                 ax, ay = self.positions[nom]
                 self.positions[nom] = (ax + self.force * (x - ax), ay + self.force * (y - ay))
             else:

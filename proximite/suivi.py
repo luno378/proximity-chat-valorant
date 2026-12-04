@@ -12,6 +12,7 @@ import math
 from dataclasses import dataclass
 
 DEPLACEMENT_MAX = 0.08   # au-delà (fraction de carte entre 2 captures), ce n'est pas le même joueur
+MEME_ICONE = 0.01       # deux positions plus proches que ça = la même icône
 OUBLI = 15               # captures sans le voir avant de considérer sa position comme inconnue
 
 
@@ -31,7 +32,13 @@ class Suivi:
         self.sans_nom: list = []   # détections de la dernière capture non attribuées
 
     def attribuer(self, nom: str, detection) -> None:
-        """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente."""
+        """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente.
+
+        Si un autre joueur était déjà sur cette icône, il perd son nom (une icône = un joueur).
+        """
+        for autre in [p for p in self.pistes.values() if p.nom != nom
+                      and math.hypot(p.nx - detection.nx, p.ny - detection.ny) < MEME_ICONE]:
+            del self.pistes[autre.nom]
         self.pistes[nom] = Piste(nom, detection.nx, detection.ny, detection.couleur)
 
     def retirer(self, nom: str) -> None:

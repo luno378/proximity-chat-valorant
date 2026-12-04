@@ -244,9 +244,10 @@ class TestVoix(unittest.TestCase):
         self.assertEqual(len(g.mettre_a_jour({"a": (0, 0), "b": (0.11, 0)})), 2)
 
     def test_lissage(self):
-        lisse = Lissage(force=0.5, oubli=1)
+        lisse = Lissage(force=0.5, oubli=1, saut=0.15)
         self.assertEqual(lisse.mettre_a_jour({"a": (0.0, 0.0)}), {"a": (0.0, 0.0)})
-        self.assertEqual(lisse.mettre_a_jour({"a": (1.0, 0.0)}), {"a": (0.5, 0.0)})
+        self.assertEqual(lisse.mettre_a_jour({"a": (0.1, 0.0)}), {"a": (0.05, 0.0)})  # lissé
+        self.assertEqual(lisse.mettre_a_jour({"a": (0.9, 0.0)}), {"a": (0.9, 0.0)})   # saut direct
         self.assertIn("a", lisse.mettre_a_jour({}))      # absent 1 fois : gardé
         self.assertNotIn("a", lisse.mettre_a_jour({}))   # absent 2 fois : oublié
 

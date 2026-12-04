@@ -16,6 +16,7 @@ anneau rouge/cyan (le joueur jaune collé à un mur) peut être ratée ; le spik
 est détecté comme une icône "jaune".
 """
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -92,8 +93,10 @@ class ModeleSol:
         """Garde le modèle sur le disque : il se complète d'une partie à l'autre."""
         chemin = Path(chemin)
         chemin.parent.mkdir(parents=True, exist_ok=True)
-        with open(chemin, "wb") as fichier:  # open() : gère les accents du chemin sous Windows
+        provisoire = chemin.with_name(chemin.name + ".tmp")
+        with open(provisoire, "wb") as fichier:  # open() : gère les accents du chemin sous Windows
             np.savez_compressed(fichier, compte=self.compte, nombre=self.nombre)
+        os.replace(provisoire, chemin)  # d'un coup : jamais de fichier à moitié écrit
 
     @classmethod
     def charger(cls, chemin, largeur: int, hauteur: int) -> "ModeleSol":
@@ -101,9 +104,13 @@ class ModeleSol:
         modele = cls(largeur, hauteur)
         chemin = Path(chemin)
         if chemin.exists():
-            with open(chemin, "rb") as fichier:
-                donnees = np.load(fichier)
-                compte, nombre = donnees["compte"], int(donnees["nombre"])
+            try:
+                with open(chemin, "rb") as fichier:
+                    donnees = np.load(fichier)
+                    compte, nombre = donnees["compte"], int(donnees["nombre"])
+            except Exception as erreur:  # fichier abîmé : on repart de zéro plutôt que de planter
+                print(f"Modèle de sol illisible ({chemin.name} : {type(erreur).__name__}), on repart de zéro.")
+                return modele
             if compte.shape == modele.compte.shape:
                 modele.compte, modele.nombre = compte.astype(np.float32), nombre
             else:
