@@ -39,6 +39,13 @@ PORTRAIT_SUR = 0.45       # moins que ça : sûrement le même agent
 POIDS_PORTRAIT = 0.05     # dans le choix : 0,1 d'écart de portrait vaut 0,005 de distance
 LIMITE_PORTRAIT = 0.45    # perdu, mais reconnu à son portrait : on peut le retrouver jusque-là (~55 m)
 APPRENTISSAGE = 0.1       # le portrait de référence s'ajuste doucement (transparence de la carte...)
+# Remettre les bons noms après un mélange : deux joueurs qui viennent d'être collés, dont les
+# icônes sont de nouveau nettes, et dont les portraits collent MIEUX une fois échangés
+CONTACT = 0.07            # deux joueurs plus proches que ça (~8 m) sont « en contact »
+SOUVENIR_CONTACT = 40     # ... et peuvent être rééchangés pendant 40 captures (~10 s) après
+ICONE_NETTE = 0.035       # aucune autre icône à moins de ça : le portrait n'est pas mélangé
+MARGE_ECHANGE = 0.12      # les portraits doivent coller nettement mieux une fois échangés
+PREUVES_ECHANGE = 3       # ... et ce, 3 captures de suite
 LISSAGE_VITESSE = 0.5
 LISSAGE_REGARD = 0.5     # 1 = direction brute, plus petit = plus lisse
 DEMI_TOUR = 100.0        # un changement de regard de plus de 100° doit être vu 2 fois de suite
@@ -60,6 +67,7 @@ class Piste:
     vu_y: float | None = None
     regard_attente: float | None = field(default=None, repr=False)
     portrait: object = field(default=None, repr=False)   # portrait de référence de son agent
+    portrait_vu: object = field(default=None, repr=False)  # portrait vu à cette capture, si l'icône est nette
 
     def prevue(self) -> tuple[float, float]:
         """Où il devrait être à la prochaine capture (sur sa lancée, s'il bouge encore)."""
@@ -144,6 +152,9 @@ class Suivi:
         self.pistes: dict[str, Piste] = {}
         self.sans_nom: list = []      # détections de la dernière capture non attribuées
         self._precedentes: list = []  # détections de la capture d'avant (pour confirmer)
+        self.contacts: dict = {}      # {(nom1, nom2): captures depuis qu'ils étaient collés}
+        self.preuves: dict = {}       # {(nom1, nom2): captures de suite où l'échange colle mieux}
+        self.echanges: list = []      # [(nom1, nom2)] remis à l'endroit à la dernière capture
 
     def attribuer(self, nom: str, detection) -> None:
         """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente.
@@ -160,6 +171,9 @@ class Suivi:
 
     def retirer(self, nom: str) -> None:
         self.pistes.pop(nom, None)
+        for dico in (self.contacts, self.preuves):
+            for cle in [c for c in dico if nom in c]:
+                del dico[cle]
 
     def limite(self, piste: Piste) -> float:
         return min(self.deplacement_max + CROISSANCE * piste.absences, LIMITE_MAX)
@@ -211,6 +225,11 @@ class Suivi:
             self._vu(piste, detections[i])
             vus[nom] = (detections[i].nx, detections[i].ny)
         prises = set(attribution.values())
+        for nom, piste in self.pistes.items():   # portrait d'une icône nette (pas collée à une autre)
+            i = attribution.get(nom)
+            nette = i is not None and all(math.hypot(detections[i].nx - d.nx, detections[i].ny - d.ny) > ICONE_NETTE
+                                          for j, d in enumerate(detections) if j != i)
+            piste.portrait_vu = getattr(detections[i], "portrait", None) if nette else None
 
         # Ceux qu'on n'a pas vus : cachés sous un autre joueur, ou perdus
         for nom, piste in self.pistes.items():
@@ -238,9 +257,60 @@ class Suivi:
                 else:
                     piste.vx = piste.vy = 0.0
 
+        self._remettre_les_noms(vus)
         self.sans_nom = [d for i, d in enumerate(detections) if i not in prises]
         self._precedentes = list(detections)
         return vus
+
+    def _remettre_les_noms(self, vus: dict) -> None:
+        """Deux joueurs collés ont pu être échangés (même équipe, la position seule ne suffit
+        pas). Une fois séparés, si chaque portrait ressemble plus à celui de l'autre, plusieurs
+        captures de suite, on échange leurs noms."""
+        self.echanges = []
+        noms = sorted(self.pistes)
+        for k, a in enumerate(noms):
+            for b in noms[k + 1:]:
+                pa, pb = self.pistes[a], self.pistes[b]
+                cle = (a, b)
+                colles = (math.hypot(pa.nx - pb.nx, pa.ny - pb.ny) < CONTACT
+                          or pa.cache_par == b or pb.cache_par == a)
+                if colles:
+                    self.contacts[cle] = 0
+                elif cle in self.contacts:
+                    self.contacts[cle] += 1
+                    if self.contacts[cle] > SOUVENIR_CONTACT:
+                        del self.contacts[cle]
+                        self.preuves.pop(cle, None)
+                if cle not in self.contacts or a not in vus or b not in vus or pa.couleur != pb.couleur:
+                    self.preuves.pop(cle, None)
+                    continue
+                ecarts = [ecart_portraits(pa.portrait, pa.portrait_vu), ecart_portraits(pb.portrait, pb.portrait_vu),
+                          ecart_portraits(pa.portrait, pb.portrait_vu), ecart_portraits(pb.portrait, pa.portrait_vu)]
+                if None in ecarts:
+                    continue   # une icône pas nette : on attend, sans effacer les preuves
+                gain = (ecarts[0] + ecarts[1]) - (ecarts[2] + ecarts[3])
+                if gain <= MARGE_ECHANGE:
+                    self.preuves.pop(cle, None)
+                    continue
+                self.preuves[cle] = self.preuves.get(cle, 0) + 1
+                if self.preuves[cle] >= PREUVES_ECHANGE:
+                    self._echanger(pa, pb, vus)
+                    self.preuves.pop(cle, None)
+                    self.echanges.append(cle)
+
+    @staticmethod
+    def _echanger(pa: Piste, pb: Piste, vus: dict) -> None:
+        """Les noms changent d'icône : chacun prend la position (et le mouvement) de l'autre."""
+        for champ in ("nx", "ny", "vx", "vy", "absences", "cache_par", "decalage", "vu_x", "vu_y",
+                      "direction", "regard_attente", "portrait_vu"):
+            va, vb = getattr(pa, champ), getattr(pb, champ)
+            setattr(pa, champ, vb)
+            setattr(pb, champ, va)
+        for p in (pa, pb):
+            if p.cache_par in (pa.nom, pb.nom):
+                p.cache_par = None
+        if pa.nom in vus and pb.nom in vus:
+            vus[pa.nom], vus[pb.nom] = vus[pb.nom], vus[pa.nom]
 
     def _vu(self, piste: Piste, d) -> None:
         if piste.absences == 0 and not piste.cache_par:

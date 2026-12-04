@@ -16,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from proximite.suivi import Suivi  # noqa: E402
+from proximite.suivi import Suivi, ecart_portraits  # noqa: E402
 
 
 @dataclass
@@ -131,6 +131,80 @@ class TestPasLoin(unittest.TestCase):
         estimees = suivi.positions_estimees()
         self.assertAlmostEqual(estimees["Luno"][1], 0.59, delta=0.02)
         self.assertAlmostEqual(estimees["Ami"][1], 0.59, delta=0.02)
+
+
+def colles_puis_separes(graine, ressemblance=0.5, s=None):
+    """Deux coéquipiers se rejoignent, restent collés, puis repartent d'où ils venaient (la
+    position prévue se trompe). Renvoie la part du temps où chacun a le bon nom, après."""
+    rng, nrng = random.Random(graine), np.random.default_rng(graine)
+    ta = nrng.dirichlet(np.full(108, 0.3))
+    tb = ressemblance * ta + (1 - ressemblance) * nrng.dirichlet(np.full(108, 0.3))
+    tete = lambda t: 0.7 * t + 0.3 * nrng.dirichlet(np.full(108, 0.3))
+    a, b = [0.40, 0.50], [0.60, 0.50]
+    s = s or Suivi()
+    s.attribuer("A", D(*a, "cyan", portrait=tete(ta)))
+    s.attribuer("B", D(*b, "cyan", portrait=tete(tb)))
+    bons = total = 0
+    for t in range(80):
+        if t < 9:
+            a[0] += 0.011; b[0] -= 0.011
+        elif t >= 20:
+            a[0] -= 0.011; b[0] += 0.011
+        ecart = math.hypot(a[0] - b[0], a[1] - b[1])
+        if ecart < 0.02:   # une seule icône, au portrait mélangé
+            dets = [D(a[0] + rng.gauss(0, .002), a[1], "cyan", portrait=tete(0.6 * ta + 0.4 * tb))]
+        else:
+            m = 0.3 if ecart < 0.035 else 0.0
+            dets = [D(a[0] + rng.gauss(0, .002), a[1] + rng.gauss(0, .002), "cyan", portrait=tete((1 - m) * ta + m * tb)),
+                    D(b[0] + rng.gauss(0, .002), b[1] + rng.gauss(0, .002), "cyan", portrait=tete((1 - m) * tb + m * ta))]
+        rng.shuffle(dets)
+        s.mettre_a_jour(dets)
+        if t >= 25:
+            e = s.positions_estimees()
+            total += 2
+            bons += "A" in e and math.hypot(e["A"][0] - a[0], e["A"][1] - a[1]) < 0.03
+            bons += "B" in e and math.hypot(e["B"][0] - b[0], e["B"][1] - b[1]) < 0.03
+    return bons / total
+
+
+class TestMelangeApresContact(unittest.TestCase):
+    """« Clove devient Skye » : deux coéquipiers trop collés, puis séparés."""
+
+    def test_noms_remis_a_l_endroit(self):
+        # Agents qui se ressemblent un peu : écart de portrait 0,37 à 0,48 (sous le seuil 0,6)
+        for ressemblance in (0.3, 0.5):
+            scores = [colles_puis_separes(g, ressemblance) for g in range(20)]
+            with self.subTest(ressemblance=ressemblance):
+                self.assertEqual(sum(x < 0.5 for x in scores), 0, scores)   # avant : 1 et 5 échanges sur 20
+
+    def test_pas_d_echange_entre_joueurs_differents_qui_marchent_ensemble(self):
+        """Deux agents différents, côte à côte longtemps : jamais échangés."""
+        nrng = np.random.default_rng(3)
+        ta, tb = nrng.dirichlet(np.full(108, 0.3)), nrng.dirichlet(np.full(108, 0.3))
+        tete = lambda t: 0.7 * t + 0.3 * nrng.dirichlet(np.full(108, 0.3))
+        s = Suivi()
+        s.attribuer("A", D(0.3, 0.50, "cyan", portrait=tete(ta)))
+        s.attribuer("B", D(0.3, 0.54, "cyan", portrait=tete(tb)))
+        for t in range(200):
+            x = 0.3 + 0.002 * t
+            s.mettre_a_jour([D(x, 0.50, "cyan", portrait=tete(ta)), D(x, 0.54, "cyan", portrait=tete(tb))])
+            self.assertEqual(s.echanges, [])
+        self.assertLess(abs(s.pistes["A"].ny - 0.50), 0.01)
+
+    def test_message_quand_les_noms_sont_remis(self):
+        s = Suivi()
+        nrng = np.random.default_rng(5)
+        ta = nrng.dirichlet(np.full(108, 0.3))
+        tb = 0.5 * ta + 0.5 * nrng.dirichlet(np.full(108, 0.3))   # agents qui se ressemblent
+        self.assertLess(ecart_portraits(ta, tb), 0.6)              # (la position seule décide)
+        s.attribuer("A", D(0.50, 0.5, "cyan", portrait=ta))
+        s.attribuer("B", D(0.53, 0.5, "cyan", portrait=tb))
+        vus_echanges = []
+        for _ in range(5):   # l'icône de gauche a la tête de B, celle de droite celle de A
+            s.mettre_a_jour([D(0.50, 0.5, "cyan", portrait=tb), D(0.56, 0.5, "cyan", portrait=ta)])
+            vus_echanges += s.echanges
+        self.assertEqual(vus_echanges, [("A", "B")])
+        self.assertAlmostEqual(s.pistes["A"].nx, 0.56, places=2)
 
 
 if __name__ == "__main__":

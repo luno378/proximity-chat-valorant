@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Plus de joueurs échangés après s'être collés
+  time="5 décembre 2026" type=important
+
+  Quand deux coéquipiers se collent puis se séparent, le programme pouvait échanger leurs noms (Clove devenait Skye). Maintenant, une fois les icônes séparées, il compare les portraits dans les deux sens et remet les bons noms. En simulation : 0 échange restant (avant : jusqu'à 5 sur 20), et parties à 6 et 12 joueurs justes à 99,7 % (avant 95,8 %). 177 tests.
+
 - Prêt pour 8 joueurs et plus, plus de sécurités
   time="5 décembre 2026" type=important
 

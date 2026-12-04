@@ -243,6 +243,10 @@ def main():
                         modele.ajouter(minimap)
                         detections = detecter_joueurs(minimap, modele, *charger_couleurs())
                     vus = suivi.mettre_a_jour(detections)
+                    for nom1, nom2 in suivi.echanges:   # mélangés quand ils étaient collés
+                        message = f"{nom1} et {nom2} : noms remis à l'endroit (reconnus à leur portrait)"
+                        print(message)
+                        evenements.append({"t": time.time(), "texte": message})
                     texte = f"{len(detections)} icône(s) sur la carte"
                     if args.grande_carte:
                         croix = detecter_morts(minimap)

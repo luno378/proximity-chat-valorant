@@ -436,3 +436,15 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Test réel : 8 onglets (#bip) répartis sur 127.0.0.1 et localhost (Chrome : 6 connexions HTTP/1.1
   par hôte, les flux SSE les prennent toutes ; pas un souci pour les vrais joueurs en https/HTTP2).
   7 pairs connectés, 0 perte, 48 kbit/s. Suivi simulé : 8 joueurs 99,8 %, 10 : 99,9 %. **174 tests**.
+
+## Échanges après contact (5 décembre 2026)
+
+- Cause : POIDS_PORTRAIT 0,05 (le portrait ne départage presque pas) et filtre absolu 0,6 : deux
+  agents qui se ressemblent (écart 0,37-0,48) passent, la position seule décide à la séparation.
+- Suivi._remettre_les_noms : paires « en contact » (< 0,07 ou caché sous l'autre) dans les 40
+  dernières captures, même couleur, toutes deux vues avec une icône nette (aucune autre détection
+  à < 0,035). gain = (a/a + b/b) - (a/b + b/a) sur les portraits de référence ; > 0,12 trois
+  captures de suite -> _echanger (positions, vitesses, etc.). suivi.echanges -> message observateur.
+- Scénario « collés puis rebond » : échanges 1/20 et 5/20 -> 0. Ressemblance 0,7 (écart 0,27 =
+  même agent) : impossible par le portrait. partie() 6 joueurs 0,957 -> 0,998 ; 12 : 0,958 -> 0,997.
+  **177 tests**.
