@@ -77,9 +77,8 @@ La page a pris un autre micro que le tien (souvent celui de la webcam, ou un mic
 
 ::: details Le son est mauvais, « compressé », on se comprend mal
 1. **Recharge la page** (F5) : la dernière version envoie la voix en meilleure qualité. Tous les joueurs doivent recharger.
-2. Mets un **casque** : sans casque, l'anti-écho abîme beaucoup la voix.
-3. Si **tout le monde** a un casque : dans **Mon micro → Qualité du son**, décoche **Anti-écho** (voix plus naturelle).
-4. Laisse **Volume automatique** décoché, et règle plutôt **Volume de mon micro**.
+2. Dans **Mon micro → Qualité du son**, laisse **Anti-écho**, **Anti-bruit** et **Volume automatique** décochés (c'est le réglage de départ) : ces traitements du navigateur abîment la voix.
+3. Coche **Anti-écho** seulement si tu n'as pas de casque, et **Anti-bruit** seulement si on entend ton clavier ou ton ventilateur.
 5. Toujours mauvais ? Ouvre **Qualité du son** : la page affiche ce que tu reçois de chaque joueur. Moins de 40 kbit/s ou plus de 3 % perdus : c'est la connexion Internet de ce joueur (Wi-Fi faible, téléchargement en cours…).
 :::
 
@@ -92,7 +91,7 @@ L'organisateur doit encore te placer sur la carte. Attends quelques secondes ou 
 :::
 
 ::: details J'entends les autres en écho, ou ils m'entendent en écho
-Il faut un **casque**. Avec des haut-parleurs, ton micro réenregistre la voix des autres.
+Il faut un **casque**. Avec des haut-parleurs, ton micro réenregistre la voix des autres. Sans casque, coche **Anti-écho** dans **Mon micro → Qualité du son**.
 :::
 
 ::: details Un joueur reste sur « connexion… » ou « connexion impossible »

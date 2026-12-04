@@ -372,7 +372,7 @@ PAGE = r"""<!doctype html>
     <select id="choix"></select>
     <input id="autre" type="text" maxlength="32" placeholder="Ton nom" hidden>
     <button id="entrer">Rejoindre</button>
-    <p class="astuce">🎧 Mets un casque : sans casque, les autres s'entendent en écho.<br>
+    <p class="astuce">🎧 <b>Mets un casque</b> : sans casque, les autres s'entendent en écho.<br>
        Le navigateur va demander le micro : clique <b>Autoriser</b>.</p>
     <p class="erreur" id="erreur"></p>
   </section>
@@ -419,8 +419,8 @@ PAGE = r"""<!doctype html>
       <label class="case"><input type="checkbox" id="ecoute">M'entendre (pour tester le micro, avec un casque)</label>
       <details class="avance">
         <summary>Qualité du son</summary>
-        <label class="case"><input type="checkbox" id="antiEcho">Anti-écho (à couper si tout le monde a un casque : voix plus naturelle)</label>
-        <label class="case"><input type="checkbox" id="antiBruit">Anti-bruit (clavier, ventilateur)</label>
+        <label class="case"><input type="checkbox" id="antiEcho">Anti-écho (seulement si tu n'as pas de casque : abîme la voix)</label>
+        <label class="case"><input type="checkbox" id="antiBruit">Anti-bruit (si les autres entendent ton clavier ou ton ventilateur)</label>
         <label class="case"><input type="checkbox" id="volumeAuto">Volume automatique (peut donner un son « compressé »)</label>
         <p class="detail" id="qualite"></p>
       </details>
@@ -464,10 +464,16 @@ const norm = (n) => String(n).trim().replace(/\s+/g, " ").toLowerCase();
 
 // Réglages du joueur, gardés dans ce navigateur
 const DEFAUT = {micro: "", sortie: "", gain: 100, parole: "voix", seuil: 20, volume: 100, volumes: {},
-                antiEcho: true, antiBruit: true, volumeAuto: false,
+                antiEcho: false, antiBruit: false, volumeAuto: false, version: 2,
                 ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"}};
 let cfg = {...DEFAUT};
-try { cfg = {...DEFAUT, ...JSON.parse(localStorage.getItem("reglages-joueur") || "{}")}; } catch (e) {}
+try {
+  const garde = JSON.parse(localStorage.getItem("reglages-joueur") || "{}");
+  if ((garde.version || 1) < 2) {   // avant : anti-écho et anti-bruit cochés, ce qui abîmait la voix
+    delete garde.antiEcho; delete garde.antiBruit; delete garde.volumeAuto;
+  }
+  cfg = {...DEFAUT, ...garde, version: 2};
+} catch (e) {}
 const garder = () => localStorage.setItem("reglages-joueur", JSON.stringify(cfg));
 
 let moi = null, reglages = null, ctx = null, flux = null;

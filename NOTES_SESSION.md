@@ -367,5 +367,7 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Retour du test réel : voix « compressée ». Corrigé : Opus à 96 kbit/s (fmtp maxaveragebitrate
   ajouté aux descriptions envoyées + maxBitrate côté envoi), FEC, panoramique equalpower au lieu
   de HRTF, autoGainControl coupé par défaut, porte avec 60 ms d'avance (DelayNode).
-- Cases « Qualité du son » : anti-écho, anti-bruit, volume auto ; débit / pertes reçus affichés.
+- Cases « Qualité du son » : anti-écho, anti-bruit, volume auto, tous décochés par défaut (test
+  réel : c'étaient eux qui abîmaient la voix). Réglages enregistrés : version 2, les anciens
+  réglages sont remis à décoché une fois. Débit / pertes reçus affichés.
 - Vérifié entre deux onglets : 96 kbit/s reçus, 0 % de pertes.
