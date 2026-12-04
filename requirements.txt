@@ -1,0 +1,9 @@
+# --- Étape 1 : capture + calibration ---
+mss              # capture d'écran rapide
+opencv-python    # traitement d'image (et fenêtres de test)
+numpy            # calculs sur les images
+
+# --- Plus tard (on les installera le moment venu) ---
+# discord.py     # étape 4 : bot Discord
+# fastapi        # étape 6 : tableau de bord web local
+# uvicorn        # étape 6 : serveur web
