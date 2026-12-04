@@ -319,7 +319,7 @@ faut aux joueurs. À envoyer par Discord ou clé USB, et à refaire après chaqu
 Tes 5 nouvelles captures (luno rouge, Luxryc cyan ; un mort sur la 3e) sont dans
 `tests/captures/breeze_2joueurs_*.webp` et servent de tests.
 
-- **Joueurs collés, ta propre icône (anneau jaune), carte transparente** : tous trouvés avec la
+- **Joueurs collés, joueur suivi (anneau jaune), carte transparente** : tous trouvés avec la
   bonne couleur. La pointe de ton icône garde la couleur d'équipe, le jaune compte en dernier.
 - **Cercles du décor** (Mid Pillar, site B) : rejetés grâce à leur anneau blanc.
 - **Le jeu vu à travers la carte** (mains, arme) : rejeté s'il n'y a pas de sol gris autour.
@@ -331,3 +331,6 @@ Tes 5 nouvelles captures (luno rouge, Luxryc cyan ; un mort sur la 3e) sont dans
   Sous 600 px de large, des icônes sont manquées : **mets la carte à au moins 600 px**.
 
 **117 tests**, tous verts.
+
+(Correction : toutes ces captures sont en **mode observateur**, pas en vue joueur. L'anneau
+jaune est celui du joueur que l'observateur suit. La vérification en observateur est donc faite.)

@@ -99,7 +99,7 @@ class TestDeuxJoueurs(unittest.TestCase):
         cls.cartes = {f: decouper(lire_image(CAPTURES / f), ZONE) for f in DEUX_JOUEURS}
 
     def test_tous_trouves_bonne_couleur(self):
-        """Joueurs collés, porteur du spike, ta propre icône (anneau jaune) : tous trouvés."""
+        """Joueurs collés, porteur du spike, joueur suivi (anneau jaune) : tous trouvés."""
         en_trop = 0
         for fichier, attendus in DEUX_JOUEURS.items():
             detections = detecter_cercles(self.cartes[fichier])
@@ -152,7 +152,7 @@ class TestDeuxJoueurs(unittest.TestCase):
 
 class TestCouleurEquipe(unittest.TestCase):
     def test_le_jaune_passe_apres(self):
-        """Ton icône a un anneau jaune : la couleur d'équipe (sa pointe) l'emporte."""
+        """Le joueur suivi a un anneau jaune : la couleur d'équipe (sa pointe) l'emporte."""
         teintes = np.array([20] * 60 + [90] * 12, np.uint8)
         self.assertEqual(couleur_equipe(teintes), "cyan")
         self.assertEqual(couleur_equipe(np.array([20] * 60, np.uint8)), "jaune")

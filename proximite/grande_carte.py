@@ -16,7 +16,7 @@ garde ceux qui ressemblent à une icône de joueur :
 Les joueurs morts sont marqués d'une croix (bleue ou rouge) : detecter_morts() les trouve.
 
 Toutes les tailles sont relatives à la largeur de la carte : ça marche à toute résolution.
-Réglé sur des captures en mode joueur (Breeze, 1920x1200) ; à vérifier en mode observateur.
+Réglé sur 8 vraies captures en mode observateur (Breeze, 1920x1200).
 """
 
 import cv2
@@ -36,8 +36,8 @@ PART_VIVE_MIN = 0.04       # au moins 4 % du contour en couleur vive (décor : 0
 BLANC_MAX = 0.24           # anneau blanc = décor (mesuré : décor 31 à 55 %, icônes 16 % au plus)
 TEXTURE_MIN = 25.0         # dedans, un portrait (contrasté) et pas un aplat (cône de vision : ~10)
 SOL_MIN = 0.05             # un joueur est sur le sol gris de la carte (hors carte : ~0 %, joueurs : 8 % et plus)
-# Teintes OpenCV (0 à 180). Le jaune n'est pas une équipe : c'est l'anneau de TON icône
-# (vue joueur) ou le spike. Il ne compte que s'il n'y a aucune couleur d'équipe.
+# Teintes OpenCV (0 à 180). Le jaune n'est pas une équipe : c'est l'anneau du joueur
+# que l'observateur suit, ou le spike. Il ne compte que s'il n'y a aucune couleur d'équipe.
 COULEURS_GRANDE_CARTE = {
     "rouge": ((0, 9), (165, 180)),
     "cyan": ((70, 110),),       # sur la grande carte, l'équipe « cyan » tire vers le turquoise

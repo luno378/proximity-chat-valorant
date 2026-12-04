@@ -68,11 +68,11 @@ Avec `--grande-carte`, le programme fait autrement :
 3. Il garde ceux dont le **contour est en couleur d'équipe vive** : les cercles du décor (pose du spike, piliers) sont gris ou blancs.
 4. Il garde ceux qui ont un **portrait dedans** (zone contrastée) : un bord de cône de vision est un aplat de couleur.
 5. Il rejette ceux qui ont un **anneau blanc** (Mid Pillar, cercle du site B, même quand on voit le jeu à travers) et ceux qui n'ont **pas de sol gris autour** (mains, arme ou décor du jeu vus à travers la carte).
-6. **Couleur d'équipe** : rouge ou turquoise. Ta propre icône a un anneau jaune, mais sa pointe garde la couleur d'équipe : le jaune ne compte qu'en dernier.
+6. **Couleur d'équipe** : rouge ou turquoise. Le joueur que tu suis en observateur a un anneau jaune, mais sa pointe garde la couleur d'équipe : le jaune ne compte qu'en dernier.
 7. **Spike** : l'icône jaune du spike cache une partie du cercle de celui qui le porte. Le programme cherche une deuxième fois, moins exigeant, juste autour du spike.
 8. **Morts** : une **croix** bleue ou rouge (vérifiée par sa forme : centre plein, quatre branches, pas un carré ni un trait). Elle met mort le joueur de cette couleur qui vient de disparaître à moins de 4 % de carte.
 
-Résultat sur 8 vraies captures (Breeze, jusqu'à 2 joueurs, joueurs collés, spike, carte transparente, un mort) : **tous les joueurs trouvés avec la bonne couleur, 1 seule fausse icône** au total, et la croix du mort trouvée. 7 joueurs sur 7 quand on recopie une icône à plusieurs endroits.
+Résultat sur 8 vraies captures en mode observateur (Breeze, jusqu'à 2 joueurs, joueurs collés, spike, carte transparente, un mort) : **tous les joueurs trouvés avec la bonne couleur, 1 seule fausse icône** au total, et la croix du mort trouvée. 7 joueurs sur 7 quand on recopie une icône à plusieurs endroits.
 
 ## Limites connues
 

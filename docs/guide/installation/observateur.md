@@ -116,7 +116,7 @@ Au lieu de la petite minimap, l'observateur peut laisser la **grande carte ouver
 - **Morts automatiques** : quand une croix apparaît là où un joueur vient de disparaître, il passe **mort** tout seul (message dans le panneau). Tu peux toujours le **ranimer** à la main : la même croix ne le retuera pas. À la manche suivante, les croix disparaissent et tout repart.
 - Le porteur du **spike** est trouvé même si l'icône du spike cache une partie de son cercle.
 - Si M doit être **maintenue** dans tes réglages, passe-la en mode « bascule » (appuyer une fois pour ouvrir).
-- Réglé sur des captures en vue joueur : à vérifier en vrai en mode observateur.
+- Réglé sur de vraies captures en mode observateur (Breeze). Sur une autre map, vérifie d'abord avec `tester_detection.py`.
 :::
 
 ::: info La minimap tourne ?
