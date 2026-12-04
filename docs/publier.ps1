@@ -3,26 +3,43 @@
 # Il faut "gh" connecte a ton compte GitHub (gh auth status).
 # Seule la doc compilee part en ligne : ni ton code, ni tes captures, ni tes notes.
 
-$ErrorActionPreference = "Stop"
 $depot = "https://github.com/rooky378/proximity-chat-valorant.git"
-Set-Location $PSScriptRoot
+$dossier = Join-Path $env:TEMP "doc-proximity-pages"
 
+function Stop-Publication($message) {
+    Pop-Location
+    Write-Host "ERREUR : $message" -ForegroundColor Red
+    exit 1
+}
+
+Push-Location $PSScriptRoot
+
+# 1. Compiler la doc pour le sous-dossier GitHub Pages
 $env:DOC_BASE = "/proximity-chat-valorant/"
 npx vuepress build . --clean-cache
-if ($LASTEXITCODE -ne 0) { throw "La compilation de la doc a echoue." }
+$code = $LASTEXITCODE
 Remove-Item Env:DOC_BASE
+if ($code -ne 0) { Stop-Publication "la compilation de la doc a echoue." }
 
-$dossier = Join-Path $env:TEMP "doc-proximity-pages"
+# 2. Recuperer le depot en ligne et remplacer son contenu par la nouvelle doc
 if (Test-Path $dossier) { Remove-Item $dossier -Recurse -Force }
 git clone --quiet --depth 1 $depot $dossier
+if ($LASTEXITCODE -ne 0) { Stop-Publication "impossible de recuperer $depot (gh auth status ?)." }
 Get-ChildItem $dossier -Force | Where-Object Name -notin ".git", "README.md" | Remove-Item -Recurse -Force
 Copy-Item ".vuepress\dist\*" $dossier -Recurse
 New-Item (Join-Path $dossier ".nojekyll") -ItemType File -Force | Out-Null
 
+# 3. Envoyer, seulement s'il y a du changement
 Set-Location $dossier
 git add -A
 git diff --cached --quiet
-if ($LASTEXITCODE -eq 0) { Write-Host "Rien a publier : la doc en ligne est deja a jour."; exit 0 }
+if ($LASTEXITCODE -eq 0) {
+    Pop-Location
+    Write-Host "Rien a publier : la doc en ligne est deja a jour."
+    exit 0
+}
 git -c user.name="termi" -c user.email="termi@local" commit --quiet -m "Mise a jour de la documentation"
 git push --quiet
-Write-Host "Publie ! En ligne dans 1 a 2 minutes : https://rooky378.github.io/proximity-chat-valorant/"
+if ($LASTEXITCODE -ne 0) { Stop-Publication "l'envoi vers GitHub a echoue." }
+Pop-Location
+Write-Host "Publie ! En ligne dans 1 a 2 minutes : https://rooky378.github.io/proximity-chat-valorant/" -ForegroundColor Green
