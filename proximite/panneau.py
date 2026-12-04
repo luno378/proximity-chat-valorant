@@ -1,0 +1,306 @@
+"""Panneau de contrôle dans le navigateur (aussi depuis un téléphone).
+
+Montre la minimap en direct, les joueurs (connecté ? vu ? vivant ?), et permet de :
+  - placer un joueur : le choisir dans la liste, puis cliquer sur son icône ;
+  - changer de mode (proximité / tout le monde / silence) ;
+  - déclarer un joueur mort ou vivant, ajouter un joueur.
+
+Bibliothèque standard uniquement. Par défaut, accessible seulement depuis ce PC
+(http://127.0.0.1:8080) ; avec public=True, depuis tout le réseau local (téléphone...).
+"""
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import cv2
+
+PORT_PANNEAU = 8080
+
+
+class Panneau:
+    def __init__(self, controle, port: int = PORT_PANNEAU, public: bool = False):
+        self.controle = controle
+        self.verrou = threading.Lock()
+        self.image_jpeg = b""
+        self.etat: dict = {"info": "démarrage..."}
+        panneau = self
+
+        class Requetes(BaseHTTPRequestHandler):
+            def log_message(self, *args):  # pas de ligne dans la console à chaque requête
+                pass
+
+            def _repondre(self, code, contenu: bytes, type_contenu: str):
+                self.send_response(code)
+                self.send_header("Content-Type", type_contenu)
+                self.send_header("Content-Length", str(len(contenu)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(contenu)
+
+            def _json(self, code, donnees):
+                self._repondre(code, json.dumps(donnees, ensure_ascii=False).encode("utf-8"),
+                               "application/json; charset=utf-8")
+
+            def do_GET(self):
+                chemin = self.path.split("?")[0]
+                if chemin == "/":
+                    self._repondre(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+                elif chemin == "/etat":
+                    with panneau.verrou:
+                        etat = dict(panneau.etat)
+                    etat.update(panneau.controle.instantane())
+                    self._json(200, etat)
+                elif chemin == "/minimap.jpg":
+                    with panneau.verrou:
+                        image = panneau.image_jpeg
+                    if image:
+                        self._repondre(200, image, "image/jpeg")
+                    else:
+                        self._repondre(404, b"pas encore d'image", "text/plain; charset=utf-8")
+                else:
+                    self._repondre(404, b"introuvable", "text/plain; charset=utf-8")
+
+            def do_POST(self):
+                if self.path != "/commande":
+                    return self._repondre(404, b"introuvable", "text/plain; charset=utf-8")
+                # Bloque les requêtes envoyées par d'autres sites web ouverts dans le navigateur
+                if "application/json" not in self.headers.get("Content-Type", ""):
+                    return self._json(415, {"erreur": "JSON attendu"})
+                try:
+                    longueur = max(0, min(int(self.headers.get("Content-Length", 0)), 10000))
+                    commande = json.loads(self.rfile.read(longueur))
+                    if not isinstance(commande, dict):
+                        raise ValueError
+                except (ValueError, TypeError):
+                    return self._json(400, {"erreur": "commande illisible"})
+                erreur = panneau.controle.envoyer(commande)
+                self._json(400 if erreur else 200, {"erreur": erreur} if erreur else {"ok": True})
+
+        hote = "0.0.0.0" if public else "127.0.0.1"
+        try:
+            self.serveur = ThreadingHTTPServer((hote, port), Requetes)
+        except OSError as erreur:
+            raise SystemExit(f"Impossible d'ouvrir le panneau sur le port {port} "
+                             f"({erreur.strerror or erreur}). Choisis-en un autre avec --panneau.") from erreur
+        self.serveur.daemon_threads = True
+        self.port = self.serveur.server_address[1]
+        threading.Thread(target=self.serveur.serve_forever, daemon=True).start()
+
+    def publier(self, image_bgr, etat: dict) -> None:
+        """Appelé par la boucle principale à chaque capture."""
+        ok, jpeg = cv2.imencode(".jpg", image_bgr, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        with self.verrou:
+            if ok:
+                self.image_jpeg = jpeg.tobytes()
+            self.etat = etat
+
+    def fermer(self):
+        self.serveur.shutdown()
+        self.serveur.server_close()
+
+
+def resumer_partie(controle, noms_connectes, places, vus, info: str, evenements=()) -> dict:
+    """État à afficher : pour chaque joueur, connecté ? placé ? vu ? + les anomalies."""
+    from collections import Counter
+
+    from proximite.reseau import nom_normalise
+    connus = {nom_normalise(n) for n in controle.instantane()["joueurs"]}
+    annonces = [n for n in noms_connectes if n]
+    compte = Counter(nom_normalise(n) for n in annonces)
+    places_norm = {nom_normalise(n) for n in places}
+    vus_norm = {nom_normalise(n) for n in vus}
+    return {
+        "info": info,
+        "liste": [{"nom": nom, "connecte": compte[nom_normalise(nom)] > 0,
+                   "place": nom_normalise(nom) in places_norm, "vu": nom_normalise(nom) in vus_norm}
+                  for nom in controle.instantane()["joueurs"]],
+        "inconnus": sorted({n for n in annonces if nom_normalise(n) not in connus}),
+        "doublons": sorted({n for n in annonces if compte[nom_normalise(n)] > 1}),
+        "anonymes": sum(1 for n in noms_connectes if not n),
+        "evenements": list(evenements),
+    }
+
+
+PAGE = r"""<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proximity chat</title>
+<style>
+  :root {
+    --fond: #f4f5f7; --carte: #ffffff; --texte: #1d2129; --doux: #646b78; --bord: #dfe2e7;
+    --accent: #3b6fe0; --accent-texte: #ffffff; --ok: #1f9d55; --alerte: #c9821a; --mort: #b8323b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #14161a; --carte: #1d2026; --texte: #e8eaee; --doux: #9aa1ad; --bord: #2d313a;
+      --accent: #5b8cff; --accent-texte: #0b0d10; --ok: #3ccf7f; --alerte: #f0ad4e; --mort: #ff6b73;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--fond); color: var(--texte); }
+  header { padding: 14px 16px 6px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; }
+  #info { color: var(--doux); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 10px 16px 24px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .bloc { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 14px; }
+  .bloc h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); margin: 0 0 10px; }
+  #carte { position: relative; }
+  #minimap { width: 100%; max-width: 720px; aspect-ratio: 1; display: block; margin: 0 auto;
+             border-radius: 8px; background: #000; cursor: crosshair; object-fit: contain; }
+  #aide { color: var(--doux); font-size: 13px; margin-top: 8px; text-align: center; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  button { font: inherit; border: 1px solid var(--bord); background: var(--carte); color: var(--texte);
+           border-radius: 8px; padding: 9px 8px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.actif { background: var(--accent); color: var(--accent-texte); border-color: var(--accent); }
+  .joueur { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px;
+            padding: 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+  .joueur + .joueur { margin-top: 4px; }
+  .joueur.choisi { border-color: var(--accent); }
+  .nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .details { font-size: 12px; color: var(--doux); }
+  .pastille { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px;
+              background: var(--doux); vertical-align: middle; }
+  .pastille.ok { background: var(--ok); } .pastille.alerte { background: var(--alerte); }
+  .joueur.mort .nom { color: var(--mort); text-decoration: line-through; }
+  .petit { padding: 5px 8px; font-size: 13px; }
+  form { display: flex; gap: 6px; margin-top: 10px; }
+  input { flex: 1; min-width: 0; font: inherit; padding: 8px; border-radius: 8px;
+          border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
+  #alertes { margin-top: 10px; font-size: 13px; color: var(--alerte); }
+  #message { min-height: 1.4em; font-size: 13px; color: var(--doux); margin-top: 8px; }
+  .colonne { display: flex; flex-direction: column; gap: 16px; }
+</style>
+</head>
+<body>
+<header><h1>Proximity chat</h1><span id="info">connexion…</span></header>
+<main>
+  <section class="bloc" id="carte">
+    <img id="minimap" alt="Minimap en direct">
+    <div id="aide">Choisis un joueur à droite, puis clique sur son icône.</div>
+  </section>
+  <div class="colonne">
+    <section class="bloc">
+      <h2>Mode</h2>
+      <div class="modes">
+        <button data-mode="proximite">Proximité</button>
+        <button data-mode="tous">Tout le monde</button>
+        <button data-mode="silence">Silence</button>
+      </div>
+    </section>
+    <section class="bloc">
+      <h2>Joueurs</h2>
+      <div id="joueurs"></div>
+      <form id="ajout"><input id="nouveau" placeholder="Ajouter un joueur" maxlength="32"><button>Ajouter</button></form>
+      <div id="alertes"></div>
+      <div id="message"></div>
+    </section>
+  </div>
+</main>
+<script>
+let placeSuivant = null, choisi = null, dernier = null, dernierEvenement = Date.now() / 1000, effacement = null;
+const $ = (id) => document.getElementById(id);
+
+async function commande(donnees) {
+  try {
+    const r = await fetch("/commande", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify(donnees) });
+    const j = await r.json();
+    $("message").textContent = j.erreur ? "Erreur : " + j.erreur : "";
+    if (!j.erreur && donnees.action === "attribuer") placeSuivant = donnees.nom;
+  } catch (e) { $("message").textContent = "Observateur injoignable."; }
+  rafraichir();
+}
+
+function ligneJoueur(j, etat) {
+  const div = document.createElement("div");
+  const mort = etat.etats[j.nom] === "mort";
+  div.className = "joueur" + (j.nom === choisi ? " choisi" : "") + (mort ? " mort" : "");
+  const connecte = j.connecte ? '<span class="pastille ok"></span>connecté'
+                              : '<span class="pastille alerte"></span>pas connecté';
+  const vu = j.place ? (j.vu ? "vu sur la carte" : "placé, pas vu") : "à placer";
+  div.innerHTML = `<div><div class="nom"></div><div class="details">${connecte} · ${vu}</div></div>`;
+  div.querySelector(".nom").textContent = j.nom;
+  const bascule = document.createElement("button");
+  bascule.className = "petit"; bascule.textContent = mort ? "Ranimer" : "Mort";
+  bascule.onclick = (e) => { e.stopPropagation(); commande({ action: "etat", nom: j.nom, valeur: mort ? "vivant" : "mort" }); };
+  const retirer = document.createElement("button");
+  retirer.className = "petit"; retirer.textContent = "Replacer"; retirer.title = "Oublier sa position pour le replacer";
+  retirer.onclick = (e) => { e.stopPropagation(); commande({ action: "retirer", nom: j.nom }); };
+  div.append(bascule, retirer);
+  div.onclick = () => { choisi = j.nom; afficher(dernier); };
+  return div;
+}
+
+function afficher(etat) {
+  if (!etat) return;
+  $("info").textContent = etat.info || "";
+  document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("actif", b.dataset.mode === etat.mode));
+  const liste = $("joueurs"); liste.replaceChildren();
+  (etat.liste || []).forEach((j) => liste.append(ligneJoueur(j, etat)));
+  // Après un placement réussi : on passe au prochain joueur pas encore placé
+  if (placeSuivant && etat.liste) {
+    const place = etat.liste.find((j) => j.nom === placeSuivant);
+    if (place && place.place) {
+      const suivant = etat.liste.find((j) => !j.place);
+      if (suivant) choisi = suivant.nom;
+      placeSuivant = null;
+    }
+  }
+  // Messages de l'observateur (placement raté, mode changé...)
+  (etat.evenements || []).forEach((ev) => {
+    if (ev.t > dernierEvenement) {
+      dernierEvenement = ev.t; $("message").textContent = ev.texte;
+      clearTimeout(effacement); effacement = setTimeout(() => $("message").textContent = "", 6000);
+    }
+  });
+  if (choisi === null && etat.liste && etat.liste.length) {
+    const aPlacer = etat.liste.find((j) => !j.place); choisi = (aPlacer || etat.liste[0]).nom;
+  }
+  $("aide").textContent = choisi ? `Clique sur l'icône de ${choisi} pour le placer.` : "Ajoute des joueurs à droite.";
+  const alertes = [];
+  (etat.inconnus || []).forEach((n) => alertes.push(`« ${n} » est connecté mais n'est pas dans la liste (faute de frappe ?).`));
+  (etat.doublons || []).forEach((n) => alertes.push(`Deux joueurs connectés avec le nom « ${n} ».`));
+  if (etat.anonymes) alertes.push(`${etat.anonymes} joueur(s) connecté(s) sans nom (ancienne version de joueur.py).`);
+  $("alertes").textContent = alertes.join(" ");
+}
+
+async function rafraichir() {
+  try {
+    dernier = await (await fetch("/etat")).json();
+    afficher(dernier);
+  } catch (e) { $("info").textContent = "Observateur injoignable."; }
+}
+
+// Image : on ne remplace qu'une fois la nouvelle chargée (pas de clignotement)
+function image() {
+  const img = new Image();
+  img.onload = () => { $("minimap").src = img.src; setTimeout(image, 250); };
+  img.onerror = () => setTimeout(image, 1000);
+  img.src = "/minimap.jpg?" + Date.now();
+}
+
+$("minimap").addEventListener("click", (e) => {
+  if (!choisi) return;
+  // L'image est affichée "contain" : on retire les éventuelles bandes autour
+  const img = e.target, r = img.getBoundingClientRect();
+  const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+  const s = Math.min(r.width / iw, r.height / ih), w = iw * s, h = ih * s;
+  const nx = (e.clientX - r.left - (r.width - w) / 2) / w, ny = (e.clientY - r.top - (r.height - h) / 2) / h;
+  if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+  commande({ action: "attribuer", nom: choisi, nx, ny });
+});
+document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => commande({ action: "mode", valeur: b.dataset.mode }));
+$("ajout").onsubmit = (e) => { e.preventDefault(); const n = $("nouveau").value.trim();
+  if (n) { commande({ action: "ajouter", nom: n }); choisi = n; $("nouveau").value = ""; } };
+
+rafraichir(); setInterval(rafraichir, 500); image();
+</script>
+</body>
+</html>
+"""

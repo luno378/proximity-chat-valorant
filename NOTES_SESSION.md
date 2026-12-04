@@ -166,3 +166,51 @@ je n'ai pas de capture en mode observateur. C'est la prochaine étape, à faire 
   (l'anneau dessiné était trop épais, et le sabotage passait) : je l'ai refait avec des icônes
   réalistes, et il attrape maintenant le sabotage.
 - Résultats sur tes vraies captures inchangés (7/9, 0 faux positif). **46 tests** au total.
+
+---
+
+# Chasse aux bugs, panneau de contrôle, orientation
+
+## Chasse aux bugs (9 problèmes réels corrigés)
+Je cherchais des situations réelles qui font planter ou se tromper le programme. Pour chacune
+j'ai écrit un test qui échoue sur l'ancien code (13 sur 15), puis je l'ai corrigée :
+- l'observateur **plantait** si `couleurs.json` était lu pendant que `regler_couleurs.py`
+  l'écrivait. Toutes les sauvegardes sont maintenant atomiques, et un fichier abîmé ne fait
+  plus planter le programme (calibration : message clair) ;
+- port déjà pris (observateur lancé deux fois) : message clair au lieu d'une erreur Python ;
+- positions absurdes reçues (NaN, hors carte) : filtrées ;
+- un joueur au réseau bloqué figeait l'observateur pour tout le monde : 0,5 s au plus ;
+- « alice », « Alice » et « Alice␣» sont maintenant le même joueur ;
+- deux noms sur la même icône ; lissage qui « glissait » à travers la carte après un saut.
+
+## Panneau de contrôle (`proximite/panneau.py`, `proximite/controle.py`)
+Le faire dans Mumble demanderait un plugin Mumble écrit en C et installé chez chaque joueur.
+C'est donc une **page web** servie par l'observateur : http://127.0.0.1:8080.
+Elle marche sur PC et sur téléphone, en thème clair ou sombre, et sans rien installer
+(bibliothèque standard de Python).
+- minimap annotée en direct, clic pour placer un joueur (passage automatique au suivant) ;
+- modes Proximité / Tout le monde / Silence, Mort / Ranimer, ajout d'un joueur ;
+- alertes : nom inconnu (faute de frappe), deux PC sous le même nom, ancien `joueur.py` ;
+- sécurité : accessible seulement depuis ce PC (sauf `--panneau-public`), et une autre page
+  web ouverte dans le navigateur ne peut pas envoyer de commandes ;
+- marche aussi dans `simulateur.py` : on peut tout essayer avec Mumble sans Valorant.
+
+Bug trouvé par un test : une requête avec `Content-Length: -1` bloquait une connexion du
+panneau indéfiniment. C'est corrigé.
+
+## Orientation selon la marche (essai, `joueur.py --orientation`)
+Option à tester : la voix des autres arrive à gauche ou à droite selon ta direction de
+marche plutôt que selon le nord de la carte. Le test du demi-tour a trouvé un bug dans ma
+première version (après un demi-tour exact, la direction ne tournait jamais) : c'est corrigé,
+le calcul passe maintenant par l'angle.
+
+## Vérifications
+- **78 tests** automatiques, tous verts (`python -m unittest discover tests`).
+- Simulateur réel avec panneau et faux joueur : déplacement, mort, modes, ajout, tout arrive
+  bien jusqu'au joueur.
+- Dans le navigateur : clic sur la carte, Mort / Ranimer, changement de mode et messages de
+  confirmation vérifiés à l'écran.
+
+## Ce qui reste à faire ensemble
+- tes **captures en mode observateur** : vérifier la détection et régler les couleurs ;
+- un premier essai à plusieurs sur Mumble avec `simulateur.py`, puis en vraie partie.

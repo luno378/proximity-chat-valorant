@@ -62,6 +62,10 @@ fenêtre, **fais glisser leurs points** : en les rapprochant, ils doivent s'ente
 et en les éloignant au-delà du cercle rouge, ne plus s'entendre du tout. Clic droit sur un point
 = joueur « non détecté », touche B = les joueurs se baladent tout seuls.
 
+Le **panneau de contrôle** (voir plus bas) marche aussi avec le simulateur : ouvre
+http://127.0.0.1:8080 pour essayer les modes et « Mort » avant la vraie partie. Là, un clic
+sur la carte déplace directement le joueur choisi.
+
 ## 3. L'observateur
 
 Une fois `calibrer.py` fait pour la map (et, si les couleurs d'équipe ne sont pas rouge et
@@ -73,11 +77,25 @@ python observateur.py --map ascent --joueurs Alice,Bob,Chloe,David --rotation
 (`--rotation` seulement si la minimap tourne. Le plus simple reste de la mettre en
 orientation fixe dans les réglages de Valorant.)
 
-Au début de la partie, dans la fenêtre :
-- **touche 1 à 9** : choisir le joueur (affiché en vert en haut) ;
-- **clic gauche** sur son icône : il est placé, on passe au joueur suivant ;
-- **clic droit** : retirer un nom ;
-- si deux joueurs se croisent et que les noms s'inversent : recliquer.
+Ouvre ensuite le **panneau de contrôle** dans ton navigateur : **http://127.0.0.1:8080**
+
+- **Placer les joueurs** : choisis un joueur dans la liste, puis clique sur son icône sur la
+  minimap. Le panneau passe tout seul au joueur suivant pas encore placé. Si deux joueurs se
+  croisent et que les noms s'inversent : « Replacer », puis recliquer.
+- **Modes** pour toute la partie :
+  - *Proximité* : le mode normal ;
+  - *Tout le monde* : tout le monde s'entend à plein volume (débrief, vote…) ;
+  - *Silence* : plus personne ne s'entend en proximité.
+- **Mort / Ranimer** : un joueur mort n'entend plus personne et personne ne l'entend en
+  proximité (il reste sur les autres salons Mumble s'il veut parler aux morts).
+- **Ajouter** un joueur arrivé en cours de route.
+- **Alertes** : un joueur connecté sous un nom inconnu (faute de frappe « Alcie »), deux PC
+  sous le même nom, un `joueur.py` trop ancien qui n'annonce pas son nom.
+- Chaque action affiche une confirmation (ou « Pas d'icône à cet endroit… »).
+
+Le panneau n'est accessible que depuis le PC observateur. Pour le piloter depuis un téléphone
+ou un autre PC du réseau, ajoute `--panneau-public` et ouvre l'adresse affichée au lancement.
+L'ancienne fenêtre OpenCV existe toujours avec `--fenetre` (touches 1 à 9 + clic).
 
 Au premier lancement, Windows demande d'autoriser Python sur le réseau : accepte pour les
 **réseaux privés**.
@@ -100,10 +118,14 @@ Au premier lancement, Windows demande d'autoriser Python sur le réseau : accept
 | Écran de chargement / menu | positions figées, puis « loin de tout » |
 | Deux `--partie` différents | ces joueurs s'entendent normalement, sans proximité |
 
-**Gauche/droite :** on ne connaît pas la direction du regard des joueurs. Mumble considère
-donc que tout le monde regarde vers le **haut de la minimap**. Une voix venant de l'est de
-la carte arrive dans l'oreille droite, même si tu regardes vers l'ouest dans le jeu. Si
-c'est gênant, je peux essayer d'estimer la direction à partir du déplacement.
+**Gauche/droite :** on ne connaît pas la direction du regard des joueurs. Par défaut, Mumble
+considère donc que tout le monde regarde vers le **haut de la minimap**. Une voix venant de
+l'est de la carte arrive dans l'oreille droite, même si tu regardes vers l'ouest dans le jeu.
+
+À essayer : `python joueur.py ... --orientation`. La direction est alors celle dans laquelle
+tu **marches** (il faut avoir fait environ 1,5 m ; immobile, la dernière direction est
+gardée). C'est juste quand on avance, faux quand on recule ou qu'on se déplace en crabe :
+à tester en jeu pour voir si c'est mieux ou pire. Chaque joueur choisit pour lui-même.
 
 **Réglage de la portée :** `--taille-carte` (120 m par défaut) convertit la minimap en
 mètres. Le plus simple est de jouer sur les distances minimale et maximale dans Mumble.

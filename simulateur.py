@@ -14,9 +14,13 @@ Dans la fenêtre :
   - B : balade automatique on/off       Q / Échap : quitter
 Les cercles autour du joueur sélectionné montrent la portée (plein volume / silence)
 pour la taille de carte choisie.
+
+Panneau de contrôle (modes, mort/vivant, ajouter un joueur) : http://127.0.0.1:8080
+Un clic sur la carte du panneau y déplace le joueur choisi.
 """
 
 import argparse
+import collections
 import math
 import random
 import time
@@ -25,7 +29,9 @@ import cv2
 import numpy as np
 
 from observateur import adresse_locale
+from proximite.controle import Controle
 from proximite.mumble_link import TAILLE_CARTE_M
+from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
 
 TAILLE = 600
@@ -88,10 +94,18 @@ class Simulateur:
                 nx, ny = x, y
             self.directions[nom], self.positions[nom] = angle, (nx, ny)
 
+    def placer(self, nom, nx, ny):
+        """Depuis le panneau : place (ou ajoute) un joueur à cet endroit."""
+        if nom not in self.positions:
+            self.directions[nom] = random.uniform(0, 2 * math.pi)
+        self.positions[nom] = (nx, ny)
+        self.caches.discard(nom)
+        self.selection = nom
+
     def visibles(self):
         return {nom: p for nom, p in self.positions.items() if nom not in self.caches}
 
-    def dessiner(self, connectes):
+    def dessiner(self, connectes, morts=(), mode="proximite"):
         vue = self.fond.copy()
         if self.selection and self.selection not in self.caches:
             sx, sy = self.positions[self.selection]
@@ -105,6 +119,11 @@ class Simulateur:
             if nom in self.caches:
                 cv2.circle(vue, (px, py), 9, (120, 120, 120), 1, cv2.LINE_AA)
                 texte = f"{nom} (cache)"
+            elif nom in morts:
+                cv2.circle(vue, (px, py), 9, (40, 40, 160), -1, cv2.LINE_AA)
+                cv2.line(vue, (px - 6, py - 6), (px + 6, py + 6), (255, 255, 255), 2, cv2.LINE_AA)
+                cv2.line(vue, (px - 6, py + 6), (px + 6, py - 6), (255, 255, 255), 2, cv2.LINE_AA)
+                texte = f"{nom} (mort)"
             else:
                 cv2.circle(vue, (px, py), 9, couleur, -1, cv2.LINE_AA)
                 cv2.circle(vue, (px, py), 9, (0, 0, 0), 1, cv2.LINE_AA)
@@ -112,6 +131,8 @@ class Simulateur:
             cv2.putText(vue, texte, (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3)
             cv2.putText(vue, texte, (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         etat = f"{connectes} joueur(s) connecte(s) - balade {'ON' if self.balade else 'off'} (B)"
+        if mode != "proximite":
+            etat += f" - MODE {mode.upper()}"
         cv2.putText(vue, etat, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3)
         cv2.putText(vue, etat, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1)
         return vue
@@ -142,6 +163,9 @@ def main():
     parser.add_argument("--taille-carte", type=float, default=TAILLE_CARTE_M)
     parser.add_argument("--min", type=float, default=6.0, help="distance minimale réglée dans Mumble (m)")
     parser.add_argument("--max", type=float, default=24.0, help="distance maximale réglée dans Mumble (m)")
+    parser.add_argument("--panneau", type=int, default=PORT_PANNEAU, help="port du panneau web")
+    parser.add_argument("--panneau-public", action="store_true",
+                        help="panneau accessible depuis les autres PC du réseau")
     args = parser.parse_args()
 
     joueurs = [nom.strip() for nom in args.joueurs.split(",") if nom.strip()]
@@ -150,8 +174,13 @@ def main():
     simulateur = Simulateur(joueurs, fabriquer_fond(args.map), (args.min, args.max),
                             args.taille_carte, args.balade)
     serveur = ServeurPositions(args.port)
-    print(f"Simulateur prêt. Les joueurs lancent :\n"
-          f"  python joueur.py --observateur {adresse_locale()} --port {serveur.port} --nom <leur nom>")
+    controle = Controle(joueurs)
+    panneau = Panneau(controle, args.panneau, args.panneau_public)
+    evenements = collections.deque(maxlen=8)
+    adresse = adresse_locale()
+    print(f"Simulateur prêt. Panneau : http://{adresse if args.panneau_public else '127.0.0.1'}:{panneau.port}\n"
+          f"Les joueurs lancent :\n"
+          f"  python joueur.py --observateur {adresse} --port {serveur.port} --nom <leur nom>")
     cv2.namedWindow(FENETRE)
     cv2.setMouseCallback(FENETRE, simulateur.souris)
     precedent = time.perf_counter()
@@ -160,8 +189,18 @@ def main():
             maintenant = time.perf_counter()
             simulateur.avancer(maintenant - precedent)
             precedent = maintenant
-            serveur.diffuser(simulateur.visibles())
-            cv2.imshow(FENETRE, simulateur.dessiner(serveur.nombre_clients()))
+            for message in controle.traiter(None, [], placer_libre=simulateur.placer):
+                print(message)
+                evenements.append({"t": time.time(), "texte": message})
+            positions, loin = controle.appliquer(simulateur.visibles())
+            serveur.diffuser(positions, loin)
+            instantane = controle.instantane()
+            morts = {nom for nom, etat in instantane["etats"].items() if etat == "mort"}
+            vue = simulateur.dessiner(serveur.nombre_clients(), morts, instantane["mode"])
+            cv2.imshow(FENETRE, vue)
+            info = f"Simulateur - {serveur.nombre_clients()} joueur(s) connecté(s)"
+            panneau.publier(vue, resumer_partie(controle, serveur.noms_connectes(), simulateur.positions,
+                                                simulateur.visibles(), info, evenements))
             touche = cv2.waitKey(100) & 0xFF   # 10 mises à jour par seconde
             if touche in (ord("q"), ord("Q"), 27):
                 break
@@ -169,6 +208,7 @@ def main():
                 simulateur.balade = not simulateur.balade
     finally:
         serveur.fermer()
+        panneau.fermer()
         cv2.destroyAllWindows()
 
 

@@ -4,6 +4,7 @@
 """
 
 import ctypes
+import math
 import mmap
 import sys
 import time
@@ -13,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from joueur import PositionJoueur  # noqa: E402
+from joueur import NORD, Orientation, PositionJoueur  # noqa: E402
 from proximite.mumble_link import POSITION_LOIN, LinkedMem, MumbleLink, vers_metres  # noqa: E402
 from proximite.reseau import ClientPositions, ServeurPositions  # noqa: E402
 from proximite.suivi import Suivi  # noqa: E402
@@ -144,6 +145,44 @@ class TestReseau(unittest.TestCase):
 
 
 @unittest.skipUnless(sys.platform == "win32", "MumbleLink : Windows seulement")
+class TestOrientation(unittest.TestCase):
+    def marcher(self, orientation, depart, pas, n, dt=0.02):
+        x, z = depart
+        for _ in range(n):
+            x, z = x + pas[0], z + pas[1]
+            devant = orientation.mettre_a_jour((x, 0.0, z), dt)
+        return devant, (x, z)
+
+    def test_suit_la_marche(self):
+        o = Orientation()
+        devant, _ = self.marcher(o, (50, 50), (0.05, 0.0), 200)   # vers l'est (+x)
+        self.assertAlmostEqual(devant[0], 1.0, places=2)
+        # Face à l'est, un joueur au nord est à GAUCHE : droite = haut x devant = (devant.z, 0, -devant.x)
+        droite = (devant[2], 0.0, -devant[0])
+        self.assertLess(droite[2], -0.99)   # la droite pointe vers le sud
+
+    def test_immobile_et_tremblement(self):
+        o = Orientation()
+        devant, (x, z) = self.marcher(o, (50, 50), (0.05, 0.0), 200)
+        for k in range(300):  # petit tremblement de la détection : ne doit pas faire tourner
+            devant = o.mettre_a_jour((x + 0.4 * (-1) ** k, 0.0, z + 0.3 * (-1) ** (k // 2)), 0.02)
+        self.assertGreater(devant[0], 0.99)
+
+    def test_demi_tour_sans_nan(self):
+        o = Orientation()
+        _, depart = self.marcher(o, (50, 50), (0.0, 0.05), 200)   # vers le nord
+        for n in (1, 3, 10, 400):
+            devant, _ = self.marcher(o, depart, (0.0, -0.05), n)
+            self.assertAlmostEqual(math.hypot(devant[0], devant[2]), 1.0, places=6)
+        self.assertLess(devant[2], -0.99)                          # face au sud
+
+    def test_loin_remet_au_nord(self):
+        o = Orientation()
+        self.marcher(o, (50, 50), (0.05, 0.0), 200)
+        self.assertEqual(o.mettre_a_jour(POSITION_LOIN, 0.02), NORD)
+        self.assertEqual(o.mettre_a_jour((10.0, 0.0, 10.0), 0.02), NORD)  # réapparition : pas de saut
+
+
 class TestMumbleLink(unittest.TestCase):
     def test_structure_et_ecriture(self):
         self.assertEqual(ctypes.sizeof(LinkedMem), 5460)  # taille de la struct C officielle

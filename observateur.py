@@ -3,18 +3,18 @@
 Exemple :
     python observateur.py --map ascent --joueurs Alice,Bob,Chloe,David --rotation
 
-Dans la fenêtre :
-  - touches 1 à 9 : choisir le joueur à placer (affiché en haut)
-  - clic gauche sur une icône : c'est ce joueur (on passe ensuite au suivant)
-  - clic droit sur une icône : retirer le nom le plus proche
-  - Q / Échap : quitter
-Ensuite le programme suit chaque joueur tout seul. Si deux joueurs se croisent et que les
-noms s'inversent, il suffit de recliquer.
+Puis ouvrir le panneau de contrôle : http://127.0.0.1:8080
+  - choisir un joueur dans la liste, puis cliquer sur son icône pour le placer ;
+  - modes : Proximité / Tout le monde / Silence ; bouton Mort / Ranimer par joueur.
+  --panneau-public : panneau accessible depuis un téléphone du même réseau.
+  --fenetre : affiche aussi l'ancienne fenêtre (touches 1-9 + clic, Q pour quitter).
+Ctrl+C dans la console pour arrêter.
 
 Les joueurs lancent joueur.py avec l'adresse IP de ce PC (affichée au démarrage).
 """
 
 import argparse
+import collections
 import math
 import socket
 import time
@@ -24,7 +24,9 @@ import cv2
 from proximite.capture import SourceEcran, SourceImage, lire_image
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
+from proximite.controle import Controle
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
+from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
 from proximite.suivi import Suivi
 from proximite.voix import Lissage
@@ -35,47 +37,28 @@ OUBLI_DIFFUSION = 8   # captures sans voir un joueur avant de ne plus l'envoyer
 
 
 class Interface:
-    """La fenêtre : affiche les joueurs et gère les clics d'attribution."""
+    """L'ancienne fenêtre OpenCV (option --fenetre) : touches 1-9 + clic pour placer."""
 
-    def __init__(self, joueurs: list, suivi: Suivi):
-        self.joueurs, self.suivi = joueurs, suivi
+    def __init__(self, controle: Controle, suivi: Suivi):
+        self.controle, self.suivi = controle, suivi
         self.choisi = 0
-        self.detections = []
         cv2.namedWindow(FENETRE)
         cv2.setMouseCallback(FENETRE, self._souris)
 
-    def _plus_proche(self, x, y, points):
-        meilleur, distance_min = None, float("inf")
-        for cle, (px, py) in points:
-            distance = math.hypot(px - x, py - y)
-            if distance < distance_min:
-                meilleur, distance_min = cle, distance
-        return meilleur, distance_min
+    @property
+    def joueurs(self):
+        return self.controle.instantane()["joueurs"]
 
     def _souris(self, evenement, x, y, flags, param):
-        x, y = x / ZOOM, y / ZOOM
-        if evenement == cv2.EVENT_LBUTTONDOWN and self.joueurs:
-            i, distance = self._plus_proche(x, y, [(i, (d.x, d.y)) for i, d in enumerate(self.detections)])
-            if i is not None and distance < 15:
-                nom = self.joueurs[self.choisi]
-                self.suivi.attribuer(nom, self.detections[i])
-                print(f"{nom} placé.")
-                self._joueur_suivant()
-        elif evenement == cv2.EVENT_RBUTTONDOWN and self.detections:
-            largeur = self.largeur
-            points = [(p.nom, (p.nx * largeur, p.ny * largeur)) for p in self.suivi.pistes.values()]
-            nom, distance = self._plus_proche(x, y, points)
-            if nom is not None and distance < 15:
-                self.suivi.retirer(nom)
-                print(f"{nom} retiré.")
-
-    def _joueur_suivant(self):
-        places = set(self.suivi.pistes)
-        for decalage in range(1, len(self.joueurs) + 1):
-            candidat = (self.choisi + decalage) % len(self.joueurs)
-            if self.joueurs[candidat] not in places:
-                self.choisi = candidat
-                return
+        nx, ny = x / self.taille[0], y / self.taille[1]
+        joueurs = self.joueurs
+        if evenement == cv2.EVENT_LBUTTONDOWN and joueurs:
+            self.controle.envoyer({"action": "attribuer", "nom": joueurs[self.choisi % len(joueurs)],
+                                   "nx": nx, "ny": ny})
+            self.choisi = (self.choisi + 1) % len(joueurs)
+        elif evenement == cv2.EVENT_RBUTTONDOWN and self.suivi.pistes:
+            piste = min(self.suivi.pistes.values(), key=lambda p: math.hypot(p.nx - nx, p.ny - ny))
+            self.controle.envoyer({"action": "retirer", "nom": piste.nom})
 
     def touche(self, touche) -> bool:
         """Renvoie False pour quitter."""
@@ -85,19 +68,29 @@ class Interface:
             self.choisi = touche - ord("1")
         return True
 
-    def afficher(self, minimap, detections, vus, texte):
-        self.detections, self.largeur = detections, minimap.shape[1]
-        vue = cv2.resize(dessiner(minimap, detections), None, fx=ZOOM, fy=ZOOM,
-                         interpolation=cv2.INTER_NEAREST)
-        for nom, (nx, ny) in vus.items():
-            px, py = round(nx * minimap.shape[1] * ZOOM), round(ny * minimap.shape[0] * ZOOM)
-            cv2.putText(vue, nom, (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3)
-            cv2.putText(vue, nom, (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
-        if self.joueurs:
-            a_placer = f"Clic = {self.choisi + 1}:{self.joueurs[self.choisi]}"
+    def afficher(self, vue, texte):
+        self.taille = (vue.shape[1], vue.shape[0])
+        vue = vue.copy()
+        joueurs = self.joueurs
+        if joueurs:
+            a_placer = f"Clic = {self.choisi % len(joueurs) + 1}:{joueurs[self.choisi % len(joueurs)]}"
             cv2.putText(vue, a_placer, (8, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
         cv2.putText(vue, texte, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
         cv2.imshow(FENETRE, vue)
+
+
+def vue_annotee(minimap, detections, vus, etats):
+    """Minimap agrandie, icônes entourées, noms écrits (rouge barré = mort)."""
+    vue = cv2.resize(dessiner(minimap, detections), None, fx=ZOOM, fy=ZOOM,
+                     interpolation=cv2.INTER_NEAREST)
+    for nom, (nx, ny) in vus.items():
+        px, py = round(nx * vue.shape[1]), round(ny * vue.shape[0])
+        mort = etats.get(nom) == "mort"
+        texte = f"{nom} (mort)" if mort else nom
+        cv2.putText(vue, texte, (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3)
+        cv2.putText(vue, texte, (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                    (80, 80, 255) if mort else (255, 255, 255), 1)
+    return vue
 
 
 def adresse_locale() -> str:
@@ -116,13 +109,15 @@ def main():
     parser.add_argument("--joueurs", default="", help="noms séparés par des virgules (comme dans joueur.py)")
     parser.add_argument("--rotation", action="store_true", help="la minimap tourne")
     parser.add_argument("--frequence", type=float, default=4.0, help="captures par seconde")
-    parser.add_argument("--port", type=int, default=PORT_DEFAUT)
+    parser.add_argument("--port", type=int, default=PORT_DEFAUT, help="port pour les joueurs")
+    parser.add_argument("--panneau", type=int, default=PORT_PANNEAU, help="port du panneau web")
+    parser.add_argument("--panneau-public", action="store_true",
+                        help="panneau accessible depuis le réseau local (téléphone)")
+    parser.add_argument("--fenetre", action="store_true", help="afficher aussi la fenêtre OpenCV")
     parser.add_argument("--image", help="(test) une capture fixe au lieu de l'écran")
     args = parser.parse_args()
 
-    joueurs = [nom.strip() for nom in args.joueurs.split(",") if nom.strip()]
-    if len(joueurs) > 9:
-        raise SystemExit("9 joueurs au maximum (touches 1 à 9).")
+    controle = Controle(nom.strip() for nom in args.joueurs.split(",") if nom.strip())
     zone = zone_pour_map(args.map)
     reference = fichier_reference(args.map)
     if not reference.exists():
@@ -135,17 +130,27 @@ def main():
 
     source = SourceImage(args.image) if args.image else SourceEcran(zone.get("ecran", 1))
     serveur = ServeurPositions(args.port)
+    panneau = Panneau(controle, args.panneau, args.panneau_public)
     suivi = Suivi()
     lissage = Lissage(force=0.6, oubli=OUBLI_DIFFUSION)
-    interface = Interface(joueurs, suivi)
-    print(f"Serveur prêt. Les joueurs lancent :\n"
-          f"  python joueur.py --observateur {adresse_locale()} --port {serveur.port} --nom <leur nom>")
+    interface = Interface(controle, suivi) if args.fenetre else None
+    adresse = adresse_locale()
+    lien_panneau = f"http://{adresse if args.panneau_public else '127.0.0.1'}:{panneau.port}"
+    print(f"Panneau de contrôle : {lien_panneau}\n"
+          f"Les joueurs lancent :\n"
+          f"  python joueur.py --observateur {adresse} --port {serveur.port} --nom <leur nom>\n"
+          f"Ctrl+C pour arrêter.")
 
     periode = 1.0 / args.frequence
     premiere, derniere_sauvegarde = True, time.perf_counter()
+    detections = []
+    evenements = collections.deque(maxlen=8)   # derniers messages, affichés dans le panneau
     try:
         while True:
             debut = time.perf_counter()
+            for message in controle.traiter(suivi, detections):
+                print(message)
+                evenements.append({"t": time.time(), "texte": message})
             image = source.image_complete()
             if args.rotation:
                 zone_trouvee, score = (localisateur.chercher_rotation(image, zone) if premiere
@@ -162,26 +167,43 @@ def main():
                 modele.ajouter(minimap)
                 detections = detecter_joueurs(minimap, modele, *charger_couleurs())
                 vus = suivi.mettre_a_jour(detections)
-                texte = f"{len(detections)} icone(s), {serveur.nombre_clients()} joueur(s) connecte(s)"
+                texte = f"{len(detections)} icône(s) sur la carte"
             else:
                 # Carte introuvable (écran de chargement, menu...) : on ne bouge personne
                 minimap = source.minimap(zone)
+                if minimap.shape[:2] != (h_ref, l_ref):
+                    minimap = cv2.resize(minimap, (l_ref, h_ref))
                 detections, vus = [], {}
-                texte = f"carte introuvable ({score:.2f})"
-            serveur.diffuser(lissage.mettre_a_jour(vus))
-            interface.afficher(minimap, detections, vus, texte)
+                texte = f"carte introuvable (ressemblance {score:.2f})"
+
+            positions, loin = controle.appliquer(lissage.mettre_a_jour(vus))
+            serveur.diffuser(positions, loin)
+            etat = controle.instantane()
+            vue = vue_annotee(minimap, detections, vus, etat["etats"])
+            connectes = serveur.noms_connectes()
+            info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
+                    f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")
+            panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements))
 
             if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
                 modele.sauver(chemin_modele)
                 derniere_sauvegarde = time.perf_counter()
-            attente = max(1, int((periode - (time.perf_counter() - debut)) * 1000))
-            if not interface.touche(cv2.waitKey(attente) & 0xFF):
-                break
+            reste = max(0.001, periode - (time.perf_counter() - debut))
+            if interface:
+                interface.afficher(vue, info)
+                if not interface.touche(cv2.waitKey(max(1, int(reste * 1000))) & 0xFF):
+                    break
+            else:
+                time.sleep(reste)
+    except KeyboardInterrupt:
+        print("Arrêt.")
     finally:
         if not args.image:
             modele.sauver(chemin_modele)
         serveur.fermer()
-        cv2.destroyAllWindows()
+        panneau.fermer()
+        if interface:
+            cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":

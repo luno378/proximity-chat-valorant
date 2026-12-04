@@ -1,0 +1,182 @@
+"""Panneau de contrôle : modes, morts, attribution par clic, et serveur web.
+
+    python -m unittest discover tests -v
+"""
+
+import http.client
+import json
+import socket
+import sys
+import unittest
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from proximite.controle import POINT_COMMUN, Controle  # noqa: E402
+from proximite.panneau import Panneau, resumer_partie  # noqa: E402
+from proximite.suivi import Suivi  # noqa: E402
+
+
+@dataclass
+class D:
+    nx: float
+    ny: float
+    couleur: str = "rouge"
+
+
+class TestControle(unittest.TestCase):
+    def setUp(self):
+        self.controle = Controle(["Alice", "Bob"])
+
+    def test_commandes_invalides_refusees(self):
+        for commande in ({}, {"action": "voler"}, {"action": "mode", "valeur": "fete"},
+                         {"action": "etat", "nom": "Zoe", "valeur": "mort"},
+                         {"action": "etat", "nom": "Alice", "valeur": "zombie"},
+                         {"action": "attribuer", "nom": "Alice"},
+                         {"action": "attribuer", "nom": "Alice", "nx": "abc", "ny": 0.5},
+                         {"action": "attribuer", "nom": "Alice", "nx": float("nan"), "ny": 0.5},
+                         {"action": "attribuer", "nom": "Zoe", "nx": 0.5, "ny": 0.5},
+                         {"action": "ajouter", "nom": "   "}, {"action": "ajouter", "nom": "x" * 40}):
+            with self.subTest(commande=commande):
+                self.assertIsNotNone(self.controle.envoyer(commande))
+        self.assertTrue(self.controle.commandes.empty())
+
+    def test_rien_ne_change_avant_traiter(self):
+        self.assertIsNone(self.controle.envoyer({"action": "mode", "valeur": "silence"}))
+        self.assertEqual(self.controle.instantane()["mode"], "proximite")
+        self.assertEqual(self.controle.traiter(Suivi(), []), ["Mode : silence"])
+        self.assertEqual(self.controle.instantane()["mode"], "silence")
+
+    def test_modes(self):
+        vus = {"Alice": (0.1, 0.1), "Bob": (0.9, 0.9)}
+        self.assertEqual(self.controle.appliquer(vus), (vus, set()))
+        self.controle.envoyer({"action": "mode", "valeur": "tous"})
+        self.controle.traiter(Suivi(), [])
+        # même Bob, pas vu en ce moment, est mis au point commun : tout le monde s'entend
+        self.assertEqual(self.controle.appliquer({"Alice": (0.1, 0.1)}),
+                         ({"Alice": POINT_COMMUN, "Bob": POINT_COMMUN}, set()))
+        self.controle.envoyer({"action": "mode", "valeur": "silence"})
+        self.controle.traiter(Suivi(), [])
+        self.assertEqual(self.controle.appliquer(vus), ({}, {"Alice", "Bob"}))
+
+    def test_mort_dans_chaque_mode(self):
+        self.controle.envoyer({"action": "etat", "nom": "alice", "valeur": "mort"})  # casse différente
+        self.controle.traiter(Suivi(), [])
+        vus = {"Alice": (0.1, 0.1), "Bob": (0.9, 0.9)}
+        self.assertEqual(self.controle.appliquer(vus), ({"Bob": (0.9, 0.9)}, {"Alice"}))
+        self.controle.envoyer({"action": "mode", "valeur": "tous"})
+        self.controle.traiter(Suivi(), [])
+        self.assertEqual(self.controle.appliquer(vus), ({"Bob": POINT_COMMUN}, {"Alice"}))
+        self.controle.envoyer({"action": "etat", "nom": "Alice", "valeur": "vivant"})
+        self.controle.traiter(Suivi(), [])
+        self.assertEqual(self.controle.appliquer(vus)[1], set())
+
+    def test_attribuer_par_clic(self):
+        suivi = Suivi()
+        icones = [D(0.30, 0.30), D(0.70, 0.70)]
+        self.controle.envoyer({"action": "attribuer", "nom": "Alice", "nx": 0.32, "ny": 0.29})
+        self.controle.envoyer({"action": "attribuer", "nom": "Bob", "nx": 0.5, "ny": 0.5})  # dans le vide
+        messages = self.controle.traiter(suivi, icones)
+        self.assertEqual(messages, ["Alice placé", "Pas d'icône à cet endroit pour Bob"])
+        self.assertEqual(list(suivi.pistes), ["Alice"])
+        self.controle.envoyer({"action": "retirer", "nom": "ALICE"})
+        self.controle.traiter(suivi, icones)
+        self.assertEqual(list(suivi.pistes), [])
+
+    def test_ajouter_sans_doublon(self):
+        self.controle.envoyer({"action": "ajouter", "nom": "  Chloé   Martin "})
+        self.controle.envoyer({"action": "ajouter", "nom": "chloé martin"})
+        self.controle.envoyer({"action": "ajouter", "nom": "BOB"})
+        self.controle.traiter(Suivi(), [])
+        etat = self.controle.instantane()
+        self.assertEqual(etat["joueurs"], ["Alice", "Bob", "Chloé Martin"])
+        self.assertEqual(etat["etats"]["Chloé Martin"], "vivant")
+
+    def test_simulateur_place_librement(self):
+        places = {}
+        self.controle.envoyer({"action": "attribuer", "nom": "Bob", "nx": 1.7, "ny": 0.4})
+        self.controle.envoyer({"action": "ajouter", "nom": "Chloe"})
+        self.controle.envoyer({"action": "retirer", "nom": "Bob"})  # sans suivi : pas de plantage
+        self.controle.traiter(None, [], placer_libre=lambda n, x, y: places.__setitem__(n, (x, y)))
+        self.assertEqual(places, {"Bob": (1.0, 0.4), "Chloe": (0.5, 0.5)})
+
+
+class TestResumer(unittest.TestCase):
+    def test_anomalies(self):
+        controle = Controle(["Alice", "Bob", "Chloe"])
+        etat = resumer_partie(controle, ["alice", "Alcie", "Bob", "bob ", None, None],
+                              places={"Alice": 1, "Bob": 1}, vus={"Alice": 1}, info="ok")
+        lignes = {l["nom"]: l for l in etat["liste"]}
+        self.assertEqual((lignes["Alice"]["connecte"], lignes["Alice"]["place"], lignes["Alice"]["vu"]),
+                         (True, True, True))
+        self.assertEqual((lignes["Bob"]["place"], lignes["Bob"]["vu"]), (True, False))
+        self.assertFalse(lignes["Chloe"]["connecte"])
+        self.assertEqual(etat["inconnus"], ["Alcie"])          # faute de frappe repérée
+        self.assertEqual(etat["doublons"], ["Bob", "bob "])     # deux PC sous le même nom
+        self.assertEqual(etat["anonymes"], 2)                   # anciens joueur.py
+
+
+class TestPanneauWeb(unittest.TestCase):
+    def setUp(self):
+        self.controle = Controle(["Alice"])
+        self.panneau = Panneau(self.controle, 0)   # port 0 : un port libre au hasard
+
+    def tearDown(self):
+        self.panneau.fermer()
+
+    def requete(self, methode, chemin, corps=None, type_contenu="application/json"):
+        connexion = http.client.HTTPConnection("127.0.0.1", self.panneau.port, timeout=5)
+        entetes = {"Content-Type": type_contenu} if corps is not None else {}
+        connexion.request(methode, chemin, body=corps, headers=entetes)
+        reponse = connexion.getresponse()
+        resultat = reponse.status, reponse.getheader("Content-Type"), reponse.read()
+        connexion.close()
+        return resultat
+
+    def test_pages(self):
+        code, type_contenu, contenu = self.requete("GET", "/")
+        self.assertEqual(code, 200)
+        self.assertIn("text/html", type_contenu)
+        self.assertIn(b"/commande", contenu)
+        self.assertEqual(self.requete("GET", "/minimap.jpg")[0], 404)   # pas encore d'image
+        self.panneau.publier(np.zeros((40, 40, 3), np.uint8), {"info": "test"})
+        code, type_contenu, contenu = self.requete("GET", "/minimap.jpg?t=123")
+        self.assertEqual((code, type_contenu, contenu[:2]), (200, "image/jpeg", b"\xff\xd8"))
+        etat = json.loads(self.requete("GET", "/etat")[2])
+        self.assertEqual((etat["info"], etat["joueurs"], etat["mode"]), ("test", ["Alice"], "proximite"))
+        self.assertEqual(self.requete("GET", "/../config/calibration.json")[0], 404)
+
+    def test_commandes(self):
+        ok = self.requete("POST", "/commande", json.dumps({"action": "mode", "valeur": "tous"}))
+        self.assertEqual(ok[0], 200)
+        self.assertEqual(self.controle.commandes.qsize(), 1)
+        mauvaise = self.requete("POST", "/commande", json.dumps({"action": "mode", "valeur": "x"}))
+        self.assertEqual(mauvaise[0], 400)
+        self.assertIn("mode inconnu", json.loads(mauvaise[2])["erreur"])
+        for corps in ("pas du json", "[1, 2]", "null"):
+            with self.subTest(corps=corps):
+                self.assertEqual(self.requete("POST", "/commande", corps)[0], 400)
+        self.assertEqual(self.requete("POST", "/ailleurs", "{}")[0], 404)
+
+    def test_autre_site_bloque(self):
+        # Un formulaire d'un autre site web ne peut pas envoyer de JSON : refusé
+        code = self.requete("POST", "/commande", "action=mode&valeur=silence",
+                            "application/x-www-form-urlencoded")[0]
+        self.assertEqual(code, 415)
+        self.assertTrue(self.controle.commandes.empty())
+
+    def test_longueur_negative_ne_bloque_pas(self):
+        with socket.create_connection(("127.0.0.1", self.panneau.port), timeout=3) as s:
+            s.sendall(b"POST /commande HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                      b"Content-Length: -1\r\n\r\n")   # -1 = "lire jusqu'à la fin" : bloquait
+            self.assertIn(b" 400 ", s.recv(200))   # répond tout de suite au lieu d'attendre
+
+    def test_accessible_seulement_depuis_ce_pc(self):
+        self.assertEqual(self.panneau.serveur.server_address[0], "127.0.0.1")
+
+
+if __name__ == "__main__":
+    unittest.main()
