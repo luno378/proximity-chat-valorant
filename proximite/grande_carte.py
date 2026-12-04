@@ -53,6 +53,7 @@ POINTE_SATURATION = 30
 POINTE_LUMINOSITE = 150    # la pointe est claire ; le sol de la carte est gris moyen (~120)
 POINTE_PIXELS_MIN = 4
 POINTE_CONCENTRATION = 0.7  # 1 = tous les pixels du même côté ; plus bas = pas une pointe nette
+POINTE_CONCENTRATION_VOISIN = 0.85   # plus exigeant quand une autre icône est collée
 
 # Icône du spike (triangle jaune) : elle cache une partie du cercle de celui qui le porte.
 # Autour d'elle, on cherche un cercle avec une exigence plus faible.
@@ -94,6 +95,11 @@ def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None) -> list[De
                 trouves.append((np.hypot(x - sx, y - sy), icone))
         if trouves:
             detections.append(min(trouves, key=lambda t: t[0])[1])   # le plus proche du spike
+
+    # Direction du regard, une fois toutes les icônes connues (pour ignorer les voisines)
+    cercles = [(d.x, d.y, np.sqrt(d.aire / np.pi)) for d in detections]
+    for k, d in enumerate(detections):
+        d.direction = direction_regard(hsv, *cercles[k], d.couleur, cercles[:k] + cercles[k + 1:])
     return detections
 
 
@@ -118,14 +124,33 @@ def _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur) -> Detection | Non
         return None  # bord de cône de vision ou aplat coloré : pas de portrait dedans
     if _sol_autour(hsv, x, y, r) < SOL_MIN:
         return None  # hors de la carte (le jeu vu à travers : mains, arme, décor)
-    couleur = couleur_equipe(teintes, couleurs)
     return Detection(x=float(x), y=float(y), nx=float(x) / largeur, ny=float(y) / hauteur,
-                     aire=round(np.pi * r * r), couleur=couleur, indices="cercle",
-                     direction=direction_regard(hsv, x, y, r, couleur))
+                     aire=round(np.pi * r * r), couleur=couleur_equipe(teintes, couleurs), indices="cercle",
+                     portrait=empreinte_portrait(hsv, x, y, r))
 
 
-def direction_regard(hsv: np.ndarray, x: float, y: float, r: float, couleur: str) -> float | None:
-    """Où regarde le joueur (degrés, 0 = haut de la carte, sens horaire), ou None si pas sûr."""
+def empreinte_portrait(hsv: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
+    """Les couleurs du portrait de l'agent (dans le cercle), en petit histogramme normalisé.
+
+    Mesuré sur les captures : même agent d'une capture à l'autre, écart 0,21 à 0,47 ;
+    agents différents, 0,66 à 0,84 (voir suivi.ecart_portraits).
+    """
+    rayon = r * 0.75   # sans le contour coloré
+    x0, y0 = max(0, int(x - rayon)), max(0, int(y - rayon))
+    morceau = hsv[y0:int(y + rayon) + 1, x0:int(x + rayon) + 1]
+    yy, xx = np.mgrid[:morceau.shape[0], :morceau.shape[1]]
+    masque = (np.hypot(xx + x0 - x, yy + y0 - y) < rayon).astype(np.uint8)
+    histo = cv2.calcHist([morceau], [0, 1, 2], masque, [12, 3, 3], [0, 180, 0, 256, 0, 256]).flatten()
+    total = histo.sum()
+    return histo / total if total else histo
+
+
+def direction_regard(hsv: np.ndarray, x: float, y: float, r: float, couleur: str,
+                     autres=()) -> float | None:
+    """Où regarde le joueur (degrés, 0 = haut de la carte, sens horaire), ou None si pas sûr.
+
+    autres : [(x, y, r)] des autres icônes : leurs pixels (et leur pointe) ne comptent pas.
+    """
     plages = TEINTES_POINTE.get(couleur)
     if not plages:
         return None
@@ -141,11 +166,21 @@ def direction_regard(hsv: np.ndarray, x: float, y: float, r: float, couleur: str
         bonne_teinte |= (teinte >= bas) & (teinte <= haut)
     pointe = ((distance > r + 1.5) & (distance < r * 1.75) & bonne_teinte
               & (morceau[..., 1] > POINTE_SATURATION) & (morceau[..., 2] > POINTE_LUMINOSITE))
+    exigence = POINTE_CONCENTRATION
+    for ax, ay, ar in autres:
+        ecart = np.hypot(ax - x, ay - y)
+        if ecart > r * 1.75 + ar * 1.75:
+            continue   # trop loin pour gêner
+        # Ni l'autre icône, ni sa pointe (qui peut dépasser jusqu'à ~1,75 fois son rayon) ;
+        # mais on garde ce qui est plus près de notre centre que du sien
+        da = np.hypot(xx + x0 - ax, yy + y0 - ay)
+        pointe &= ~((da < ar * 1.75) & (da < distance))
+        exigence = POINTE_CONCENTRATION_VOISIN
     n = int(pointe.sum())
     if n < POINTE_PIXELS_MIN:
         return None   # pointe cachée (autre icône, spike) ou pas vue
     vx, vy = float((dx[pointe] / distance[pointe]).sum()), float((dy[pointe] / distance[pointe]).sum())
-    if np.hypot(vx, vy) / n < POINTE_CONCENTRATION:
+    if np.hypot(vx, vy) / n < exigence:
         return None   # pixels de tous les côtés : pas une pointe
     return float(np.degrees(np.arctan2(vx, -vy)) % 360)
 

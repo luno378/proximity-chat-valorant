@@ -67,7 +67,7 @@ class TestSuivi(unittest.TestCase):
         suivi = Suivi(deplacement_max=0.05)
         suivi.attribuer("Alice", D(0.1, 0.1))
         self.assertNotIn("Alice", suivi.mettre_a_jour([D(0.9, 0.9)]))   # téléportation : non
-        self.assertIn("Alice", suivi.mettre_a_jour([D(0.18, 0.1)]))     # absente 1 fois : rayon x2
+        self.assertIn("Alice", suivi.mettre_a_jour([D(0.16, 0.1)]))     # perdue 1 fois : rayon plus grand
         self.assertIn("Alice", suivi.positions_connues())
 
     def test_oubli(self):

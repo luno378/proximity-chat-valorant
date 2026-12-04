@@ -1,19 +1,47 @@
 """Savoir QUI est chaque icône, d'une capture à l'autre.
 
 Les icônes détectées n'ont pas de nom. Au début, l'observateur clique sur chaque icône pour
-lui attribuer un joueur ; ensuite, à chaque capture, chaque joueur nommé est relié à
-l'icône la plus proche de sa dernière position (et de la même couleur d'équipe).
+lui attribuer un joueur ; ensuite, à chaque capture, chaque joueur nommé est relié à l'icône
+la plus proche de l'endroit où il DEVRAIT être (sa position + sa vitesse), de la même couleur.
 
-Les joueurs se déplacent peu entre deux captures (quelques % de la carte à 2-5 captures/s),
-donc "la plus proche" suffit tant que deux joueurs ne se croisent pas exactement.
+Ce qui peut mal tourner, et ce qu'on fait :
+  - deux joueurs collés : une seule icône visible (l'une cache l'autre). Celui qui n'est plus
+    vu, s'il était juste à côté d'une icône vue, est « caché dessous » : il suit cette icône ;
+  - un joueur qui disparaît (fumée, menu, icône ratée) : il continue un peu sur sa lancée,
+    puis reste à sa dernière position. Il « doit être pas loin » : on le cherche autour, dans
+    un rayon qui grandit avec le temps, mais PAS au bout de la carte ;
+  - une fausse icône (quelque chose de coloré vu à travers la carte) : un joueur ne peut pas
+    sauter dessus, sauf si elle est tout près de là où il devrait être ; et un joueur perdu
+    ne la reprend que si elle est là deux captures de suite ;
+  - deux joueurs qui se croisent : chacun garde sa direction de marche, la prédiction évite
+    l'échange des noms.
+
+Les distances sont en fraction de largeur de carte (la carte fait environ 120 m) et les
+temps en captures (4 par seconde par défaut).
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-DEPLACEMENT_MAX = 0.08   # au-delà (fraction de carte entre 2 captures), ce n'est pas le même joueur
-MEME_ICONE = 0.01       # deux positions plus proches que ça = la même icône
-OUBLI = 15               # captures sans le voir avant de considérer sa position comme inconnue
+import numpy as np
+
+DEPLACEMENT_MAX = 0.04   # écart toléré avec la position prévue, à chaque capture (~5 m)
+CROISSANCE = 0.02        # + ça par capture sans le voir (~2,5 m : il marche quelque part)
+LIMITE_MAX = 0.25        # jamais plus loin que ça (~30 m) : pas de saut au bout de la carte
+MEME_ICONE = 0.01        # deux positions plus proches que ça = la même icône
+SOUS_UNE_AUTRE = 0.035   # un joueur perdu à moins de ça d'une icône vue = caché dessous (~4 m)
+CONFIRMATION = 0.03      # une icône « confirmée » était déjà là (à ça près) à la capture d'avant
+ELAN = 4                 # captures pendant lesquelles un joueur perdu continue sur sa lancée
+OUBLI = 40               # captures sans le voir avant d'oublier sa position (~10 s)
+# Portrait de l'agent : chaque joueur a sa tête (un seul exemplaire de chaque agent par équipe)
+PORTRAIT_DIFFERENT = 0.6  # plus que ça : sûrement pas le même agent (mesuré : même 0,21-0,47, autre 0,66+)
+PORTRAIT_SUR = 0.45       # moins que ça : sûrement le même agent
+POIDS_PORTRAIT = 0.05     # dans le choix : 0,1 d'écart de portrait vaut 0,005 de distance
+LIMITE_PORTRAIT = 0.45    # perdu, mais reconnu à son portrait : on peut le retrouver jusque-là (~55 m)
+APPRENTISSAGE = 0.1       # le portrait de référence s'ajuste doucement (transparence de la carte...)
+LISSAGE_VITESSE = 0.5
+LISSAGE_REGARD = 0.5     # 1 = direction brute, plus petit = plus lisse
+DEMI_TOUR = 100.0        # un changement de regard de plus de 100° doit être vu 2 fois de suite
 
 
 @dataclass
@@ -24,13 +52,98 @@ class Piste:
     couleur: str
     absences: int = 0
     direction: float | None = None   # où il regarde (degrés), la dernière fois qu'on l'a vu
+    vx: float = 0.0                  # vitesse (fraction de carte par capture)
+    vy: float = 0.0
+    cache_par: str | None = None     # caché sous l'icône de ce joueur
+    decalage: tuple = (0.0, 0.0)     # ... et à quel point il était à côté (garde son côté)
+    vu_x: float | None = None        # là où on l'a VU la dernière fois (pas estimé)
+    vu_y: float | None = None
+    regard_attente: float | None = field(default=None, repr=False)
+    portrait: object = field(default=None, repr=False)   # portrait de référence de son agent
+
+    def prevue(self) -> tuple[float, float]:
+        """Où il devrait être à la prochaine capture (sur sa lancée, s'il bouge encore)."""
+        if self.absences >= ELAN:
+            return self.nx, self.ny
+        return self.nx + self.vx, self.ny + self.vy
+
+
+GROUPE_MAX = 7   # au-delà, attribution « le plus proche d'abord » (trop de combinaisons)
+
+
+def ecart_portraits(a, b) -> float | None:
+    """0 = même portrait, 1 = rien à voir (distance de Bhattacharyya). None si l'un manque."""
+    if a is None or b is None:
+        return None
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    if a.shape != b.shape or a.sum() <= 0 or b.sum() <= 0:
+        return None
+    return float(np.sqrt(max(0.0, 1.0 - np.sqrt(a / a.sum() * b / b.sum()).sum())))
+
+
+def meilleure_attribution(paires: list) -> dict:
+    """[(coût, nom, détection)] -> {nom: détection}.
+
+    Le plus de joueurs retrouvés possible, puis le plus petit total des écarts. On ne cherche
+    pas « le plus proche d'abord » : quand deux joueurs collés se séparent, celui qui était
+    caché a parfois une icône un peu plus loin, et le plus proche d'abord les échangerait.
+    Les joueurs sont traités par groupes (ceux qui se disputent des icônes) : petits groupes.
+    """
+    voisins: dict = {}
+    for cout, nom, i in paires:
+        voisins.setdefault(nom, []).append((cout, i))
+    # Groupes : joueurs reliés par une icône qu'ils pourraient tous les deux prendre
+    groupes, deja = [], set()
+    for depart in voisins:
+        if depart in deja:
+            continue
+        groupe, a_voir, icones = [], [depart], set()
+        while a_voir:
+            nom = a_voir.pop()
+            if nom in deja:
+                continue
+            deja.add(nom)
+            groupe.append(nom)
+            icones |= {i for _, i in voisins[nom]}
+            a_voir += [n for n in voisins if n not in deja and any(i in icones for _, i in voisins[n])]
+        groupes.append(groupe)
+
+    resultat = {}
+    for groupe in groupes:
+        if len(groupe) > GROUPE_MAX:
+            prises = set()
+            for cout, nom, i in sorted(p for p in paires if p[1] in groupe):
+                if nom not in resultat and i not in prises:
+                    resultat[nom] = i
+                    prises.add(i)
+            continue
+        meilleur = [(-1, 0.0), {}]   # ((nombre retrouvés, -total), choix)
+
+        def essayer(k, prises, total, choix):
+            if k == len(groupe):
+                score = (len(choix), -total)
+                if score > meilleur[0]:
+                    meilleur[0], meilleur[1] = score, dict(choix)
+                return
+            nom = groupe[k]
+            for cout, i in voisins[nom]:
+                if i not in prises:
+                    choix[nom] = i
+                    essayer(k + 1, prises | {i}, total + cout, choix)
+                    del choix[nom]
+            essayer(k + 1, prises, total, choix)   # ou : pas retrouvé cette fois
+
+        essayer(0, frozenset(), 0.0, {})
+        resultat.update(meilleur[1])
+    return resultat
 
 
 class Suivi:
     def __init__(self, deplacement_max: float = DEPLACEMENT_MAX, oubli: int = OUBLI):
         self.deplacement_max, self.oubli = deplacement_max, oubli
         self.pistes: dict[str, Piste] = {}
-        self.sans_nom: list = []   # détections de la dernière capture non attribuées
+        self.sans_nom: list = []      # détections de la dernière capture non attribuées
+        self._precedentes: list = []  # détections de la capture d'avant (pour confirmer)
 
     def attribuer(self, nom: str, detection) -> None:
         """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente.
@@ -40,51 +153,148 @@ class Suivi:
         for autre in [p for p in self.pistes.values() if p.nom != nom
                       and math.hypot(p.nx - detection.nx, p.ny - detection.ny) < MEME_ICONE]:
             del self.pistes[autre.nom]
-        self.pistes[nom] = Piste(nom, detection.nx, detection.ny, detection.couleur)
+        self.pistes[nom] = Piste(nom, detection.nx, detection.ny, detection.couleur,
+                                 direction=getattr(detection, "direction", None),
+                                 portrait=getattr(detection, "portrait", None),
+                                 vu_x=detection.nx, vu_y=detection.ny)
 
     def retirer(self, nom: str) -> None:
         self.pistes.pop(nom, None)
 
+    def limite(self, piste: Piste) -> float:
+        return min(self.deplacement_max + CROISSANCE * piste.absences, LIMITE_MAX)
+
     def mettre_a_jour(self, detections: list) -> dict:
-        """Relie les détections aux joueurs. Renvoie {nom: (nx, ny)} des joueurs vus maintenant."""
-        # Toutes les paires (joueur, détection) possibles, de la plus proche à la plus lointaine
+        """Relie les détections aux joueurs. Renvoie {nom: (nx, ny)} des joueurs VUS maintenant.
+
+        (Les joueurs cachés ou perdus n'y sont pas : voir positions_estimees().)
+        """
+        confirmees = {i for i, d in enumerate(detections)
+                      if any(math.hypot(d.nx - a.nx, d.ny - a.ny) < CONFIRMATION for a in self._precedentes)}
+
+        # Toutes les paires (joueur, détection) possibles, de la plus proche de la position
+        # prévue à la plus lointaine
         paires = []
         for piste in self.pistes.values():
+            px, py = piste.prevue()
             for i, d in enumerate(detections):
                 if piste.couleur not in ("inconnue", d.couleur) and d.couleur != "inconnue":
                     continue  # un rouge ne devient pas cyan
-                distance = math.hypot(d.nx - piste.nx, d.ny - piste.ny)
-                # Un joueur pas vu depuis longtemps a pu aller plus loin
-                limite = self.deplacement_max * (1 + piste.absences)
+                portrait = ecart_portraits(piste.portrait, getattr(d, "portrait", None))
+                if portrait is not None and portrait > PORTRAIT_DIFFERENT:
+                    continue  # ce n'est pas son agent
+                reconnu = portrait is not None and portrait < PORTRAIT_SUR
+                if piste.absences > 1 and not piste.cache_par and i not in confirmees and not reconnu:
+                    continue  # un joueur perdu ne reprend pas une icône qui vient d'apparaître
+                distance = math.hypot(d.nx - px, d.ny - py)
+                if piste.vu_x is not None and piste.absences:
+                    # Perdu ou « caché » à tort : il peut réapparaître autour de là où on l'a vu
+                    distance = min(distance, math.hypot(d.nx - piste.vu_x, d.ny - piste.vu_y))
+                limite = self.limite(piste)
+                if reconnu and piste.absences > ELAN:
+                    limite = max(limite, LIMITE_PORTRAIT)   # reconnu à sa tête : il peut être plus loin
+                if piste.absences > self.oubli and reconnu:
+                    limite = 2.0                            # nouvelle manche : retrouvé où qu'il soit
                 if distance <= limite:
-                    paires.append((distance, piste.nom, i))
-        paires.sort()
+                    # À distance égale, ceux qu'on voyait (ou cachés) passent avant les perdus ;
+                    # et le portrait le plus ressemblant gagne
+                    perdu = 0 if piste.cache_par else min(piste.absences, 3)
+                    cout = distance + 0.005 * perdu + POIDS_PORTRAIT * (portrait if portrait is not None else 0.5)
+                    paires.append((cout, piste.nom, i))
 
-        vus, prises = {}, set()
-        for _, nom, i in paires:   # attribution gloutonne : les plus proches d'abord
-            if nom in vus or i in prises:
-                continue
-            d = detections[i]
+        vus, attribution = {}, meilleure_attribution(paires)
+        for nom, i in attribution.items():
             piste = self.pistes[nom]
-            piste.nx, piste.ny, piste.absences = d.nx, d.ny, 0
-            if d.couleur != "inconnue":
-                piste.couleur = d.couleur
-            if getattr(d, "direction", None) is not None:
-                piste.direction = d.direction
-            vus[nom] = (d.nx, d.ny)
-            prises.add(i)
+            seul = all(math.hypot(detections[i].nx - p.nx, detections[i].ny - p.ny) > 3 * SOUS_UNE_AUTRE
+                       for p in self.pistes.values() if p is not piste)
+            self._apprendre_portrait(piste, getattr(detections[i], "portrait", None), seul)
+            self._vu(piste, detections[i])
+            vus[nom] = (detections[i].nx, detections[i].ny)
+        prises = set(attribution.values())
 
+        # Ceux qu'on n'a pas vus : cachés sous un autre joueur, ou perdus
         for nom, piste in self.pistes.items():
-            if nom not in vus:
-                piste.absences += 1
+            if nom in vus:
+                continue
+            px, py = piste.prevue()
+            piste.absences += 1
+            dessus = [(math.hypot(x - px, y - py), autre) for autre, (x, y) in vus.items()]
+            dessus = [t for t in dessus if t[0] < SOUS_UNE_AUTRE]
+            if piste.cache_par in vus:
+                dessus = [(0.0, piste.cache_par)]   # toujours sous le même : il le suit
+            if dessus:
+                _, autre = min(dessus)
+                if piste.cache_par != autre:      # vient de passer dessous : on retient son côté
+                    piste.decalage = (piste.nx - vus[autre][0], piste.ny - vus[autre][1])
+                piste.cache_par = autre
+                # Il bouge avec l'icône qui le cache (deux coéquipiers qui marchent ensemble),
+                # en gardant son petit décalage (pour savoir qui est qui quand ils se séparent)
+                piste.nx, piste.ny = vus[autre][0] + piste.decalage[0], vus[autre][1] + piste.decalage[1]
+                piste.vx, piste.vy = self.pistes[autre].vx, self.pistes[autre].vy
+            else:
+                piste.cache_par = None
+                if piste.absences <= ELAN:        # sur sa lancée, puis il s'arrête
+                    piste.nx, piste.ny = min(1.0, max(0.0, px)), min(1.0, max(0.0, py))
+                else:
+                    piste.vx = piste.vy = 0.0
+
         self.sans_nom = [d for i, d in enumerate(detections) if i not in prises]
+        self._precedentes = list(detections)
         return vus
+
+    def _vu(self, piste: Piste, d) -> None:
+        if piste.absences == 0 and not piste.cache_par:
+            vx, vy = d.nx - piste.nx, d.ny - piste.ny
+            piste.vx += LISSAGE_VITESSE * (vx - piste.vx)
+            piste.vy += LISSAGE_VITESSE * (vy - piste.vy)
+        else:
+            piste.vx = piste.vy = 0.0   # retrouvé : sa vitesse d'avant ne veut plus rien dire
+        piste.nx, piste.ny, piste.absences, piste.cache_par = d.nx, d.ny, 0, None
+        piste.vu_x, piste.vu_y = d.nx, d.ny
+        if d.couleur != "inconnue":
+            piste.couleur = d.couleur
+        self._regarder(piste, getattr(d, "direction", None))
+
+    @staticmethod
+    def _apprendre_portrait(piste: Piste, portrait, seul: bool) -> None:
+        """Le portrait de référence s'ajuste, seulement quand le joueur est seul (pas de mélange)."""
+        if portrait is None or not seul:
+            return
+        if piste.portrait is None:
+            piste.portrait = np.asarray(portrait, float)
+            return
+        ecart = ecart_portraits(piste.portrait, portrait)
+        if ecart is not None and ecart < PORTRAIT_SUR:
+            piste.portrait = (1 - APPRENTISSAGE) * np.asarray(piste.portrait, float) + APPRENTISSAGE * np.asarray(portrait, float)
+
+    @staticmethod
+    def _regarder(piste: Piste, angle: float | None) -> None:
+        """Direction du regard, lissée ; un brusque demi-tour doit être confirmé."""
+        if angle is None:
+            return
+        if piste.direction is None:
+            piste.direction = angle
+            return
+        ecart = (angle - piste.direction + 180) % 360 - 180
+        if abs(ecart) > DEMI_TOUR:
+            attente, piste.regard_attente = piste.regard_attente, angle
+            if attente is None or abs((angle - attente + 180) % 360 - 180) > 45:
+                return               # vu une seule fois : sûrement une erreur
+            piste.direction = angle  # vu deux fois de suite : il s'est vraiment retourné
+            piste.regard_attente = None
+            return
+        piste.regard_attente = None
+        piste.direction = (piste.direction + LISSAGE_REGARD * ecart) % 360
 
     def directions(self) -> dict:
         """{nom: degrés} : où regarde chaque joueur vu récemment (si on le sait)."""
         return {p.nom: p.direction for p in self.pistes.values()
                 if p.direction is not None and p.absences <= self.oubli}
 
+    def positions_estimees(self) -> dict:
+        """{nom: (nx, ny)} : vus, cachés sous un autre ou perdus depuis peu (« pas loin »)."""
+        return {p.nom: (p.nx, p.ny) for p in self.pistes.values() if p.absences <= self.oubli or p.cache_par}
+
     def positions_connues(self) -> dict:
-        """Joueurs vus récemment (on garde leur dernière position quelques captures)."""
-        return {p.nom: (p.nx, p.ny) for p in self.pistes.values() if p.absences <= self.oubli}
+        """Ancien nom de positions_estimees()."""
+        return self.positions_estimees()

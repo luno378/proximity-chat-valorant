@@ -55,6 +55,7 @@ class Detection:
     indices: str        # "sol", "couleur" ou "sol+couleur"
     direction: float | None = None   # où regarde le joueur, en degrés : 0 = haut de la carte,
                                      # 90 = droite (sens des aiguilles d'une montre). None = inconnu
+    portrait: object = None          # « empreinte » du portrait de l'agent (pour reconnaître qui c'est)
 
 
 def masque_gris(hsv: np.ndarray) -> np.ndarray:

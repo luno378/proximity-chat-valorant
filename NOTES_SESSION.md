@@ -382,3 +382,20 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   l'auditeur (forward = sin a, -cos a). Case « Son à gauche / à droite ». Simulateur : chacun
   regarde là où il marche. Pas fait pour Mumble.
 - Panneau : bouton ✕ (action "supprimer"). **143 tests**.
+
+## Suivi fiable (5 décembre 2026)
+
+- Retour du test réel : directions fausses quand les joueurs sont collés, noms échangés,
+  joueurs inexistants, positions illogiques. Causes : rayon de recherche qui grandissait sans
+  limite (saut sur une fausse icône), joueur retiré au bout de 2 s, aucun moyen de distinguer
+  deux coéquipiers qui se croisent.
+- suivi.py réécrit : position prévue (vitesse), meilleure attribution d'ensemble (par groupes),
+  rayon limité (25 % de carte), confirmation sur 2 captures pour un joueur perdu, « caché sous
+  un autre » (suit l'icône avec son décalage), élan puis arrêt, oubli après 10 s.
+- **Portrait de l'agent** (grande_carte.empreinte_portrait, histogramme HSV 12x3x3) : même
+  agent 0,21-0,47, autres 0,66+ sur les captures. Refus au-delà de 0,6, retrouvé partout
+  (nouvelle manche) en dessous de 0,45. C'est ce qui règle les échanges de noms.
+- Direction : pixels des icônes voisines ignorés, exigence plus haute si collées, lissage et
+  demi-tour confirmé sur 2 captures.
+- Partie simulée (tests/test_suivi_partie.py) : 6 joueurs, bien placés 97,6 % (ancien 73,9 %).
+  **149 tests**.

@@ -81,10 +81,25 @@ class Interface:
         cv2.imshow(FENETRE, vue)
 
 
-def vue_annotee(minimap, detections, vus, etats):
-    """Minimap agrandie, icônes entourées, noms écrits (rouge barré = mort)."""
+def vue_annotee(minimap, detections, vus, etats, estimees=None, sans_nom=()):
+    """Minimap agrandie, icônes entourées, noms écrits (rouge barré = mort).
+
+    estimees : joueurs pas vus mais gardés « pas loin » (caché sous un autre, perdu) : nom en gris.
+    sans_nom : icônes à qui personne n'est attribué (joueur pas encore placé, ou fausse icône) : « ? ».
+    """
     vue = cv2.resize(dessiner(minimap, detections), None, fx=ZOOM, fy=ZOOM,
                      interpolation=cv2.INTER_NEAREST)
+    for d in sans_nom:
+        px, py = round(d.nx * vue.shape[1]), round(d.ny * vue.shape[0])
+        cv2.putText(vue, "?", (px - 5, py + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 3)
+        cv2.putText(vue, "?", (px - 5, py + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 200, 200), 1)
+    for nom, (nx, ny) in (estimees or {}).items():
+        if nom in vus:
+            continue
+        px, py = round(nx * vue.shape[1]), round(ny * vue.shape[0])
+        cv2.circle(vue, (px, py), 4, (160, 160, 160), 1)
+        cv2.putText(vue, f"{nom} ?", (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 3)
+        cv2.putText(vue, f"{nom} ?", (px + 12, py + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (170, 170, 170), 1)
     for nom, (nx, ny) in vus.items():
         px, py = round(nx * vue.shape[1]), round(ny * vue.shape[0])
         mort = etats.get(nom) == "mort"
@@ -200,11 +215,13 @@ def main():
                 detections, vus = [], {}
                 texte = f"carte introuvable (ressemblance {score:.2f})"
 
-            positions, loin = controle.appliquer(lissage.mettre_a_jour(vus))
+            # Vus + cachés sous un autre + perdus depuis peu (« pas loin ») : tous gardent une position
+            positions, loin = controle.appliquer(lissage.mettre_a_jour(suivi.positions_estimees()))
             serveur.diffuser(positions, loin)
             salon.diffuser(positions, loin, suivi.directions())
             etat = controle.instantane()
-            vue = vue_annotee(minimap, detections + croix, vus, etat["etats"])
+            vue = vue_annotee(minimap, detections + croix, vus, etat["etats"],
+                              suivi.positions_estimees(), suivi.sans_nom)
             connectes = serveur.noms_connectes() + salon.noms_connectes()
             info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
                     f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")

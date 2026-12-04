@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Suivi des joueurs bien plus fiable
+  time="5 décembre 2026" type=important
+
+  Le programme reconnaît chaque joueur au **portrait de son agent** : plus d'échange de noms quand deux joueurs se croisent ou se collent, et il retrouve un joueur après une nouvelle manche. Un joueur qu'on ne voit plus continue sur sa lancée puis reste « pas loin » (10 s) au lieu de disparaître ; caché sous un coéquipier, il le suit. Plus de saut sur une fausse icône au bout de la carte. Direction du regard plus stable. Sur une partie simulée à 6 joueurs : bien placés 98 % du temps au lieu de 74 %. 149 tests.
+
 - Gauche / droite selon où on regarde
   time="4 décembre 2026" type=important
 
