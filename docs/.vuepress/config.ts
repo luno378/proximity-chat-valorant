@@ -59,7 +59,8 @@ export default defineUserConfig({
                 collapsed: false,
                 items: [
                   { text: 'Côté joueur', link: '/guide/installation/joueur/', icon: 'noto:video-game' },
-                  { text: 'Côté observateur', link: '/guide/installation/observateur/', icon: 'noto:eye' },
+                  { text: 'Installer (organisateur)', link: '/guide/installation/organisateur/', icon: 'noto:toolbox' },
+                  { text: 'Côté observateur (détails)', link: '/guide/installation/observateur/', icon: 'noto:eye' },
                 ],
               },
               {

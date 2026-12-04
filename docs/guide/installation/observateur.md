@@ -6,7 +6,7 @@ permalink: /guide/installation/observateur/
 Une seule personne fait l'observateur (l'organisateur) : elle rejoint la partie personnalisée **en mode observateur** et lance `observateur.py`.
 
 ::: tip En bref
-Tu veux juste les étapes, sans les détails ? Va sur [Démarrage rapide](../demarrage-rapide/). Cette page explique tout en détail.
+Première installation ? Suis **[Installer (organisateur)](./organisateur/)**, pas à pas. Pour lancer une partie : [Démarrage rapide](../demarrage-rapide/). Cette page-ci donne tous les détails.
 :::
 
 ## Installation
