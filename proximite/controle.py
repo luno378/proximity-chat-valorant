@@ -7,6 +7,7 @@ Modes (pour toute la partie) :
 État de chaque joueur :
   - "vivant" : suit le mode
   - "mort"   : mis à l'écart, n'entend personne et personne ne l'entend en proximité
+             (sauf si les réglages du son disent que les morts s'entendent / écoutent)
 
 Les commandes arrivent du panneau web (autre fil d'exécution) : elles sont mises en file et
 appliquées par la boucle principale, entre deux captures. Rien n'est modifié en même temps
@@ -26,6 +27,51 @@ RAYON_CLIC = 0.05            # un clic attribue l'icône la plus proche, à moin
 RAYON_CROIX = 0.04           # une croix (mort) à moins de 4 % de la dernière position d'un joueur
 OUBLI_CROIX = 30             # captures sans voir une croix avant de l'oublier (nouvelle manche)
 
+# Réglages du son de proximité (salon vocal du navigateur), modifiables depuis le panneau
+COURBES = ("douce", "lineaire", "forte")
+SON_DEFAUT = {
+    "plein": 2.0,             # plein volume jusqu'à cette distance (mètres)
+    "portee": 6.0,            # plus rien au-delà (mètres)
+    "courbe": "lineaire",     # comment le son baisse entre les deux
+    "morts_entre_eux": False,  # les morts s'entendent entre eux (plein volume)
+    "morts_ecoutent": False,   # les morts entendent les vivants (sans être entendus)
+}
+PORTEE_MAX = 60.0            # la carte fait ~120 m : au-delà, autant passer en mode "tous"
+
+
+def verifier_son(changements: dict, actuel: dict) -> tuple[dict | None, str | None]:
+    """Réglages du son -> (nouveaux réglages complets, None) ou (None, message d'erreur)."""
+    nouveau = dict(actuel)
+    for cle in ("plein", "portee"):
+        if cle in changements:
+            try:
+                valeur = float(changements[cle])
+            except (TypeError, ValueError):
+                return None, f"{cle} : nombre attendu"
+            if not math.isfinite(valeur) or not 0 <= valeur <= PORTEE_MAX:
+                return None, f"{cle} : entre 0 et {PORTEE_MAX:g} m"
+            nouveau[cle] = round(valeur, 2)
+    if "courbe" in changements:
+        if changements["courbe"] not in COURBES:
+            return None, f"courbe inconnue (possibles : {', '.join(COURBES)})"
+        nouveau["courbe"] = changements["courbe"]
+    for cle in ("morts_entre_eux", "morts_ecoutent"):
+        if cle in changements:
+            if not isinstance(changements[cle], bool):
+                return None, f"{cle} : oui ou non attendu"
+            nouveau[cle] = changements[cle]
+    if nouveau["portee"] < 0.5:
+        return None, "portée trop petite (0,5 m minimum)"
+    if nouveau["plein"] >= nouveau["portee"]:
+        # on garde la valeur qui vient de changer, on ajuste l'autre
+        if "plein" in changements and "portee" not in changements:
+            nouveau["portee"] = min(PORTEE_MAX, nouveau["plein"] + 0.5)
+            if nouveau["plein"] >= nouveau["portee"]:
+                nouveau["plein"] = nouveau["portee"] - 0.5
+        else:
+            nouveau["plein"] = max(0.0, nouveau["portee"] - 0.5)
+    return nouveau, None
+
 
 class Controle:
     def __init__(self, joueurs=()):
@@ -35,6 +81,7 @@ class Controle:
         self.etats: dict[str, str] = {}
         self.commandes: queue.Queue = queue.Queue()
         self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir]
+        self.son: dict = dict(SON_DEFAUT)
         for nom in joueurs:
             self._ajouter(nom)
 
@@ -63,6 +110,11 @@ class Controle:
             nom = " ".join(str(commande.get("nom", "")).split())
             if not nom or len(nom) > 32:
                 return "nom vide ou trop long (32 caractères max)"
+        elif action == "son":
+            with self.verrou:
+                _, erreur = verifier_son(commande, self.son)
+            if erreur:
+                return erreur
         else:
             return "action inconnue"
         self.commandes.put(dict(commande))
@@ -70,7 +122,16 @@ class Controle:
 
     def instantane(self) -> dict:
         with self.verrou:
-            return {"mode": self.mode, "joueurs": list(self.joueurs), "etats": dict(self.etats)}
+            return {"mode": self.mode, "joueurs": list(self.joueurs), "etats": dict(self.etats),
+                    "son": dict(self.son)}
+
+    def regler_son(self, changements: dict) -> str | None:
+        """Change les réglages du son tout de suite (au démarrage). Renvoie une erreur, ou None."""
+        with self.verrou:
+            nouveau, erreur = verifier_son(changements, self.son)
+            if nouveau:
+                self.son = nouveau
+        return erreur
 
     # --- appelé par la boucle principale ------------------------------------------------
 
@@ -100,6 +161,12 @@ class Controle:
                     if placer_libre:
                         placer_libre(nom, 0.5, 0.5)
                     messages.append(f"Joueur ajouté : {nom}")
+                elif action == "son":
+                    nouveau, _ = verifier_son(commande, self.son)
+                    if nouveau:
+                        self.son = nouveau
+                        messages.append(f"Son : plein volume jusqu'à {nouveau['plein']:g} m, "
+                                        f"plus rien après {nouveau['portee']:g} m ({nouveau['courbe']})")
                 elif action == "retirer":
                     nom = self._vrai_nom(commande["nom"])
                     if suivi is not None:

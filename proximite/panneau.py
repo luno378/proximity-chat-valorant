@@ -3,7 +3,8 @@
 Montre la minimap en direct, les joueurs (connecté ? vu ? vivant ?), et permet de :
   - placer un joueur : le choisir dans la liste, puis cliquer sur son icône ;
   - changer de mode (proximité / tout le monde / silence) ;
-  - déclarer un joueur mort ou vivant, ajouter un joueur.
+  - déclarer un joueur mort ou vivant, ajouter un joueur ;
+  - régler le son de proximité du salon vocal (portée, comment le son baisse, les morts).
 
 Bibliothèque standard uniquement. Par défaut, accessible seulement depuis ce PC
 (http://127.0.0.1:8080) ; avec public=True, depuis tout le réseau local (téléphone...).
@@ -178,6 +179,13 @@ PAGE = r"""<!doctype html>
   #message { min-height: 1.4em; font-size: 13px; color: var(--doux); margin-top: 8px; }
   .colonne { display: flex; flex-direction: column; gap: 16px; }
   .mumble-absent { color: var(--alerte); font-weight: 600; }
+  .reglage { margin-top: 10px; }
+  .reglage label { display: flex; justify-content: space-between; font-size: 13px; color: var(--doux); }
+  .reglage label b { color: var(--texte); }
+  input[type=range] { width: 100%; padding: 0; accent-color: var(--accent); }
+  .case { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 8px; cursor: pointer; }
+  .case input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+  #courbe-dessin { width: 100%; height: 80px; display: block; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -195,6 +203,29 @@ PAGE = r"""<!doctype html>
         <button data-mode="tous">Tout le monde</button>
         <button data-mode="silence">Silence</button>
       </div>
+    </section>
+    <section class="bloc">
+      <h2>Son de proximité</h2>
+      <div class="reglage">
+        <label for="portee">Portée (plus rien au-delà) <b id="v-portee"></b></label>
+        <input id="portee" type="range" min="1" max="40" step="0.5">
+      </div>
+      <div class="reglage">
+        <label for="plein">Plein volume jusqu'à <b id="v-plein"></b></label>
+        <input id="plein" type="range" min="0" max="39.5" step="0.5">
+      </div>
+      <div class="reglage">
+        <label>Comment le son baisse</label>
+        <div class="modes">
+          <button data-courbe="douce" title="Reste fort longtemps, puis chute près de la limite">Doucement</button>
+          <button data-courbe="lineaire" title="Baisse régulière">Régulier</button>
+          <button data-courbe="forte" title="Baisse vite dès qu'on s'éloigne">Vite</button>
+        </div>
+        <canvas id="courbe-dessin" width="300" height="80"></canvas>
+      </div>
+      <label class="case"><input type="checkbox" id="morts_entre_eux">Les morts s'entendent entre eux</label>
+      <label class="case"><input type="checkbox" id="morts_ecoutent">Les morts entendent les vivants (sans être entendus)</label>
+      <div class="details" style="margin-top:8px">Pour le salon vocal (lien). La carte fait environ 120 m de large.</div>
     </section>
     <section class="bloc">
       <h2>Joueurs</h2>
@@ -273,7 +304,52 @@ function afficher(etat) {
   (etat.doublons || []).forEach((n) => alertes.push(`Deux joueurs connectés avec le nom « ${n} ».`));
   if (etat.anonymes) alertes.push(`${etat.anonymes} joueur(s) connecté(s) sans nom (ancienne version de joueur.py).`);
   $("alertes").textContent = alertes.join(" ");
+  if (etat.son) afficherSon(etat.son);
 }
+
+// --- son de proximité ---
+let son = null;
+function afficherSon(s) {
+  son = s;
+  for (const cle of ["portee", "plein"]) {
+    if (document.activeElement !== $(cle)) $(cle).value = s[cle];   // pas pendant qu'on le bouge
+    $("v-" + cle).textContent = s[cle] + " m";
+  }
+  for (const cle of ["morts_entre_eux", "morts_ecoutent"]) $(cle).checked = s[cle];
+  document.querySelectorAll("[data-courbe]").forEach((b) => b.classList.toggle("actif", b.dataset.courbe === s.courbe));
+  dessinerCourbe(s);
+}
+function volume(d, s) {     // même calcul que la page des joueurs
+  if (d <= s.plein) return 1;
+  if (d >= s.portee) return 0;
+  const t = (d - s.plein) / (s.portee - s.plein);
+  return s.courbe === "douce" ? 1 - t * t : s.courbe === "forte" ? (1 - t) * (1 - t) : 1 - t;
+}
+function dessinerCourbe(s) {
+  const c = $("courbe-dessin"), g = c.getContext("2d"), w = c.width, h = c.height, fin = s.portee * 1.15;
+  const style = getComputedStyle(document.body);
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = style.getPropertyValue("--accent"); g.lineWidth = 2; g.beginPath();
+  for (let x = 0; x <= w; x++) {
+    const y = h - 16 - volume(x / w * fin, s) * (h - 22);
+    x ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.stroke();
+  g.fillStyle = style.getPropertyValue("--doux"); g.font = "11px system-ui";
+  g.fillText("fort", 2, 11); g.fillText(`${s.portee} m`, Math.min(w - 34, s.portee / fin * w - 12), h - 6);
+}
+function apercu() {          // pendant qu'on bouge un curseur : chiffres et courbe tout de suite
+  if (!son) return;
+  const s = {...son, portee: +$("portee").value, plein: +$("plein").value};
+  $("v-portee").textContent = s.portee + " m"; $("v-plein").textContent = s.plein + " m";
+  dessinerCourbe(s);
+}
+for (const cle of ["portee", "plein"]) {
+  $(cle).oninput = apercu;
+  $(cle).onchange = () => { commande({ action: "son", [cle]: +$(cle).value }); $(cle).blur(); };
+}
+for (const cle of ["morts_entre_eux", "morts_ecoutent"]) $(cle).onchange = () => commande({ action: "son", [cle]: $(cle).checked });
+document.querySelectorAll("[data-courbe]").forEach((b) => b.onclick = () => commande({ action: "son", courbe: b.dataset.courbe }));
 
 async function rafraichir() {
   try {

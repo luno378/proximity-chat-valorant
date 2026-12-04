@@ -80,7 +80,9 @@ class TestSalonVocal(unittest.TestCase):
         alice, flux_a = self.entrer("alice")          # écrit autrement : on garde « Alice »
         self.assertEqual(alice["nom"], "Alice")
         self.assertEqual(alice["pairs"], [])
-        self.assertEqual(alice["reglages"], {"taille": 120.0, "min": 2.0, "max": 6.0})
+        self.assertEqual(alice["reglages"], {"taille": 120.0, "plein": 2.0, "portee": 6.0,
+                                             "courbe": "lineaire", "morts_entre_eux": False,
+                                             "morts_ecoutent": False, "mode": "proximite"})
         bob, flux_b = self.entrer("Bob")
         self.assertEqual(bob["pairs"], [{"id": alice["id"], "nom": "Alice"}])
         self.assertEqual(flux_a.suivant("arrivee"), {"type": "arrivee", "id": bob["id"], "nom": "Bob"})
@@ -93,7 +95,18 @@ class TestSalonVocal(unittest.TestCase):
         message = flux_b.suivant("positions")
         while message["positions"] == {}:            # le premier est l'état au moment d'arriver
             message = flux_b.suivant("positions")
-        self.assertEqual(message, {"type": "positions", "positions": {"Alice": [0.5, 0.25]}, "loin": ["Bob"]})
+        self.assertEqual(message["positions"], {"Alice": [0.5, 0.25]})
+        self.assertEqual(message["loin"], ["Bob"])
+        self.assertEqual(message["morts"], [])
+        # Le panneau change la portée : c'est envoyé avec les positions suivantes
+        self.controle.envoyer({"action": "son", "portee": 15, "courbe": "douce", "morts_entre_eux": True})
+        self.controle.envoyer({"action": "etat", "nom": "Bob", "valeur": "mort"})
+        self.controle.traiter(None, [])
+        self.salon.diffuser({"Alice": (0.5, 0.25)}, {"Bob"})
+        message = flux_b.suivant("positions")
+        self.assertEqual(message["morts"], ["Bob"])
+        self.assertEqual((message["reglages"]["portee"], message["reglages"]["courbe"],
+                          message["reglages"]["morts_entre_eux"]), (15.0, "douce", True))
         self.assertEqual(sorted(self.salon.noms_connectes()), ["Alice", "Bob"])
         self.assertEqual(self.salon.etats(), {"Alice": True, "Bob": True})
 

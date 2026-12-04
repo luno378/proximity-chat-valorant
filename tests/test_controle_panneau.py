@@ -104,6 +104,35 @@ class TestControle(unittest.TestCase):
         self.assertEqual(places, {"Bob": (1.0, 0.4), "Chloe": (0.5, 0.5)})
 
 
+class TestReglagesSon(unittest.TestCase):
+    def test_defaut_et_changement(self):
+        c = Controle(["Alice"])
+        self.assertEqual(c.instantane()["son"]["portee"], 6.0)
+        self.assertIsNone(c.envoyer({"action": "son", "portee": 12, "plein": 4, "courbe": "forte",
+                                     "morts_ecoutent": True}))
+        self.assertEqual(c.instantane()["son"]["portee"], 6.0)   # pas avant traiter()
+        messages = c.traiter(None, [])
+        son = c.instantane()["son"]
+        self.assertEqual((son["plein"], son["portee"], son["courbe"], son["morts_ecoutent"]),
+                         (4.0, 12.0, "forte", True))
+        self.assertIn("12 m", messages[0])
+
+    def test_refus(self):
+        c = Controle()
+        for mauvais in ({"portee": "loin"}, {"portee": 500}, {"plein": -1}, {"courbe": "carree"},
+                        {"morts_entre_eux": "oui"}, {"portee": float("nan")}, {"portee": 0.1}):
+            self.assertIsNotNone(c.envoyer(dict(mauvais, action="son")), mauvais)
+
+    def test_plein_toujours_plus_petit_que_la_portee(self):
+        c = Controle()
+        c.regler_son({"portee": 3})                  # plein (2 m) reste dessous
+        self.assertEqual((c.son["plein"], c.son["portee"]), (2.0, 3.0))
+        c.regler_son({"portee": 1.5})                # plein descend
+        self.assertEqual((c.son["plein"], c.son["portee"]), (1.0, 1.5))
+        c.regler_son({"plein": 10})                  # portée monte
+        self.assertEqual((c.son["plein"], c.son["portee"]), (10.0, 10.5))
+
+
 class TestMortsAutomatiques(unittest.TestCase):
     """Grande carte : une croix là où un joueur a disparu -> il passe mort tout seul."""
 

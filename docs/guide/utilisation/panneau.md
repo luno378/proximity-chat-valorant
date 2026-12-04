@@ -66,6 +66,24 @@ Un joueur utilise une ancienne version qui n'annonce pas son nom. Ça marche, ma
 
 Trois boutons en haut à droite changent le son **pour toute la partie**. → [Modes et morts](./modes/)
 
+## Son de proximité
+
+Ce bloc règle le son du **salon vocal** (le lien des joueurs), en direct, pour tout le monde :
+
+| Réglage | Ce que ça fait |
+|---|---|
+| **Portée** | au-delà de cette distance, on n'entend plus rien (6 m au départ ; la carte fait environ 120 m) |
+| **Plein volume jusqu'à** | plus près que ça, on s'entend à fond (2 m au départ) |
+| **Comment le son baisse** | *Doucement* : reste fort longtemps, puis chute près de la portée. *Régulier* : baisse régulière. *Vite* : baisse dès qu'on s'éloigne. Le petit dessin montre la courbe |
+| **Les morts s'entendent entre eux** | les joueurs morts se parlent à plein volume (les vivants ne les entendent pas) |
+| **Les morts entendent les vivants** | les morts écoutent la partie, sans être entendus |
+
+::: tip Point de départ
+Pour une partie de Valorant, essaie une **portée de 15 à 20 m** avec **plein volume jusqu'à 3 m** et la courbe **Doucement**, puis ajuste.
+:::
+
+Avec Mumble, la portée se règle dans Mumble lui-même (ces réglages ne s'appliquent qu'au salon vocal).
+
 ## Accès depuis un téléphone
 
 Par sécurité, le panneau n'est accessible **que depuis le PC observateur**. Pour le piloter depuis un téléphone ou un autre PC du réseau :

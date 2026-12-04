@@ -117,6 +117,7 @@ Les joueurs n'ont **rien à installer** : ils ouvrent un lien, choisissent leur 
 - Le **panneau de contrôle** reste privé : seul le salon vocal est sur Internet.
 - Un joueur qui rejoint avec un nom inconnu est **ajouté** au panneau : place-le d'un clic.
 - Mort, modes *Tout le monde* et *Silence* : comme avec Mumble.
+- La **portée**, la façon dont le son baisse et ce qu'entendent les morts se règlent dans le panneau, bloc **[Son de proximité](../utilisation/panneau/#son-de-proximite)**. Chaque joueur règle lui-même son micro, ses touches et le volume de chacun.
 - Jusqu'à une **dizaine de joueurs** : au-delà, chaque PC envoie sa voix à trop de monde.
 - Pour essayer seul : `python simulateur.py --joueurs Alice,Bob`, puis ouvre `http://127.0.0.1:8090/#bip` dans deux onglets (`#bip` remplace le micro par un son).
 :::

@@ -35,24 +35,48 @@ permalink: /guide/installation/joueur/
 
 ::: tip Ça marche quand…
 - en haut de la page, la pastille est **verte** ;
-- la barre jaune **« Ton micro »** bouge quand tu parles ;
+- la barre de **« Mon micro »** bouge quand tu parles (elle devient verte quand les autres t'entendent) ;
 - dans **Joueurs**, chaque nom a une pastille **verte**.
 :::
 
-## Pendant la partie
+## Tes réglages
+
+Tout se règle sur la page, et ton navigateur s'en souvient pour la prochaine fois.
 
 | Tu veux… | Fais ça |
 |---|---|
-| couper ton micro | bouton **🎤 Couper mon micro** |
-| entendre les autres plus fort ou moins fort | curseur **Volume des autres** |
+| changer de micro (casque, webcam…) | liste **Micro utilisé** |
+| que les autres t'entendent plus fort | curseur **Volume de mon micro** |
+| que ton micro s'allume seulement quand tu parles | **Quand je parle**, puis règle la **Sensibilité** : quand tu parles, la barre doit dépasser le trait jaune ; quand tu te tais, elle doit rester dessous |
+| parler seulement en appuyant sur une touche | **Touche (talkie)**, puis clique pour choisir la touche |
+| couper ton micro | bouton **🎤 Couper mon micro**, ou la touche **M** (modifiable) |
+| t'entendre toi-même pour tester | case **M'entendre** (avec un casque) |
+| changer de casque / haut-parleurs | liste **Casque / haut-parleurs** (Chrome et Edge) |
+| entendre tout le monde plus fort | curseur **Volume général** |
+| baisser ou couper **un seul** joueur | son curseur dans **Joueurs**, ou le bouton 🔊 à côté |
 | quitter | ferme l'onglet |
 
-Tu es **mort** dans la partie ? Tu n'entends plus personne, et personne ne t'entend : c'est normal. Tout revient à la manche suivante.
+::: warning Les touches ne marchent que si la page est devant
+Pendant que tu joues, Valorant a le clavier : le navigateur ne voit pas tes touches. Les touches (talkie, couper) marchent donc seulement quand **l'onglet du chat est devant**. **En jeu, choisis « Quand je parle »** : ton micro s'allume tout seul dès que tu parles.
+:::
+
+Tu es **mort** dans la partie ? Selon ce que l'organisateur a choisi, tu n'entends personne, seulement les autres morts, ou les vivants (sans qu'ils t'entendent). La page te dit lequel. Tout revient à la manche suivante.
 
 ## Un souci ?
 
 ::: details Le navigateur ne m'a pas demandé le micro / « Micro refusé »
 Clique sur l'icône juste à gauche de l'adresse (le cadenas 🔒), mets **Micro : Autoriser**, puis recharge la page (touche **F5**). Vérifie aussi que ton casque est bien branché.
+:::
+
+::: details Mon micro marche, mais la barre ne bouge pas / « Aucun son ne vient de ce micro »
+La page a pris un autre micro que le tien (souvent celui de la webcam, ou un micro « virtuel »).
+1. Dans **Micro utilisé**, choisis ton casque, puis parle : la barre doit bouger.
+2. Toujours rien ? Vérifie que le micro n'est pas coupé sur le casque (bouton ou molette), et dans Windows : **Paramètres → Système → Son → Entrée**.
+3. Si une autre appli (Discord…) utilise le micro en mode exclusif, ferme-la et réessaie.
+:::
+
+::: details Les autres m'entendent couper au début de mes phrases
+En mode **Quand je parle**, la sensibilité est trop haute : baisse un peu le curseur **Sensibilité** (le trait jaune vers la gauche).
 :::
 
 ::: details La page dit « Pas encore vu sur la carte »
@@ -74,7 +98,7 @@ Le programme de l'organisateur est arrêté : préviens-le. Personne ne s'entend
 ::: details Je n'entends personne alors que tout est vert
 - Les autres sont peut-être juste **trop loin** de toi sur la carte : c'est voulu.
 - Tu es peut-être **mort**, ou l'organisateur a mis le mode **Silence**.
-- Vérifie le son de ton PC et le curseur **Volume des autres**.
+- Vérifie le son de ton PC, le curseur **Volume général**, et le curseur de ce joueur dans **Joueurs**.
 :::
 
 ::: info Ton groupe utilise Mumble ?

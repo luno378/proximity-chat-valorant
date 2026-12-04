@@ -349,3 +349,15 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Limites : une dizaine de joueurs ; réseaux très fermés (école, entreprise) parfois bloqués.
 
 **130 tests**, tous verts.
+
+## Réglages du son (4 décembre 2026)
+
+- Panneau, bloc « Son de proximité » : portée, plein volume jusqu'à, courbe (douce / lineaire /
+  forte), morts_entre_eux, morts_ecoutent. Commande `{"action": "son", ...}` validée par
+  `verifier_son()` (controle.py), envoyée aux navigateurs avec chaque message de positions.
+- Page joueur : le micro passe par Web Audio (volume -> porte -> MediaStreamDestination), donc
+  changer de micro ne renégocie rien. Modes toujours / voix (seuil en dB) / touche. Alerte si
+  aucun son pendant 5 s. Volume par joueur (gain « perso »). Réglages dans localStorage.
+- Le volume selon la distance est calculé en JS (le PannerNode ne sert plus qu'à la direction).
+- Limite : les touches ne marchent que si l'onglet est devant (expliqué sur la page et la doc).
+- Vérifié dans le navigateur (simulateur, ports 8181/8191, `#bip`). **138 tests**, tous verts.

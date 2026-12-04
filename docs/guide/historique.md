@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Réglages du son
+  time="4 décembre 2026" type=important
+
+  Panneau : **portée**, distance de plein volume, courbe (doucement / régulier / vite), les morts s'entendent entre eux ou écoutent les vivants. Page joueur : **choix du micro** et du casque, alerte si le micro n'envoie aucun son, volume du micro, **activation à la voix** (sensibilité) ou **talkie** (touche), touche pour couper, volume par joueur, réglages gardés. 138 tests.
+
 - Salon vocal dans le navigateur
   time="4 décembre 2026" type=important
 

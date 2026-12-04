@@ -7,7 +7,8 @@ Comment ça marche :
   - ce PC sert la page, présente les joueurs les uns aux autres (« signalisation ») et envoie
     les positions plusieurs fois par seconde ;
   - chaque navigateur règle le volume et la gauche/droite de chaque voix selon la distance
-    (Web Audio), comme le faisait Mumble : plein volume jusqu'à 2 m, plus rien après 6 m.
+    (Web Audio). La portée et la façon dont le son baisse se règlent dans le panneau de
+    l'observateur ; chaque joueur règle son micro, ses touches et le volume de chacun.
 
 Le micro n'est autorisé par les navigateurs que sur une page https (ou sur ce PC lui-même) :
 pour les joueurs, on passe par Tailscale Funnel (voir lien_funnel()).
@@ -16,7 +17,8 @@ Messages envoyés au navigateur (flux « server-sent events », une ligne JSON p
   {"type": "arrivee", "id": ..., "nom": ...}      un joueur arrive
   {"type": "depart", "id": ...}                    un joueur part
   {"type": "signal", "de": id, "donnees": {...}}   message WebRTC d'un autre joueur
-  {"type": "positions", "positions": {...}, "loin": [...]}
+  {"type": "positions", "positions": {...}, "loin": [...], "morts": [...], "reglages": {...}}
+     reglages : plein, portee, courbe, morts_entre_eux, morts_ecoutent, taille, mode
   {"type": "remplace"}                             même nom connecté ailleurs : celui-ci s'arrête
 
 Bibliothèque standard uniquement.
@@ -57,7 +59,9 @@ class SalonVocal:
                  taille_carte: float = TAILLE_CARTE_M, distance_min: float = 2.0,
                  distance_max: float = 6.0):
         self.controle = controle
-        self.reglages = {"taille": taille_carte, "min": distance_min, "max": distance_max}
+        self.taille_carte = taille_carte
+        if (distance_min, distance_max) != (2.0, 6.0):   # --min / --max du simulateur
+            controle.regler_son({"plein": distance_min, "portee": distance_max})
         self.participants: dict[str, Participant] = {}
         self.verrou = threading.Lock()
         self.dernier: dict = {"type": "positions", "positions": {}, "loin": []}
@@ -149,7 +153,7 @@ class SalonVocal:
             self.participants[nouveau.id] = nouveau
             nouveau.file.put(self.dernier)
         print(f"Salon vocal : {nom} arrive ({len(autres) + 1} dans le salon)")
-        return 200, {"id": nouveau.id, "nom": nom, "pairs": autres, "reglages": self.reglages}
+        return 200, {"id": nouveau.id, "nom": nom, "pairs": autres, "reglages": self.reglages()}
 
     def relayer(self, de, a, donnees) -> tuple[int, dict]:
         if not isinstance(donnees, dict):
@@ -214,10 +218,18 @@ class SalonVocal:
 
     # --- appelé par la boucle principale -----------------------------------------------------
 
+    def reglages(self) -> dict:
+        """Ce que chaque navigateur doit savoir pour régler le son (vient du panneau)."""
+        etat = self.controle.instantane()
+        return dict(etat["son"], taille=self.taille_carte, mode=etat["mode"])
+
     def diffuser(self, positions: dict, loin=()) -> None:
+        etat = self.controle.instantane()
         message = {"type": "positions",
                    "positions": {nom: [round(x, 4), round(y, 4)] for nom, (x, y) in positions.items()},
-                   "loin": sorted(loin)}
+                   "loin": sorted(loin),
+                   "morts": sorted(n for n, e in etat["etats"].items() if e == "mort"),
+                   "reglages": dict(etat["son"], taille=self.taille_carte, mode=etat["mode"])}
         maintenant = time.monotonic()
         with self.verrou:
             self.dernier = message
@@ -319,15 +331,33 @@ PAGE = r"""<!doctype html>
   .etat { display:flex; align-items:center; gap:8px; font-size:15px; }
   .pastille { width:10px; height:10px; border-radius:50%; background:var(--gris); flex:none; }
   .ok { background:var(--vert); } .attente { background:var(--jaune); } .ko { background:var(--rouge); }
-  .ligne { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #2c3a47; }
-  .ligne:first-child { border-top:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--gris); margin:0 0 12px; }
+  .joueur { padding:8px 0; border-top:1px solid #2c3a47; } .joueur:first-child { border-top:0; }
+  .ligne { display:flex; align-items:center; gap:10px; }
+  .ligne-volume { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .ligne-volume input { flex:1; } .pourcent { width:42px; text-align:right; }
+  button.petit { width:auto; padding:6px 10px; font-size:13px; font-weight:500; margin-top:8px; }
+  .ligne-volume button.petit { margin-top:0; }
+  .titre-curseur { display:flex; justify-content:space-between; margin-top:14px; }
+  .titre-curseur b { color:var(--texte); font-weight:600; }
+  .choix3 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .choix3 button { margin-top:0; background:#2c3a47; font-size:14px; padding:10px 4px; }
+  .choix3 button.actif { background:var(--rouge); }
+  .niveau-ligne { display:flex; align-items:center; gap:10px; margin-top:12px; }
+  .niveau-ligne .barre { flex:1; position:relative; overflow:visible; height:10px; }
+  #niveau i { background:var(--gris); border-radius:3px; transition:none; }
+  #niveau.actif i { background:var(--vert); }
+  #marque-seuil { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--jaune); }
+  #parle { width:120px; }
+  .alerte { color:var(--jaune); font-size:13px; margin:8px 0 0; }
+  .case { display:flex; gap:8px; align-items:center; color:var(--texte); font-size:14px; margin-top:12px; cursor:pointer; }
+  .case input { width:16px; height:16px; flex:none; }
   .nom { flex:1; } .detail { color:var(--gris); font-size:12px; }
   .barre { width:90px; height:6px; background:#0f1923; border-radius:3px; overflow:hidden; }
   .barre i { display:block; height:100%; width:0; background:var(--vert); transition:width .2s; }
   .rangee { display:flex; gap:10px; } .rangee button { margin-top:0; }
   input[type=range] { width:100%; }
   canvas { width:100%; max-width:240px; aspect-ratio:1; background:#0f1923; border-radius:6px; display:block; margin:0 auto; }
-  #niveau { height:6px; } #niveau i { background:var(--jaune); }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -351,21 +381,65 @@ PAGE = r"""<!doctype html>
       <div class="etat"><span class="pastille" id="p-etat"></span><span id="t-etat">Connexion…</span></div>
       <p class="detail" id="t-carte" style="margin:8px 0 0"></p>
     </div>
+
     <div class="bloc">
-      <label>Ton micro</label>
-      <div class="barre" id="niveau" style="width:100%"><i></i></div>
+      <h2>Mon micro</h2>
+      <div id="bloc-choix-micro">
+        <label for="choix-micro">Micro utilisé</label>
+        <select id="choix-micro"></select>
+      </div>
+      <div class="niveau-ligne">
+        <div class="barre" id="niveau"><i></i><b id="marque-seuil" hidden></b></div>
+        <span id="parle" class="detail">—</span>
+      </div>
+      <p class="alerte" id="alerte-micro" hidden></p>
+
+      <label for="gain-micro" class="titre-curseur">Volume de mon micro <b id="v-gain-micro"></b></label>
+      <input id="gain-micro" type="range" min="0" max="300" step="5">
+
+      <label class="titre-curseur">Quand mon micro est actif</label>
+      <div class="choix3">
+        <button data-parole="toujours">Toujours</button>
+        <button data-parole="voix">Quand je parle</button>
+        <button data-parole="touche">Touche (talkie)</button>
+      </div>
+      <div id="bloc-seuil" hidden>
+        <label for="seuil" class="titre-curseur">Sensibilité (la barre doit dépasser le trait) <b id="v-seuil"></b></label>
+        <input id="seuil" type="range" min="0" max="90" step="1">
+      </div>
+      <div id="bloc-touche" hidden>
+        <button class="gris petit" id="touche-ptt"></button>
+      </div>
+
       <div class="rangee" style="margin-top:12px">
         <button id="micro" class="gris">🎤 Couper mon micro</button>
       </div>
-      <label for="volume" style="margin-top:14px">Volume des autres</label>
-      <input id="volume" type="range" min="0" max="200" value="100">
+      <button class="gris petit" id="touche-muet"></button>
+      <label class="case"><input type="checkbox" id="ecoute">M'entendre (pour tester le micro, avec un casque)</label>
+      <p class="astuce">Les touches ne marchent que si <b>cet onglet est devant</b> : pendant que tu joues,
+        le navigateur ne voit pas ton clavier. En jeu, choisis <b>« Quand je parle »</b> : ton micro
+        s'allume tout seul dès que tu parles.</p>
     </div>
+
     <div class="bloc">
-      <label>Joueurs</label>
-      <div id="liste"><p class="detail">Personne d'autre pour l'instant.</p></div>
+      <h2>Ce que j'entends</h2>
+      <div id="bloc-sortie" hidden>
+        <label for="choix-sortie">Casque / haut-parleurs</label>
+        <select id="choix-sortie"></select>
+      </div>
+      <label for="volume" class="titre-curseur">Volume général <b id="v-volume"></b></label>
+      <input id="volume" type="range" min="0" max="200" step="5">
     </div>
+
     <div class="bloc">
-      <label>Carte (toi en blanc, les autres en couleur, cercle = portée)</label>
+      <h2>Joueurs</h2>
+      <p class="detail" id="personne">Personne d'autre pour l'instant.</p>
+      <div id="liste"></div>
+    </div>
+
+    <div class="bloc">
+      <h2>Carte</h2>
+      <p class="detail" style="margin:0 0 8px">Toi en blanc, les autres en vert si tu les entends. Cercle plein = plein volume, cercle pointillé = portée.</p>
       <canvas id="carte" width="300" height="300"></canvas>
     </div>
     <p class="astuce">Laisse cet onglet ouvert pendant la partie (tu peux aller sur Valorant).</p>
@@ -376,11 +450,21 @@ PAGE = r"""<!doctype html>
 const ICE = [{urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]},
              {urls: "stun:stun.cloudflare.com:3478"}];
 const SANS_NOUVELLES = 3000;     // ms sans positions : l'observateur ne répond plus
+const MAINTIEN_VOIX = 400;       // ms : le micro reste ouvert un peu après la fin d'un mot
 const $ = (id) => document.getElementById(id);
 const norm = (n) => String(n).trim().replace(/\s+/g, " ").toLowerCase();
 
-let moi = null, reglages = null, ctx = null, micro = null, sortie = null, flux = null;
-let pairs = new Map(), positions = {}, loin = new Set(), recuA = 0, envois = Promise.resolve();
+// Réglages du joueur, gardés dans ce navigateur
+const DEFAUT = {micro: "", sortie: "", gain: 100, parole: "voix", seuil: 25, volume: 100, volumes: {},
+                ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"}};
+let cfg = {...DEFAUT};
+try { cfg = {...DEFAUT, ...JSON.parse(localStorage.getItem("reglages-joueur") || "{}")}; } catch (e) {}
+const garder = () => localStorage.setItem("reglages-joueur", JSON.stringify(cfg));
+
+let moi = null, reglages = null, ctx = null, flux = null;
+let micro = null, sourceMicro = null, gainMicro = null, porte = null, envoi = null, ecoute = null, analyse = null;
+let sortie = null, muet = false, toucheEnfoncee = false, attenteTouche = null, derniereVoix = 0, silenceDepuis = 0;
+let pairs = new Map(), positions = {}, loin = new Set(), morts = new Set(), recuA = 0, envois = Promise.resolve();
 let premierePosition = true;
 
 async function poster(chemin, donnees) {
@@ -410,6 +494,12 @@ async function chargerNoms() {
 }
 $("choix").onchange = () => { $("autre").hidden = $("choix").value !== ""; if (!$("autre").hidden) $("autre").focus(); };
 
+function contraintes(id) {
+  const c = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
+  if (id) c.deviceId = {ideal: id};
+  return {audio: c};
+}
+
 $("entrer").onclick = async () => {
   const nom = ($("choix").value || $("autre").value).trim();
   if (!nom) { $("erreur").textContent = "Écris ton nom."; return; }
@@ -421,23 +511,163 @@ $("entrer").onclick = async () => {
       o.frequency.value = 440 + Math.random() * 300; g.gain.value = 0.2;
       o.connect(g).connect(d); o.start(); micro = d.stream;
     } else {
-      micro = await navigator.mediaDevices.getUserMedia(
-        {audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+      micro = await navigator.mediaDevices.getUserMedia(contraintes(cfg.micro));
     }
   } catch (e) {
     $("erreur").textContent = "Micro refusé ou introuvable. Autorise le micro (icône à gauche de l'adresse), puis réessaie.";
     $("entrer").disabled = false; return;
   }
-  sortie = ctx.createGain(); sortie.connect(ctx.destination);
-  mesurerMicro();
+  preparerAudio();
   localStorage.setItem("nom", nom);
   try { await entrer(nom); }
   catch (e) { $("erreur").textContent = e.message; $("entrer").disabled = false; return; }
   $("accueil").hidden = true; $("salon").hidden = false;
+  listerAppareils();
   setInterval(veiller, 1000);
   requestAnimationFrame(dessiner);
 };
 
+// Le micro passe par : volume -> porte (coupé / voix / touche) -> ce qu'on envoie aux autres.
+// Changer de micro ne change que le début de la chaîne : pas besoin de reconnecter les joueurs.
+function preparerAudio() {
+  gainMicro = ctx.createGain(); gainMicro.gain.value = cfg.gain / 100;
+  porte = ctx.createGain(); porte.gain.value = 0;
+  envoi = ctx.createMediaStreamDestination();
+  ecoute = ctx.createGain(); ecoute.gain.value = 0;
+  analyse = ctx.createAnalyser(); analyse.fftSize = 1024;
+  gainMicro.connect(porte).connect(envoi);
+  gainMicro.connect(analyse);
+  gainMicro.connect(ecoute).connect(ctx.destination);
+  brancherMicro(micro);
+  sortie = ctx.createGain(); sortie.gain.value = cfg.volume / 100; sortie.connect(ctx.destination);
+  if (cfg.sortie && ctx.setSinkId) ctx.setSinkId(cfg.sortie).catch(() => {});
+  surveillerMicro();
+  afficherReglages();
+}
+
+function brancherMicro(flot) {
+  if (sourceMicro) sourceMicro.disconnect();
+  sourceMicro = ctx.createMediaStreamSource(flot);
+  sourceMicro.connect(gainMicro);
+  silenceDepuis = Date.now();
+  for (const piste of flot.getAudioTracks()) {
+    piste.onended = () => alerteMicro("Ton micro s'est arrêté (débranché ?). Choisis-en un autre dans la liste.");
+  }
+}
+
+async function changerMicro(id) {
+  try {
+    const nouveau = await navigator.mediaDevices.getUserMedia(
+      {audio: {...contraintes().audio, deviceId: id ? {exact: id} : undefined}});
+    const ancien = micro; micro = nouveau; brancherMicro(micro);
+    if (ancien) ancien.getTracks().forEach((t) => t.stop());
+    cfg.micro = id; garder(); alerteMicro("");
+  } catch (e) { alerteMicro("Impossible d'ouvrir ce micro (utilisé par une autre appli ?)."); }
+  listerAppareils();
+}
+
+async function listerAppareils() {
+  if (location.hash === "#bip" || !navigator.mediaDevices.enumerateDevices) { $("bloc-choix-micro").hidden = true; return; }
+  const appareils = await navigator.mediaDevices.enumerateDevices();
+  const actuel = micro && micro.getAudioTracks()[0] ? micro.getAudioTracks()[0].getSettings().deviceId : "";
+  const choix = $("choix-micro"); choix.innerHTML = "";
+  for (const a of appareils.filter((a) => a.kind === "audioinput")) {
+    if (a.deviceId === "communications") continue;   // doublon Windows
+    choix.add(new Option(a.deviceId === "default" ? "Par défaut de Windows (" + a.label.replace(/^Default - |^Par défaut - /, "") + ")"
+                                                   : (a.label || "Micro"), a.deviceId));
+  }
+  choix.value = [...choix.options].some((o) => o.value === actuel) ? actuel : (choix.options[0] ? choix.options[0].value : "");
+  if (ctx && ctx.setSinkId) {
+    const sorties = appareils.filter((a) => a.kind === "audiooutput" && a.deviceId !== "communications");
+    const s = $("choix-sortie"); s.innerHTML = "";
+    for (const a of sorties) s.add(new Option(a.deviceId === "default" ? "Par défaut de Windows" : (a.label || "Sortie"),
+                                              a.deviceId === "default" ? "" : a.deviceId));
+    s.value = [...s.options].some((o) => o.value === cfg.sortie) ? cfg.sortie : "";
+    $("bloc-sortie").hidden = sorties.length < 2;
+  }
+}
+$("choix-micro").onchange = () => changerMicro($("choix-micro").value);
+$("choix-sortie").onchange = () => {
+  cfg.sortie = $("choix-sortie").value; garder();
+  ctx.setSinkId(cfg.sortie).catch(() => {});
+};
+if (navigator.mediaDevices) navigator.mediaDevices.ondevicechange = () => { if (ctx) listerAppareils(); };
+
+// Niveau du micro, porte (voix / touche / coupé) et alerte « aucun son »
+function niveauMicro() {     // 0 à 100 (échelle en décibels : -60 dB = 0, 0 dB = 100)
+  const d = new Float32Array(analyse.fftSize);
+  analyse.getFloatTimeDomainData(d);
+  let somme = 0; for (const v of d) somme += v * v;
+  const db = 20 * Math.log10(Math.sqrt(somme / d.length) + 1e-9);
+  return Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+}
+
+function surveillerMicro() {
+  setInterval(() => {
+    const n = niveauMicro(), maintenant = Date.now();
+    if (n >= cfg.seuil) derniereVoix = maintenant;
+    const ouvert = !muet && (cfg.parole === "toujours"
+      || (cfg.parole === "voix" && maintenant - derniereVoix < MAINTIEN_VOIX)
+      || (cfg.parole === "touche" && toucheEnfoncee));
+    porte.gain.setTargetAtTime(ouvert ? 1 : 0, ctx.currentTime, 0.01);
+    $("niveau").firstElementChild.style.width = n + "%";
+    $("niveau").classList.toggle("actif", ouvert);
+    $("parle").textContent = muet ? "🔇 coupé" : ouvert ? "🟢 on t'entend" : cfg.parole === "touche" ? "⚪ appuie sur " + cfg.ptt.nom : "⚪ silence";
+    // Aucun son du tout pendant 5 s : le micro choisi n'est sûrement pas le bon
+    if (n > 8) { silenceDepuis = maintenant; if ($("alerte-micro").dataset.silence) alerteMicro(""); }
+    else if (maintenant - silenceDepuis > 5000 && !$("alerte-micro").textContent) {
+      alerteMicro("Aucun son ne vient de ce micro. Parle un peu : si la barre ne bouge pas, choisis un autre micro dans la liste au-dessus, ou vérifie qu'il n'est pas coupé (bouton sur le casque, paramètres son de Windows).", true);
+    }
+  }, 30);
+}
+function alerteMicro(texte, silence) {
+  $("alerte-micro").textContent = texte; $("alerte-micro").hidden = !texte;
+  if (silence) $("alerte-micro").dataset.silence = "1"; else delete $("alerte-micro").dataset.silence;
+}
+
+// --- réglages du joueur (boutons, curseurs, touches) -------------------------------------------
+function afficherReglages() {
+  $("gain-micro").value = cfg.gain; $("v-gain-micro").textContent = cfg.gain + " %";
+  $("seuil").value = cfg.seuil; $("v-seuil").textContent = cfg.seuil;
+  $("marque-seuil").style.left = cfg.seuil + "%";
+  $("marque-seuil").hidden = cfg.parole !== "voix";
+  $("volume").value = cfg.volume; $("v-volume").textContent = cfg.volume + " %";
+  document.querySelectorAll("[data-parole]").forEach((b) => b.classList.toggle("actif", b.dataset.parole === cfg.parole));
+  $("bloc-seuil").hidden = cfg.parole !== "voix";
+  $("bloc-touche").hidden = cfg.parole !== "touche";
+  $("touche-ptt").textContent = attenteTouche === "ptt" ? "Appuie sur une touche…" : `Touche pour parler : ${cfg.ptt.nom} (cliquer pour changer)`;
+  $("touche-muet").textContent = attenteTouche === "muet" ? "Appuie sur une touche…" : `Raccourci couper / rétablir : ${cfg.muet.nom} (cliquer pour changer)`;
+  $("micro").textContent = muet ? "🔇 Micro coupé : clique pour parler" : "🎤 Couper mon micro";
+  $("micro").className = muet ? "" : "gris";
+}
+$("gain-micro").oninput = () => { cfg.gain = +$("gain-micro").value; gainMicro.gain.value = cfg.gain / 100; garder(); afficherReglages(); };
+$("seuil").oninput = () => { cfg.seuil = +$("seuil").value; garder(); afficherReglages(); };
+$("volume").oninput = () => { cfg.volume = +$("volume").value; sortie.gain.value = cfg.volume / 100; garder(); afficherReglages(); };
+document.querySelectorAll("[data-parole]").forEach((b) => b.onclick = () => { cfg.parole = b.dataset.parole; garder(); afficherReglages(); });
+$("micro").onclick = () => { muet = !muet; afficherReglages(); };
+$("ecoute").onchange = () => { ecoute.gain.value = $("ecoute").checked ? 1 : 0; };
+$("touche-ptt").onclick = () => { attenteTouche = "ptt"; afficherReglages(); };
+$("touche-muet").onclick = () => { attenteTouche = "muet"; afficherReglages(); };
+
+function nomTouche(e) {
+  if (e.key === " ") return "Espace";
+  return e.key.length === 1 ? e.key.toUpperCase() : e.key;
+}
+addEventListener("keydown", (e) => {
+  if (!ctx || $("salon").hidden) return;
+  if (attenteTouche) {
+    e.preventDefault();
+    if (e.code !== "Escape") cfg[attenteTouche] = {code: e.code, nom: nomTouche(e)};
+    attenteTouche = null; garder(); afficherReglages(); return;
+  }
+  if (e.repeat) return;
+  if (e.code === cfg.muet.code) { e.preventDefault(); muet = !muet; afficherReglages(); }
+  else if (e.code === cfg.ptt.code && cfg.parole === "touche") { e.preventDefault(); toucheEnfoncee = true; }
+});
+addEventListener("keyup", (e) => { if (e.code === cfg.ptt.code) toucheEnfoncee = false; });
+addEventListener("blur", () => { toucheEnfoncee = false; });
+
+// --- connexion au salon ----------------------------------------------------------------------
 async function entrer(nom) {
   const r = await poster("rejoindre", {nom});
   moi = {id: r.id, nom: r.nom}; reglages = r.reglages;
@@ -462,7 +692,11 @@ function reconnecter() {   // coupure (Wi-Fi, veille...) : on repart de zéro, m
 
 // --- messages du serveur ---------------------------------------------------------------------
 function recevoir(m) {
-  if (m.type === "positions") { positions = m.positions; loin = new Set(m.loin.map(norm)); recuA = Date.now(); appliquer(); }
+  if (m.type === "positions") {
+    positions = m.positions; loin = new Set(m.loin.map(norm)); morts = new Set((m.morts || []).map(norm));
+    if (m.reglages) reglages = m.reglages;
+    recuA = Date.now(); appliquer();
+  }
   else if (m.type === "arrivee") creerPair(m.id, m.nom, false);
   else if (m.type === "depart") fermerPair(m.id);
   else if (m.type === "signal") surSignal(m.de, m.donnees);
@@ -473,23 +707,29 @@ function recevoir(m) {
 }
 
 // --- connexions avec les autres joueurs ------------------------------------------------------
+// Chaque voix : volume choisi pour ce joueur -> (proximité : volume selon la distance + gauche/droite)
+//                                            -> (direct : morts entre eux, plein volume)
 function creerPair(id, nom, initiateur) {
   if (pairs.has(id)) return pairs.get(id);
   const pc = new RTCPeerConnection({iceServers: ICE});
-  const gain = ctx.createGain(); gain.gain.value = 0;
+  const perso = ctx.createGain(); perso.gain.value = volumePerso(nom) / 100;
+  const proxi = ctx.createGain(); proxi.gain.value = 0;
+  const direct = ctx.createGain(); direct.gain.value = 0;
+  // Le panner ne sert qu'à la direction (gauche/droite) : le volume est calculé ici (proxi)
   const panner = new PannerNode(ctx, {panningModel: "HRTF", distanceModel: "linear",
-    refDistance: reglages.min, maxDistance: reglages.max, rolloffFactor: 1});
-  gain.connect(panner).connect(sortie);
-  const p = {id, nom, pc, gain, panner, audio: null, attente: [], chaine: Promise.resolve(),
-             distance: null, audible: false, place: false};
+    refDistance: 1, maxDistance: 10000, rolloffFactor: 0});
+  perso.connect(proxi).connect(panner).connect(sortie);
+  perso.connect(direct).connect(sortie);
+  const p = {id, nom, pc, perso, proxi, direct, panner, audio: null, attente: [], chaine: Promise.resolve(),
+             distance: null, volume: 0, place: false, ligne: null};
   pairs.set(id, p);
-  for (const piste of micro.getTracks()) pc.addTrack(piste, micro);
+  for (const piste of envoi.stream.getTracks()) pc.addTrack(piste, envoi.stream);
   pc.ontrack = (e) => {
     const flot = e.streams[0] || new MediaStream([e.track]);
     if (p.audio) return;
     p.audio = new Audio(); p.audio.muted = true; p.audio.srcObject = flot;   // sinon Chrome reste muet
     p.audio.play().catch(() => {});
-    ctx.createMediaStreamSource(flot).connect(gain);
+    ctx.createMediaStreamSource(flot).connect(perso);
   };
   pc.onicecandidate = (e) => { if (e.candidate) signaler(id, {candidat: e.candidate}); };
   pc.onconnectionstatechange = () => {
@@ -502,7 +742,7 @@ function creerPair(id, nom, initiateur) {
       signaler(id, {description: pc.localDescription});
     };
   }
-  afficherListe(); appliquer();
+  creerLigne(p); afficherListe(); appliquer();
   return p;
 }
 
@@ -529,20 +769,29 @@ function surSignal(de, d) {
 function fermerPair(id) {
   const p = pairs.get(id);
   if (!p) return;
-  p.pc.close(); p.gain.disconnect(); p.panner.disconnect();
+  p.pc.close(); p.perso.disconnect(); p.proxi.disconnect(); p.direct.disconnect(); p.panner.disconnect();
   if (p.audio) p.audio.srcObject = null;
+  if (p.ligne) p.ligne.remove();
   pairs.delete(id); afficherListe();
 }
 
 // --- le son selon la distance ----------------------------------------------------------------
 function enMetres(pos) { return [pos[0] * reglages.taille, pos[1] * reglages.taille]; }
 
+function volumeDistance(d, s) {   // même calcul que le dessin du panneau de l'observateur
+  if (d <= s.plein) return 1;
+  if (d >= s.portee) return 0;
+  const t = (d - s.plein) / (s.portee - s.plein);
+  return s.courbe === "douce" ? 1 - t * t : s.courbe === "forte" ? (1 - t) * (1 - t) : 1 - t;
+}
+
 function appliquer() {
-  if (!moi || !ctx) return;
-  const t = ctx.currentTime, lissage = premierePosition ? 0.001 : 0.12;
+  if (!moi || !ctx || !reglages) return;
+  const s = reglages, t = ctx.currentTime, lissage = premierePosition ? 0.001 : 0.12;
   const pos = {}; for (const [n, p] of Object.entries(positions)) pos[norm(n)] = p;
   const frais = Date.now() - recuA < SANS_NOUVELLES;
   const ici = frais ? pos[norm(moi.nom)] : null;
+  const jeSuisMort = morts.has(norm(moi.nom));
   const ecarte = !ici || loin.has(norm(moi.nom));
   const L = ctx.listener;
   if (ici) {
@@ -552,25 +801,29 @@ function appliquer() {
     premierePosition = false;
   }
   for (const p of pairs.values()) {
-    const sa = frais ? pos[norm(p.nom)] : null;
+    const sa = frais ? pos[norm(p.nom)] : null, ilEstMort = morts.has(norm(p.nom));
     p.place = !!sa;
-    p.audible = !ecarte && !!sa && !loin.has(norm(p.nom));
+    let proche = 0, direct = 0;
     if (sa) {
       const [x, z] = enMetres(sa);
       p.panner.positionX.setTargetAtTime(x, t, lissage);
       p.panner.positionZ.setTargetAtTime(z, t, lissage);
       p.distance = ici ? Math.hypot(x - enMetres(ici)[0], z - enMetres(ici)[1]) : null;
     } else p.distance = null;
-    p.gain.gain.setTargetAtTime(p.audible ? 1 : 0, t, 0.05);
+    if (frais && s.mode !== "silence") {
+      if (jeSuisMort) {
+        if (ilEstMort && s.morts_entre_eux) direct = 1;
+        else if (!ilEstMort && s.morts_ecoutent && !loin.has(norm(p.nom))) direct = 1;
+      } else if (!ecarte && sa && !loin.has(norm(p.nom)) && p.distance !== null) {
+        proche = volumeDistance(p.distance, s);
+      }
+    }
+    p.volume = Math.max(proche, direct);
+    p.proxi.gain.setTargetAtTime(proche, t, 0.05);
+    p.direct.gain.setTargetAtTime(direct, t, 0.05);
   }
-  afficherEtatCarte(ici, ecarte, frais);
+  afficherEtatCarte(ici, ecarte, frais, jeSuisMort);
   afficherListe();
-}
-
-function volumeEntendu(p) {   // même calcul que le PannerNode « linear »
-  if (!p.audible || p.distance === null) return 0;
-  const {min, max} = reglages;
-  return Math.max(0, Math.min(1, 1 - (Math.max(p.distance, min) - min) / (max - min)));
 }
 
 function veiller() { if (Date.now() - recuA >= SANS_NOUVELLES) appliquer(); }
@@ -578,34 +831,69 @@ function veiller() { if (Date.now() - recuA >= SANS_NOUVELLES) appliquer(); }
 // --- affichage -------------------------------------------------------------------------------
 function etat(classe, texte) { $("p-etat").className = "pastille " + classe; $("t-etat").textContent = texte; }
 
-function afficherEtatCarte(ici, ecarte, frais) {
-  if (!frais) $("t-carte").textContent = "L'observateur ne répond pas : personne ne s'entend pour l'instant.";
-  else if (loin.has(norm(moi.nom))) $("t-carte").textContent = "Tu es mis à l'écart (mort ou mode silence) : tu n'entends personne.";
-  else if (!ici) $("t-carte").textContent = "Pas encore vu sur la carte : l'observateur doit te placer.";
-  else $("t-carte").textContent = "Vu sur la carte ✔";
+function afficherEtatCarte(ici, ecarte, frais, jeSuisMort) {
+  const s = reglages;
+  let texte;
+  if (!frais) texte = "L'observateur ne répond pas : personne ne s'entend pour l'instant.";
+  else if (s.mode === "silence") texte = "Mode silence : personne ne s'entend.";
+  else if (jeSuisMort) texte = "Tu es mort : " + (s.morts_entre_eux && s.morts_ecoutent ? "tu entends les autres morts et les vivants (eux ne t'entendent pas)."
+    : s.morts_entre_eux ? "tu entends seulement les autres morts." : s.morts_ecoutent ? "tu entends les vivants, mais eux ne t'entendent pas." : "tu n'entends personne.");
+  else if (loin.has(norm(moi.nom))) texte = "Tu es mis à l'écart : tu n'entends personne.";
+  else if (!ici) texte = "Pas encore vu sur la carte : l'observateur doit te placer.";
+  else texte = s.mode === "tous" ? "Mode « tout le monde » : tu entends tout le monde ✔"
+    : `Vu sur la carte ✔ · plein volume jusqu'à ${s.plein} m, plus rien après ${s.portee} m`;
+  $("t-carte").textContent = texte;
   const connectes = [...pairs.values()].filter((p) => p.pc.connectionState === "connected").length;
-  if (moi) etat(ici && !ecarte ? "ok" : "attente",
-                `${moi.nom} · ${connectes} joueur(s) relié(s)`);
+  if (moi) etat(ici && !ecarte ? "ok" : "attente", `${moi.nom} · ${connectes} joueur(s) relié(s)`);
+}
+
+function volumePerso(nom) { const v = cfg.volumes[norm(nom)]; return v === undefined ? 100 : v; }
+
+function creerLigne(p) {     // créée une fois : le curseur reste utilisable pendant les mises à jour
+  const ligne = document.createElement("div");
+  ligne.className = "joueur";
+  ligne.innerHTML = `<div class="ligne"><span class="pastille"></span><span class="nom"></span>
+      <span class="detail"></span><span class="barre"><i></i></span></div>
+    <div class="ligne-volume"><button class="gris petit coupe" title="Couper / rétablir ce joueur">🔊</button>
+      <input type="range" min="0" max="200" step="5"><span class="detail pourcent"></span></div>`;
+  ligne.querySelector(".nom").textContent = p.nom;
+  const curseur = ligne.querySelector("input"), bouton = ligne.querySelector(".coupe");
+  const regler = (v) => {
+    cfg.volumes[norm(p.nom)] = v; garder();
+    p.perso.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.02);
+    curseur.value = v; ligne.querySelector(".pourcent").textContent = v + " %";
+    bouton.textContent = v === 0 ? "🔇" : "🔊";
+  };
+  curseur.oninput = () => regler(+curseur.value);
+  bouton.onclick = () => {
+    const v = volumePerso(p.nom);
+    if (v > 0) { cfg.avantCoupure = {...(cfg.avantCoupure || {}), [norm(p.nom)]: v}; regler(0); }
+    else regler((cfg.avantCoupure || {})[norm(p.nom)] || 100);
+  };
+  curseur.value = volumePerso(p.nom);
+  ligne.querySelector(".pourcent").textContent = curseur.value + " %";
+  bouton.textContent = +curseur.value === 0 ? "🔇" : "🔊";
+  p.ligne = ligne;
+  const liste = $("liste");
+  const apres = [...pairs.values()].filter((q) => q.ligne && q !== p && q.nom.localeCompare(p.nom) > 0)
+    .sort((a, b) => a.nom.localeCompare(b.nom))[0];
+  liste.insertBefore(ligne, apres ? apres.ligne : null);
 }
 
 function afficherListe() {
-  const liste = $("liste");
-  if (!pairs.size) { liste.innerHTML = '<p class="detail">Personne d\'autre pour l\'instant.</p>'; return; }
-  liste.innerHTML = "";
-  for (const p of [...pairs.values()].sort((a, b) => a.nom.localeCompare(b.nom))) {
+  $("personne").hidden = pairs.size > 0;
+  for (const p of pairs.values()) {
+    if (!p.ligne) continue;
     const s = p.pc.connectionState;
     const classe = s === "connected" ? "ok" : (s === "failed" || s === "closed") ? "ko" : "attente";
     const detail = s === "failed" ? "connexion impossible (réseau trop fermé)"
       : s !== "connected" ? "connexion…"
+      : morts.has(norm(p.nom)) ? "mort" + (p.volume > 0 ? " · tu l'entends" : "")
       : !p.place ? "pas sur la carte" : loin.has(norm(p.nom)) ? "à l'écart"
-      : p.distance === null ? "" : `${p.distance.toFixed(1)} m`;
-    const ligne = document.createElement("div");
-    ligne.className = "ligne";
-    ligne.innerHTML = `<span class="pastille ${classe}"></span><span class="nom"></span>
-      <span class="detail"></span><span class="barre"><i style="width:${Math.round(volumeEntendu(p) * 100)}%"></i></span>`;
-    ligne.querySelector(".nom").textContent = p.nom;
-    ligne.querySelector(".detail").textContent = detail;
-    liste.appendChild(ligne);
+      : p.distance === null ? (p.volume > 0 ? "tu l'entends" : "") : `${p.distance.toFixed(1)} m`;
+    p.ligne.querySelector(".pastille").className = "pastille " + classe;
+    p.ligne.querySelector(".detail").textContent = detail;
+    p.ligne.querySelector(".barre i").style.width = Math.round(p.volume * 100) + "%";
   }
 }
 
@@ -614,37 +902,22 @@ function dessiner() {
   g.clearRect(0, 0, w, w);
   const pos = {}; for (const [n, p] of Object.entries(positions)) pos[norm(n)] = p;
   const ici = moi && pos[norm(moi.nom)];
-  if (ici && reglages) {
-    g.strokeStyle = "#3ddc9755"; g.beginPath();
-    g.arc(ici[0] * w, ici[1] * w, reglages.max / reglages.taille * w, 0, 7); g.stroke();
+  if (ici && reglages && reglages.mode === "proximite") {
+    g.strokeStyle = "#3ddc97aa"; g.setLineDash([]);
+    g.beginPath(); g.arc(ici[0] * w, ici[1] * w, reglages.plein / reglages.taille * w, 0, 7); g.stroke();
+    g.strokeStyle = "#3ddc9766"; g.setLineDash([4, 4]);
+    g.beginPath(); g.arc(ici[0] * w, ici[1] * w, reglages.portee / reglages.taille * w, 0, 7); g.stroke();
+    g.setLineDash([]);
   }
   for (const p of pairs.values()) {
     const sa = pos[norm(p.nom)]; if (!sa) continue;
-    g.fillStyle = volumeEntendu(p) > 0 ? "#3ddc97" : "#ff4655";
+    g.fillStyle = p.volume > 0 ? "#3ddc97" : "#ff4655";
     g.beginPath(); g.arc(sa[0] * w, sa[1] * w, 4, 0, 7); g.fill();
   }
   if (ici) { g.fillStyle = "#fff"; g.beginPath(); g.arc(ici[0] * w, ici[1] * w, 5, 0, 7); g.fill(); }
   requestAnimationFrame(dessiner);
 }
 
-function mesurerMicro() {
-  const a = ctx.createAnalyser(); a.fftSize = 512;
-  ctx.createMediaStreamSource(micro).connect(a);
-  const d = new Uint8Array(a.fftSize);
-  setInterval(() => {
-    a.getByteTimeDomainData(d);
-    let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128));
-    $("niveau").firstElementChild.style.width = Math.min(100, m / 64 * 100) + "%";
-  }, 100);
-}
-
-$("micro").onclick = () => {
-  const piste = micro.getAudioTracks()[0];
-  piste.enabled = !piste.enabled;
-  $("micro").textContent = piste.enabled ? "🎤 Couper mon micro" : "🔇 Micro coupé : clique pour parler";
-  $("micro").className = piste.enabled ? "gris" : "";
-};
-$("volume").oninput = () => { if (sortie) sortie.gain.value = $("volume").value / 100; };
 addEventListener("pagehide", () => { if (moi) navigator.sendBeacon("quitter", new Blob([JSON.stringify({id: moi.id})], {type: "application/json"})); });
 
 chargerNoms();
