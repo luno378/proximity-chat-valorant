@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from proximite.capture import decouper, lire_image  # noqa: E402
 from proximite.detection import ModeleSol, detecter_joueurs  # noqa: E402
-from proximite.grande_carte import couleur_equipe, detecter_cercles, detecter_morts, zone_carte  # noqa: E402
+from proximite.grande_carte import couleur_equipe, detecter_cercles, detecter_morts, zone_carte, SolGrandeCarte  # noqa: E402
 
 CAPTURES = Path(__file__).resolve().parent / "captures"
 ZONE = {"x": 620, "y": 275, "largeur": 665, "hauteur": 640}
@@ -121,8 +121,11 @@ class TestDeuxJoueurs(unittest.TestCase):
                     self.assertTrue(proche(detections, x, y, couleur),
                                     [(round(d.x), round(d.y), d.couleur) for d in detections])
             en_trop += sum(not any(np.hypot(d.x - x, d.y - y) < 9 for x, y, _ in attendus) for d in detections)
-        # Une seule fausse icône sur les 5 captures (quelque chose de rouge vu à travers la carte)
-        self.assertLessEqual(en_trop, 1)
+        # Au plus 2 fausses icônes sur les 5 captures : quelque chose de rouge vu à travers la carte,
+        # et des lettres (« Mid Cannon ») dans un cône rouge, gardées depuis que le sol des cônes
+        # compte comme du sol (sinon un joueur dans un cône était perdu). Le suivi les ignore :
+        # leur « portrait » ne ressemble à aucun joueur.
+        self.assertLessEqual(en_trop, 2)
 
     def test_direction_du_regard(self):
         """La pointe de chaque icône donne la direction du regard (pour le gauche/droite)."""
@@ -264,6 +267,17 @@ class TestZoneCarte(TestSynthetique):
     def test_joueur_au_bord_garde(self):
         self.icone(104, 300, (200, 190, 40))  # moitié dehors : la marge le garde
         self.assertEqual(len(detecter_cercles(self.carte, zone=zone_carte(self.modele(25)))), 1)
+
+    def test_joueur_dans_un_cone_de_vision(self):
+        """Sur le spawn / dans un cône, le sol est turquoise clair (pas gris) : on garde le joueur."""
+        self.carte[100:300, 100:500] = (190, 225, 150)   # BGR : teinte ~83, saturation ~85, lumineux
+        m = SolGrandeCarte(600, 600)
+        for _ in range(25):
+            m.ajouter(self.carte)
+        zone = zone_carte(m)
+        self.assertTrue(zone[200, 300])                  # le spawn turquoise fait partie de la carte
+        self.icone(300, 200, (200, 190, 40))
+        self.assertEqual(len(detecter_cercles(self.carte, zone=zone)), 1)
 
     def test_pas_assez_de_captures(self):
         self.assertIsNone(zone_carte(self.modele(5)))

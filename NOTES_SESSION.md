@@ -410,3 +410,14 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   les 20 captures, sauvé toutes les 30 s et à l'arrêt.
 - Mesuré : 939 captures live, 60 avec fantôme -> 0, aucune vraie icône perdue (zone apprise sur 40 images).
 - Son mono : panner retiré de la page. **158 tests**.
+
+## Joueurs dans les cônes (5 décembre 2026)
+
+- Cause : _sol_autour = 0 dans un cône (sol turquoise clair, teinte 83, sat 55-95, V 185-250 ;
+  rouge : teinte 0, sat 100, V 195). Hough trouvait bien le cercle.
+- masque_cone() compte comme sol (teintes 75-95 / 0-3 / 170-180, sat 30-125, V >= 170 ; mur
+  orangé du jeu teinte 5 sat 147 V 155 refusé). SolGrandeCarte (ModeleSol gris | cône) pour la
+  zone, sinon le spawn sortait de la carte. Fichier renommé zone_grande_carte_v2.npz.
+- Essai raté : exclure le cône des pixels vifs de l'anneau -> perd les icônes cyan (leur pointe
+  a la couleur du cône). Reste : 1 fausse icône (lettres dans un cône rouge) sur les captures de
+  test ; 0 sur 104 images live, 208/208 vraies icônes. **159 tests**.

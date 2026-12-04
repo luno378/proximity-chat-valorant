@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Joueurs dans un cône de vision retrouvés
+  time="5 décembre 2026" type=important
+
+  Dans un cône de vision ou sur le spawn, le sol est turquoise (ou rose) au lieu de gris : le programme croyait que le joueur était hors de la carte et le perdait. Le sol teinté compte maintenant comme du sol. Vérifié en partie : les 2 joueurs restés au spawn sont trouvés à chaque capture. 159 tests.
+
 - Plus de faux joueurs à cause du jeu vu à travers la carte
   time="5 décembre 2026" type=important
 

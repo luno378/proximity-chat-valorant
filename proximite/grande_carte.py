@@ -22,7 +22,7 @@ Réglé sur 8 vraies captures en mode observateur (Breeze, 1920x1200).
 import cv2
 import numpy as np
 
-from proximite.detection import Detection
+from proximite.detection import Detection, ModeleSol, masque_gris
 
 # Rayon d'une icône, en fraction de la largeur de la carte (~11 px pour 665 px)
 RAYON_MIN = 0.012
@@ -36,6 +36,13 @@ PART_VIVE_MIN = 0.04       # au moins 4 % du contour en couleur vive (décor : 0
 BLANC_MAX = 0.24           # anneau blanc = décor (mesuré : décor 31 à 55 %, icônes 16 % au plus)
 TEXTURE_MIN = 25.0         # dedans, un portrait (contrasté) et pas un aplat (cône de vision : ~10)
 SOL_MIN = 0.05             # un joueur est sur le sol gris de la carte (hors carte : ~0 %, joueurs : 8 % et plus)
+# Dans un cône de vision (ou sur le spawn), le sol n'est plus gris mais teinté, clair :
+# turquoise mesuré teinte 83, saturation 55 à 95, luminosité 185 à 250 ; rouge : teinte 0,
+# saturation 100, luminosité 195. Il compte aussi comme sol. (Un mur orangé du jeu vu à
+# travers la carte : teinte 5, saturation 147, luminosité 155 : refusé.)
+TEINTES_CONE = ((75, 95), (0, 3), (170, 180))   # cône turquoise, cône rouge
+CONE_SATURATION = (30, 125)
+CONE_LUMINOSITE_MIN = 170
 # Teintes OpenCV (0 à 180). Le jaune n'est pas une équipe : c'est l'anneau du joueur
 # que l'observateur suit, ou le spike. Il ne compte que s'il n'y a aucune couleur d'équipe.
 COULEURS_GRANDE_CARTE = {
@@ -70,6 +77,27 @@ ZONE_MORCEAU_MIN = 0.01     # morceaux de moins de 1 % de l'image : du bruit
 # Croix des joueurs morts : bleue pour l'équipe cyan, rouge pour l'équipe rouge
 TEINTES_CROIX = {"cyan": ((95, 125),), "rouge": ((0, 9), (165, 180))}
 CROIX_TAILLE = (0.014, 0.035)   # largeur de la croix / largeur de la carte (~15 px pour 665 px)
+
+
+def masque_cone(hsv: np.ndarray) -> np.ndarray:
+    """Sol teinté par un cône de vision ou un spawn (turquoise ou rouge, clair)."""
+    t, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    teinte = np.zeros(t.shape, bool)
+    for bas, haut in TEINTES_CONE:
+        teinte |= (t >= bas) & (t <= haut)
+    return teinte & (s >= CONE_SATURATION[0]) & (s <= CONE_SATURATION[1]) & (v >= CONE_LUMINOSITE_MIN)
+
+
+class SolGrandeCarte(ModeleSol):
+    """Modèle de sol de la grande carte : le sol gris ET le sol teinté par les cônes de vision.
+
+    Sinon un spawn où les joueurs restent longtemps (donc turquoise) sortirait de la carte.
+    """
+
+    def ajouter(self, minimap: np.ndarray) -> None:
+        hsv = cv2.cvtColor(self._au_format(minimap), cv2.COLOR_BGR2HSV)
+        self.compte += masque_gris(hsv) | masque_cone(hsv)
+        self.nombre += 1
 
 
 def zone_carte(modele, seuil: float = ZONE_SEUIL) -> np.ndarray | None:
@@ -305,7 +333,8 @@ def _anneau_blanc(hsv: np.ndarray, x: float, y: float, r: float) -> float:
 
 
 def _sol_autour(hsv: np.ndarray, x: float, y: float, r: float) -> float:
-    """Part de sol gris de la carte juste autour de l'icône (anneau de r+3 à r+9)."""
+    """Part de sol de la carte (gris, ou teinté par un cône de vision) juste autour de l'icône
+    (anneau de r+3 à r+9)."""
     marge = int(r + 10)
     x0, y0 = max(0, int(x) - marge), max(0, int(y) - marge)
     morceau = hsv[y0:int(y) + marge + 1, x0:int(x) + marge + 1]
@@ -315,7 +344,8 @@ def _sol_autour(hsv: np.ndarray, x: float, y: float, r: float) -> float:
     if not autour.any():
         return 0.0
     s, v = morceau[..., 1][autour], morceau[..., 2][autour]
-    return float(((s < 35) & (v > 95) & (v < 150)).mean())
+    gris = (s < 35) & (v > 95) & (v < 150)
+    return float((gris | masque_cone(morceau)[autour]).mean())
 
 
 def _texture_interieure(gris: np.ndarray, x: float, y: float, r: float) -> float:

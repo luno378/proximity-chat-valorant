@@ -26,7 +26,7 @@ from proximite.config import (FICHIER_SON, charger_couleurs, fichier_modele_sol,
                               fichier_zone_grande_carte, zone_pour_map)
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
-from proximite.grande_carte import detecter_cercles, detecter_morts, zone_carte
+from proximite.grande_carte import SolGrandeCarte, detecter_cercles, detecter_morts, zone_carte
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
@@ -155,7 +155,7 @@ def main():
     # Grande carte : on apprend où est la carte (le jeu se voit autour, à travers la carte
     # transparente, et y fait apparaître de faux joueurs)
     chemin_zone = fichier_zone_grande_carte(args.map)
-    sol_grande = ModeleSol.charger(chemin_zone, l_ref, h_ref) if args.grande_carte else None
+    sol_grande = SolGrandeCarte.charger(chemin_zone, l_ref, h_ref) if args.grande_carte else None
     zone_grande = zone_carte(sol_grande)
 
     source = SourceImage(args.image) if args.image else source_jeu(
