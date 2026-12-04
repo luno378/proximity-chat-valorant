@@ -22,10 +22,11 @@ import time
 import cv2
 
 from proximite.capture import SourceImage, lire_image, source_jeu
-from proximite.config import FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
+from proximite.config import (FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference,
+                              fichier_zone_grande_carte, zone_pour_map)
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
-from proximite.grande_carte import detecter_cercles, detecter_morts
+from proximite.grande_carte import detecter_cercles, detecter_morts, zone_carte
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
@@ -151,6 +152,11 @@ def main():
     chemin_modele = fichier_modele_sol(args.map)
     modele = ModeleSol.charger(chemin_modele, l_ref, h_ref)
     modele.ajouter(lire_image(reference))
+    # Grande carte : on apprend où est la carte (le jeu se voit autour, à travers la carte
+    # transparente, et y fait apparaître de faux joueurs)
+    chemin_zone = fichier_zone_grande_carte(args.map)
+    sol_grande = ModeleSol.charger(chemin_zone, l_ref, h_ref) if args.grande_carte else None
+    zone_grande = zone_carte(sol_grande)
 
     source = SourceImage(args.image) if args.image else source_jeu(
         zone.get("ecran", 1), zone.get("resolution"), args.ecran_entier)
@@ -196,7 +202,10 @@ def main():
                 if minimap.shape[:2] != (h_ref, l_ref):
                     minimap = cv2.resize(minimap, (l_ref, h_ref))
                 if args.grande_carte:
-                    detections = detecter_cercles(minimap, charger_couleurs()[0])
+                    sol_grande.ajouter(minimap)
+                    if sol_grande.nombre % 20 == 0:   # la zone change peu : recalculée de temps en temps
+                        zone_grande = zone_carte(sol_grande)
+                    detections = detecter_cercles(minimap, charger_couleurs()[0], zone_grande)
                 else:
                     modele.ajouter(minimap)
                     detections = detecter_joueurs(minimap, modele, *charger_couleurs())
@@ -228,8 +237,11 @@ def main():
             panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements,
                                                    {**serveur.etats_mumble(), **salon.etats()}))
 
-            if time.perf_counter() - derniere_sauvegarde > 30 and not args.image and not args.grande_carte:
-                modele.sauver(chemin_modele)
+            if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
+                if args.grande_carte:
+                    sol_grande.sauver(chemin_zone)
+                else:
+                    modele.sauver(chemin_modele)
                 derniere_sauvegarde = time.perf_counter()
             reste = max(0.001, periode - (time.perf_counter() - debut))
             if interface:
@@ -242,7 +254,10 @@ def main():
         print("Arrêt.")
     finally:
         if not args.image:
-            modele.sauver(chemin_modele)
+            if args.grande_carte:
+                sol_grande.sauver(chemin_zone)
+            else:
+                modele.sauver(chemin_modele)
         serveur.fermer()
         salon.fermer()
         panneau.fermer()

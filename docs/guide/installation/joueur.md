@@ -53,13 +53,8 @@ Tout se règle sur la page, et ton navigateur s'en souvient pour la prochaine fo
 | t'entendre toi-même pour tester | case **M'entendre** (avec un casque) |
 | changer de casque / haut-parleurs | liste **Casque / haut-parleurs** (Chrome et Edge) |
 | entendre tout le monde plus fort | curseur **Volume général** |
-| entendre d'où vient la voix (gauche / droite) | case **Son à gauche / à droite** (cochée au départ) : décoche-la si ça te perturbe |
 | baisser ou couper **un seul** joueur | son curseur dans **Joueurs**, ou le bouton 🔊 à côté |
 | quitter | ferme l'onglet |
-
-::: tip Gauche / droite selon où tu regardes
-Le programme lit sur la carte **où tu regardes** (la petite pointe de ton icône). Un joueur à ta droite dans le jeu, tu l'entends à droite, même quand tu te retournes. Si ta pointe n'est pas visible (icônes collées), le son garde la dernière direction connue. Sur la mini carte de la page, le trait blanc montre la direction lue.
-:::
 
 ::: warning Les touches ne marchent que si la page est devant
 Pendant que tu joues, Valorant a le clavier : le navigateur ne voit pas tes touches. Les touches (talkie, couper) marchent donc seulement quand **l'onglet du chat est devant**. **En jeu, choisis « Quand je parle »** : ton micro s'allume tout seul dès que tu parles.

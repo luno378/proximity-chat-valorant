@@ -117,8 +117,8 @@ Les joueurs n'ont **rien à installer** : ils ouvrent un lien, choisissent leur 
 - Le **panneau de contrôle** reste privé : seul le salon vocal est sur Internet.
 - Un joueur qui rejoint avec un nom inconnu est **ajouté** au panneau : place-le d'un clic.
 - Mort, modes *Tout le monde* et *Silence* : comme avec Mumble.
+- Avec `--grande-carte`, le programme **apprend où est la carte** pendant la première minute (20 captures) : la grande carte est transparente, et le jeu vu à travers (fleurs, arme, décor) faisait parfois apparaître de faux joueurs. Ensuite, tout ce qui est hors de la carte est ignoré. Ce qui est appris est gardé pour les parties suivantes (`data/maps/<map>/zone_grande_carte.npz`) ; supprime ce fichier si tu changes de résolution ou de calibration.
 - Avec `--grande-carte`, le programme reconnaît chaque joueur au **portrait de son agent** : place chaque joueur **une fois** en début de partie, il le retrouve ensuite tout seul, même après une nouvelle manche. Sur la carte du panneau, un nom suivi de **?** (en gris) = joueur pas vu en ce moment, gardé à sa position estimée ; un **?** seul = icône à qui personne n'est attribué (joueur pas encore placé, ou fausse icône).
-- Avec `--grande-carte`, le programme lit aussi **où regarde chaque joueur** (la pointe de son icône) : le gauche/droite suit son regard. Le trait sur chaque icône du panneau montre la direction lue.
 - La **portée**, la façon dont le son baisse et ce qu'entendent les morts se règlent dans le panneau, bloc **[Son de proximité](../utilisation/panneau/#son-de-proximite)**. Chaque joueur règle lui-même son micro, ses touches et le volume de chacun.
 - Jusqu'à une **dizaine de joueurs** : au-delà, chaque PC envoie sa voix à trop de monde.
 - Pour essayer seul : `python simulateur.py --joueurs Alice,Bob`, puis ouvre `http://127.0.0.1:8090/#bip` dans deux onglets (`#bip` remplace le micro par un son).

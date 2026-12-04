@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from proximite.capture import decouper, lire_image  # noqa: E402
 from proximite.detection import ModeleSol, detecter_joueurs  # noqa: E402
-from proximite.grande_carte import couleur_equipe, detecter_cercles, detecter_morts  # noqa: E402
+from proximite.grande_carte import couleur_equipe, detecter_cercles, detecter_morts, zone_carte  # noqa: E402
 
 CAPTURES = Path(__file__).resolve().parent / "captures"
 ZONE = {"x": 620, "y": 275, "largeur": 665, "hauteur": 640}
@@ -231,6 +231,43 @@ class TestSynthetique(unittest.TestCase):
         morts = detecter_morts(self.carte)
         self.assertEqual(len(morts), 1)
         self.assertTrue(proche(morts, 107, 107, "cyan", 3))
+
+
+
+class TestZoneCarte(TestSynthetique):
+    """Le jeu vu à travers la carte transparente ne donne plus de faux joueurs."""
+
+    def setUp(self):
+        super().setUp()
+        rng = np.random.default_rng(2)
+        self.fond = rng.integers(0, 255, (600, 600, 3), dtype=np.uint8)   # le jeu : coloré, pas gris
+        self.fond[:, :, 1] = 200                                          # bien saturé
+        self.carte = self.fond.copy()
+        self.carte[100:500, 100:500] = 125                                # la carte : sol gris
+
+    def modele(self, captures):
+        m = ModeleSol(600, 600)
+        for _ in range(captures):
+            m.ajouter(self.carte)
+        return m
+
+    def test_faux_joueur_hors_carte_ignore(self):
+        zone = zone_carte(self.modele(25))
+        self.assertTrue(zone[300, 300] and zone[100, 100] and not zone[30, 570])
+        self.carte[10:60, 540:590] = 125      # un bout de décor gris du jeu, hors de la carte...
+        self.icone(300, 300, (200, 190, 40))
+        self.icone(565, 35, (60, 60, 230))    # ... avec un « cercle » rouge dessus (fleur, arme)
+        self.assertEqual(len(detecter_cercles(self.carte)), 2)
+        detections = detecter_cercles(self.carte, zone=zone)
+        self.assertEqual([(round(d.x), round(d.y)) for d in detections], [(300, 300)])
+
+    def test_joueur_au_bord_garde(self):
+        self.icone(104, 300, (200, 190, 40))  # moitié dehors : la marge le garde
+        self.assertEqual(len(detecter_cercles(self.carte, zone=zone_carte(self.modele(25)))), 1)
+
+    def test_pas_assez_de_captures(self):
+        self.assertIsNone(zone_carte(self.modele(5)))
+        self.assertIsNone(zone_carte(None))
 
 
 if __name__ == "__main__":

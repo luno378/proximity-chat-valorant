@@ -60,13 +60,51 @@ POINTE_CONCENTRATION_VOISIN = 0.85   # plus exigeant quand une autre icône est 
 SEUIL_PRES_DU_SPIKE = 1.0
 SPIKE_TAILLE = (0.012, 0.035)   # largeur de l'icône / largeur de la carte
 
+# Zone de la carte apprise sur les captures (voir zone_carte). Tailles en fraction de largeur.
+ZONE_CAPTURES_MIN = 20      # avant ça, on ne filtre pas
+ZONE_SEUIL = 0.5            # pixel gris dans au moins la moitié des captures = sol de la carte
+ZONE_FERMETURE = 0.042      # bouche les murs, labels et icônes (~31 px pour 730 px)
+ZONE_MARGE = 0.034          # élargit la zone (~25 px) : un joueur au bord reste dedans
+ZONE_MORCEAU_MIN = 0.01     # morceaux de moins de 1 % de l'image : du bruit
+
 # Croix des joueurs morts : bleue pour l'équipe cyan, rouge pour l'équipe rouge
 TEINTES_CROIX = {"cyan": ((95, 125),), "rouge": ((0, 9), (165, 180))}
 CROIX_TAILLE = (0.014, 0.035)   # largeur de la croix / largeur de la carte (~15 px pour 665 px)
 
 
-def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None) -> list[Detection]:
-    """Icônes de joueurs vivants sur la grande carte (déjà découpée selon la calibration)."""
+def zone_carte(modele, seuil: float = ZONE_SEUIL) -> np.ndarray | None:
+    """Où est la carte elle-même (booléen), apprise sur les captures : None si pas encore assez vu.
+
+    La grande carte est transparente : le jeu se voit autour et à travers (fleurs roses, arme,
+    décor). Le sol gris de la carte, lui, est toujours au même endroit. On garde les pixels
+    souvent gris (modèle de sol), on bouche les trous (murs, labels, icônes, cônes de vision),
+    on remplit le contour de la carte et on l'élargit un peu : tout ce qui est dehors est
+    forcément le jeu vu à travers, jamais un joueur.
+    """
+    if modele is None or modele.nombre < ZONE_CAPTURES_MIN:
+        return None
+    largeur = modele.compte.shape[1]
+    noyau = lambda taille: cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (max(3, round(taille * largeur)) | 1,) * 2)
+    z = ((modele.compte / modele.nombre) >= seuil).astype(np.uint8) * 255
+    z = cv2.morphologyEx(z, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))   # pixels gris isolés du jeu
+    z = cv2.morphologyEx(z, cv2.MORPH_CLOSE, noyau(ZONE_FERMETURE))      # murs et labels
+    contours, _ = cv2.findContours(z, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    plein = np.zeros_like(z)
+    for c in contours:
+        if cv2.contourArea(c) > ZONE_MORCEAU_MIN * z.size:
+            cv2.drawContours(plein, [c], -1, 255, -1)
+    if not plein.any():
+        return None   # rien de net (carte pas encore vue) : on ne filtre pas
+    return cv2.dilate(plein, noyau(ZONE_MARGE)) > 0
+
+
+def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None,
+                     zone: np.ndarray | None = None) -> list[Detection]:
+    """Icônes de joueurs vivants sur la grande carte (déjà découpée selon la calibration).
+
+    zone : où est la carte (voir zone_carte) ; les cercles en dehors sont ignorés.
+    """
     couleurs = couleurs or COULEURS_GRANDE_CARTE
     hauteur, largeur = carte.shape[:2]
     r_min = max(4, round(RAYON_MIN * largeur))
@@ -95,6 +133,10 @@ def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None) -> list[De
                 trouves.append((np.hypot(x - sx, y - sy), icone))
         if trouves:
             detections.append(min(trouves, key=lambda t: t[0])[1])   # le plus proche du spike
+
+    if zone is not None and zone.shape == (hauteur, largeur):
+        detections = [d for d in detections
+                      if zone[min(hauteur - 1, max(0, round(d.y))), min(largeur - 1, max(0, round(d.x)))]]
 
     # Direction du regard, une fois toutes les icônes connues (pour ignorer les voisines)
     cercles = [(d.x, d.y, np.sqrt(d.aire / np.pi)) for d in detections]

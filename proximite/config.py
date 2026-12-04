@@ -53,6 +53,11 @@ def fichier_modele_sol(nom_map: str) -> Path:
     return DOSSIER_DATA / "maps" / nom_map.lower() / "modele_sol.npz"
 
 
+def fichier_zone_grande_carte(nom_map: str) -> Path:
+    """Sol de la GRANDE carte appris en partie : sert à savoir où est la carte (grande_carte.zone_carte)."""
+    return DOSSIER_DATA / "maps" / nom_map.lower() / "zone_grande_carte.npz"
+
+
 FICHIER_COULEURS = DOSSIER_CONFIG / "couleurs.json"
 
 

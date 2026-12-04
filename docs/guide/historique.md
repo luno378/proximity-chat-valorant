@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Plus de faux joueurs à cause du jeu vu à travers la carte
+  time="5 décembre 2026" type=important
+
+  L'observateur apprend où est la grande carte (le sol gris) et ignore les icônes en dehors : sur 939 captures enregistrées en vraie partie, 60 avaient un faux joueur (traits de vision et décor vus à travers la carte transparente), 0 après. Son de proximité en mono (plus de gauche / droite). 158 tests.
+
 - Suivi des joueurs bien plus fiable
   time="5 décembre 2026" type=important
 

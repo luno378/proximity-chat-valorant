@@ -399,3 +399,14 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   demi-tour confirmé sur 2 captures.
 - Partie simulée (tests/test_suivi_partie.py) : 6 joueurs, bien placés 97,6 % (ancien 73,9 %).
   **149 tests**.
+
+## Zone de la grande carte (5 décembre 2026)
+
+- Les faux joueurs venaient du jeu vu à travers la carte transparente (fleurs roses près de l'arme...).
+- grande_carte.zone_carte(modele) : ModeleSol de la grande carte (fréquence de gris >= 0,5),
+  ouverture 3, fermeture ellipse 4,2 % de la largeur, contours externes remplis (> 1 %),
+  dilatation 3,4 %. None avant 20 captures. detecter_cercles(..., zone=) jette les centres hors zone.
+- observateur : ModeleSol séparé (data/maps/<map>/zone_grande_carte.npz), zone recalculée toutes
+  les 20 captures, sauvé toutes les 30 s et à l'arrêt.
+- Mesuré : 939 captures live, 60 avec fantôme -> 0, aucune vraie icône perdue (zone apprise sur 40 images).
+- Son mono : panner retiré de la page. **158 tests**.

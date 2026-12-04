@@ -6,7 +6,7 @@ Comment ça marche :
   - la voix va directement d'un navigateur à l'autre (WebRTC), elle ne passe pas par ce PC ;
   - ce PC sert la page, présente les joueurs les uns aux autres (« signalisation ») et envoie
     les positions plusieurs fois par seconde ;
-  - chaque navigateur règle le volume et la gauche/droite de chaque voix selon la distance
+  - chaque navigateur règle le volume de chaque voix selon la distance (son mono)
     (Web Audio). La portée et la façon dont le son baisse se règlent dans le panneau de
     l'observateur ; chaque joueur règle son micro, ses touches et le volume de chacun.
 
@@ -440,7 +440,6 @@ PAGE = r"""<!doctype html>
       </div>
       <label for="volume" class="titre-curseur">Volume général <b id="v-volume"></b></label>
       <input id="volume" type="range" min="0" max="200" step="5">
-      <label class="case"><input type="checkbox" id="stereo">Son à gauche / à droite (selon où tu regardes dans le jeu)</label>
     </div>
 
     <div class="bloc">
@@ -451,7 +450,7 @@ PAGE = r"""<!doctype html>
 
     <div class="bloc">
       <h2>Carte</h2>
-      <p class="detail" style="margin:0 0 8px">Toi en blanc (le trait montre où tu regardes), les autres en vert si tu les entends. Cercle plein = plein volume, cercle pointillé = portée.</p>
+      <p class="detail" style="margin:0 0 8px">Toi en blanc, les autres en vert si tu les entends. Cercle plein = plein volume, cercle pointillé = portée.</p>
       <canvas id="carte" width="300" height="300"></canvas>
     </div>
     <p class="astuce">Laisse cet onglet ouvert pendant la partie (tu peux aller sur Valorant).</p>
@@ -468,7 +467,7 @@ const norm = (n) => String(n).trim().replace(/\s+/g, " ").toLowerCase();
 
 // Réglages du joueur, gardés dans ce navigateur
 const DEFAUT = {micro: "", sortie: "", gain: 100, parole: "voix", seuil: 20, volume: 100, volumes: {},
-                antiEcho: false, antiBruit: false, volumeAuto: false, stereo: true, version: 2,
+                antiEcho: false, antiBruit: false, volumeAuto: false, version: 2,
                 ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"}};
 let cfg = {...DEFAUT};
 try {
@@ -485,7 +484,7 @@ let micro = null, sourceMicro = null, gainMicro = null, porte = null, envoi = nu
 let sortie = null, muet = false, toucheEnfoncee = false, attenteTouche = null, derniereVoix = 0, silenceDepuis = 0;
 let directions = {};
 let pairs = new Map(), positions = {}, loin = new Set(), morts = new Set(), recuA = 0, envois = Promise.resolve();
-let premierePosition = true, sonTourne = false;
+
 
 async function poster(chemin, donnees) {
   const r = await fetch(chemin, {method: "POST", headers: {"Content-Type": "application/json"},
@@ -687,7 +686,7 @@ function afficherReglages() {
   $("bloc-touche").hidden = cfg.parole !== "touche";
   $("touche-ptt").textContent = attenteTouche === "ptt" ? "Appuie sur une touche…" : `Touche pour parler : ${cfg.ptt.nom} (cliquer pour changer)`;
   $("touche-muet").textContent = attenteTouche === "muet" ? "Appuie sur une touche…" : `Raccourci couper / rétablir : ${cfg.muet.nom} (cliquer pour changer)`;
-  for (const cle of ["antiEcho", "antiBruit", "volumeAuto", "stereo"]) $(cle).checked = cfg[cle];
+  for (const cle of ["antiEcho", "antiBruit", "volumeAuto"]) $(cle).checked = cfg[cle];
   $("micro").textContent = muet ? "🔇 Micro coupé : clique pour parler" : "🎤 Couper mon micro";
   $("micro").className = muet ? "" : "gris";
 }
@@ -697,7 +696,6 @@ $("volume").oninput = () => { cfg.volume = +$("volume").value; sortie.gain.value
 document.querySelectorAll("[data-parole]").forEach((b) => b.onclick = () => { cfg.parole = b.dataset.parole; garder(); afficherReglages(); });
 $("micro").onclick = () => { muet = !muet; afficherReglages(); };
 $("ecoute").onchange = () => { ecoute.gain.value = $("ecoute").checked ? 1 : 0; };
-$("stereo").onchange = () => { cfg.stereo = $("stereo").checked; garder(); appliquer(); };
 for (const cle of ["antiEcho", "antiBruit", "volumeAuto"]) {
   $(cle).onchange = () => { cfg[cle] = $(cle).checked; garder(); if (location.hash !== "#bip") changerMicro(cfg.micro); };
 }
@@ -763,7 +761,7 @@ function recevoir(m) {
 }
 
 // --- connexions avec les autres joueurs ------------------------------------------------------
-// Chaque voix : volume choisi pour ce joueur -> (proximité : volume selon la distance + gauche/droite)
+// Chaque voix (mono) : volume choisi pour ce joueur -> (proximité : volume selon la distance)
 //                                            -> (direct : morts entre eux, plein volume)
 function creerPair(id, nom, initiateur) {
   if (pairs.has(id)) return pairs.get(id);
@@ -771,12 +769,9 @@ function creerPair(id, nom, initiateur) {
   const perso = ctx.createGain(); perso.gain.value = volumePerso(nom) / 100;
   const proxi = ctx.createGain(); proxi.gain.value = 0;
   const direct = ctx.createGain(); direct.gain.value = 0;
-  // Le panner ne sert qu'à la direction (gauche/droite) : le volume est calculé ici (proxi)
-  const panner = new PannerNode(ctx, {panningModel: "equalpower", distanceModel: "linear",
-    refDistance: 1, maxDistance: 10000, rolloffFactor: 0});
-  perso.connect(proxi).connect(panner).connect(sortie);
+  perso.connect(proxi).connect(sortie);
   perso.connect(direct).connect(sortie);
-  const p = {id, nom, pc, perso, proxi, direct, panner, audio: null, attente: [], chaine: Promise.resolve(),
+  const p = {id, nom, pc, perso, proxi, direct, audio: null, attente: [], chaine: Promise.resolve(),
              distance: null, volume: 0, place: false, ligne: null};
   pairs.set(id, p);
   for (const piste of envoi.stream.getTracks()) pc.addTrack(piste, envoi.stream);
@@ -826,7 +821,7 @@ function surSignal(de, d) {
 function fermerPair(id) {
   const p = pairs.get(id);
   if (!p) return;
-  p.pc.close(); p.perso.disconnect(); p.proxi.disconnect(); p.direct.disconnect(); p.panner.disconnect();
+  p.pc.close(); p.perso.disconnect(); p.proxi.disconnect(); p.direct.disconnect();
   if (p.audio) p.audio.srcObject = null;
   if (p.ligne) p.ligne.remove();
   pairs.delete(id); afficherListe();
@@ -844,39 +839,17 @@ function volumeDistance(d, s) {   // même calcul que le dessin du panneau de l'
 
 function appliquer() {
   if (!moi || !ctx || !reglages) return;
-  const s = reglages, t = ctx.currentTime, lissage = premierePosition ? 0.001 : 0.12;
+  const s = reglages, t = ctx.currentTime;
   const pos = {}; for (const [n, p] of Object.entries(positions)) pos[norm(n)] = p;
   const frais = Date.now() - recuA < SANS_NOUVELLES;
   const ici = frais ? pos[norm(moi.nom)] : null;
   const jeSuisMort = morts.has(norm(moi.nom));
   const ecarte = !ici || loin.has(norm(moi.nom));
-  const L = ctx.listener;
-  // Où je regarde : 0° = haut de la carte. Inconnu ou gauche/droite coupé : face au haut de la carte.
-  const regard = cfg.stereo && ici ? directions[norm(moi.nom)] : undefined;
-  const a = (regard === undefined ? 0 : regard) * Math.PI / 180;
-  const devant = [Math.sin(a), -Math.cos(a)];   // carte : x vers la droite, y (= z audio) vers le bas
-  if (ici) {
-    const [x, z] = enMetres(ici);
-    if (L.positionX) {
-      L.positionX.setTargetAtTime(x, t, lissage); L.positionZ.setTargetAtTime(z, t, lissage);
-      L.forwardX.setTargetAtTime(devant[0], t, lissage); L.forwardY.value = 0;
-      L.forwardZ.setTargetAtTime(devant[1], t, lissage);
-      L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
-    } else { L.setPosition(x, 0, z); L.setOrientation(devant[0], 0, devant[1], 0, 1, 0); }
-    premierePosition = false;
-  }
-  sonTourne = regard !== undefined;
   for (const p of pairs.values()) {
     const sa = frais ? pos[norm(p.nom)] : null, ilEstMort = morts.has(norm(p.nom));
     p.place = !!sa;
     let proche = 0, direct = 0;
     if (sa) {
-      let [x, z] = enMetres(sa);
-      if (!cfg.stereo && ici) {   // gauche/droite coupé : la voix vient de devant
-        const [mx, mz] = enMetres(ici); x = mx + devant[0]; z = mz + devant[1];
-      }
-      p.panner.positionX.setTargetAtTime(x, t, lissage);
-      p.panner.positionZ.setTargetAtTime(z, t, lissage);
       p.distance = ici ? Math.hypot(enMetres(sa)[0] - enMetres(ici)[0], enMetres(sa)[1] - enMetres(ici)[1]) : null;
     } else p.distance = null;
     if (frais && s.mode !== "silence") {
@@ -934,9 +907,7 @@ function afficherEtatCarte(ici, ecarte, frais, jeSuisMort) {
   else if (loin.has(norm(moi.nom))) texte = "Tu es mis à l'écart : tu n'entends personne.";
   else if (!ici) texte = "Pas encore vu sur la carte : l'observateur doit te placer.";
   else texte = s.mode === "tous" ? "Mode « tout le monde » : tu entends tout le monde ✔"
-    : `Vu sur la carte ✔ · plein volume jusqu'à ${s.plein} m, plus rien après ${s.portee} m · ` +
-      (!cfg.stereo ? "gauche/droite coupé" : sonTourne ? "gauche/droite selon où tu regardes"
-                                                       : "direction pas vue : gauche/droite selon la carte (haut = devant)");
+    : `Vu sur la carte ✔ · plein volume jusqu'à ${s.plein} m, plus rien après ${s.portee} m`;
   $("t-carte").textContent = texte;
   const connectes = [...pairs.values()].filter((p) => p.pc.connectionState === "connected").length;
   if (moi) etat(ici && !ecarte ? "ok" : "attente", `${moi.nom} · ${connectes} joueur(s) relié(s)`);
@@ -1010,12 +981,6 @@ function dessiner() {
     g.beginPath(); g.arc(sa[0] * w, sa[1] * w, 4, 0, 7); g.fill();
   }
   if (ici) {
-    const regard = directions[norm(moi.nom)];
-    if (regard !== undefined) {   // trait blanc : là où je regarde
-      const a = regard * Math.PI / 180;
-      g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(ici[0] * w, ici[1] * w);
-      g.lineTo(ici[0] * w + 14 * Math.sin(a), ici[1] * w - 14 * Math.cos(a)); g.stroke(); g.lineWidth = 1;
-    }
     g.fillStyle = "#fff"; g.beginPath(); g.arc(ici[0] * w, ici[1] * w, 5, 0, 7); g.fill();
   }
   requestAnimationFrame(dessiner);
