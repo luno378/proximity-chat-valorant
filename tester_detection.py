@@ -4,6 +4,7 @@ Exemples :
     python tester_detection.py --map ascent --image data/screenshots      (tout un dossier)
     python tester_detection.py --map ascent                               (écran en direct, 2x/s)
     Ajoute --rotation si la minimap tourne avec le joueur.
+    Ajoute --grande-carte si tu as calibré la grande carte (touche M) au lieu de la minimap.
 
 Chaque icône trouvée est entourée (R = rouge, C = cyan, J = jaune) et ses positions
 normalisées (0 à 1) s'affichent dans la console.
@@ -18,9 +19,10 @@ from pathlib import Path
 
 import cv2
 
-from proximite.capture import SourceEcran, SourceImage, lire_image
+from proximite.capture import SourceEcran, SourceImage, decouper, lire_image
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
+from proximite.grande_carte import detecter_cercles
 from proximite.localisation import ECHELLE_DIRECT, ECHELLES_TEST, LocalisateurMinimap
 from tester_capture import EXTENSIONS, retrouver, touche_quitter
 
@@ -51,6 +53,36 @@ def minimap_alignee(source, localisateur, zone, rotation, suivi, **options):
     if minimap.shape[1] != l or minimap.shape[0] != h:
         minimap = cv2.resize(minimap, (l, h))
     return minimap, zone, score
+
+
+def mode_grande_carte(chemin, zone, frequence):
+    """Grande carte : elle ne bouge pas, on découpe directement la zone calibrée."""
+    chemin = Path(chemin) if chemin else None
+    if chemin:
+        fichiers = sorted(f for f in chemin.iterdir() if f.suffix.lower() in EXTENSIONS) \
+            if chemin.is_dir() else [chemin]
+        if not fichiers:
+            raise SystemExit(f"Aucune image trouvée dans {chemin}")
+        for fichier in fichiers:
+            carte = decouper(lire_image(fichier), zone)
+            detections = detecter_cercles(carte, charger_couleurs()[0])
+            print(f"{fichier.name} : {len(detections)} icône(s)\n{resumer(detections)}")
+            afficher(carte, detections, fichier.name)
+            if touche_quitter(cv2.waitKey(0) & 0xFF):
+                return
+        return
+    source = SourceEcran(zone.get("ecran", 1))
+    periode = 1.0 / frequence
+    print(f"Grande carte en direct à {frequence:g} fois par seconde. Q pour quitter.")
+    while True:
+        debut = time.perf_counter()
+        carte = source.minimap(zone)
+        detections = detecter_cercles(carte, charger_couleurs()[0])
+        mesure = (time.perf_counter() - debut) * 1000
+        afficher(carte, detections, f"{len(detections)} icone(s) - {mesure:.0f} ms")
+        attente = max(1, int((periode - (time.perf_counter() - debut)) * 1000))
+        if touche_quitter(cv2.waitKey(attente) & 0xFF):
+            return
 
 
 def mode_images(chemin, zone, localisateur, modele, rotation):
@@ -111,11 +143,20 @@ def main():
     parser.add_argument("--image", help="une capture d'écran, ou un dossier de captures")
     parser.add_argument("--frequence", type=float, default=2.0, help="captures par seconde (direct)")
     parser.add_argument("--rotation", action="store_true", help="la minimap tourne avec le joueur")
+    parser.add_argument("--grande-carte", action="store_true",
+                        help="la zone calibrée est la grande carte (touche M)")
     parser.add_argument("--oublier", action="store_true",
                         help="repartir d'un modèle de sol vide (sinon on reprend celui sauvé)")
     args = parser.parse_args()
 
     zone = zone_pour_map(args.map)
+    if args.grande_carte:
+        cv2.namedWindow(FENETRE)
+        try:
+            mode_grande_carte(args.image, zone, args.frequence)
+        finally:
+            cv2.destroyAllWindows()
+        return
     reference = fichier_reference(args.map)
     if not reference.exists():
         raise SystemExit(f"Pas d'image de référence ({reference}). Refais la calibration.")

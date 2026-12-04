@@ -23,8 +23,9 @@ import cv2
 
 from proximite.capture import SourceEcran, SourceImage, lire_image
 from proximite.config import charger_couleurs, fichier_modele_sol, fichier_reference, zone_pour_map
-from proximite.detection import ModeleSol, dessiner, detecter_joueurs
 from proximite.controle import Controle
+from proximite.detection import ModeleSol, dessiner, detecter_joueurs
+from proximite.grande_carte import detecter_cercles
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
@@ -108,6 +109,8 @@ def main():
     parser.add_argument("--map", required=True, help="nom de la map calibrée")
     parser.add_argument("--joueurs", default="", help="noms séparés par des virgules (comme dans joueur.py)")
     parser.add_argument("--rotation", action="store_true", help="la minimap tourne")
+    parser.add_argument("--grande-carte", action="store_true",
+                        help="lire la grande carte (touche M, laissée ouverte) au lieu de la minimap")
     parser.add_argument("--frequence", type=float, default=4.0, help="captures par seconde")
     parser.add_argument("--port", type=int, default=PORT_DEFAUT, help="port pour les joueurs")
     parser.add_argument("--panneau", type=int, default=PORT_PANNEAU, help="port du panneau web")
@@ -152,7 +155,10 @@ def main():
                 print(message)
                 evenements.append({"t": time.time(), "texte": message})
             image = source.image_complete()
-            if args.rotation:
+            if args.grande_carte:
+                # La grande carte ne bouge pas : la zone calibrée suffit, pas de recherche
+                zone_trouvee, score = zone, 1.0
+            elif args.rotation:
                 zone_trouvee, score = (localisateur.chercher_rotation(image, zone) if premiere
                                        else localisateur.suivre_rotation(image, zone))
             else:
@@ -164,8 +170,11 @@ def main():
                 minimap = source.minimap(zone)
                 if minimap.shape[:2] != (h_ref, l_ref):
                     minimap = cv2.resize(minimap, (l_ref, h_ref))
-                modele.ajouter(minimap)
-                detections = detecter_joueurs(minimap, modele, *charger_couleurs())
+                if args.grande_carte:
+                    detections = detecter_cercles(minimap, charger_couleurs()[0])
+                else:
+                    modele.ajouter(minimap)
+                    detections = detecter_joueurs(minimap, modele, *charger_couleurs())
                 vus = suivi.mettre_a_jour(detections)
                 texte = f"{len(detections)} icône(s) sur la carte"
             else:
@@ -185,7 +194,7 @@ def main():
                     f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")
             panneau.publier(vue, resumer_partie(controle, connectes, suivi.pistes, vus, info, evenements, serveur.etats_mumble()))
 
-            if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
+            if time.perf_counter() - derniere_sauvegarde > 30 and not args.image and not args.grande_carte:
                 modele.sauver(chemin_modele)
                 derniere_sauvegarde = time.perf_counter()
             reste = max(0.001, periode - (time.perf_counter() - debut))

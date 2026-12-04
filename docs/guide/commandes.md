@@ -29,6 +29,7 @@ python simulateur.py --joueurs Alice,Bob,Chloe
 | `--map` | *obligatoire* | nom de la map calibrée |
 | `--joueurs` | — | noms séparés par des virgules |
 | `--rotation` | non | la minimap tourne avec la caméra |
+| `--grande-carte` | non | lire la grande carte (touche M, laissée ouverte) au lieu de la minimap |
 | `--frequence` | 4 | captures par seconde |
 | `--port` | 47800 | port pour les joueurs |
 | `--panneau` | 8080 | port du panneau de contrôle |
@@ -58,7 +59,7 @@ Voir la page [Simulateur](./utilisation/simulateur/#options).
 | `python calibrer.py --map ascent` | indiquer où est la minimap (une fois par map). `--image` pour partir d'une capture, `--ecran 2` pour un autre écran, `--delai` avant la capture |
 | `python regler_couleurs.py --image capture.png` | régler les couleurs d'équipe |
 | `python tester_capture.py --map ascent` | vérifier que la minimap est bien retrouvée (`--image` : une capture ou un dossier) |
-| `python tester_detection.py --map ascent` | vérifier la détection des joueurs (`--rotation` si la carte tourne) |
+| `python tester_detection.py --map ascent` | vérifier la détection des joueurs (`--rotation` si la carte tourne, `--grande-carte` pour la carte M) |
 
 ## Vérifier que tout marche
 
@@ -66,4 +67,4 @@ Voir la page [Simulateur](./utilisation/simulateur/#options).
 python -m unittest discover tests
 ```
 
-Lance les **84 tests automatiques** : lecture de la minimap, détection, réseau, Mumble Link, panneau de contrôle, fichiers abîmés…
+Lance les **90 tests automatiques** : lecture de la minimap, détection, réseau, Mumble Link, panneau de contrôle, fichiers abîmés…

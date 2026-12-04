@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Mode grande carte
+  time="4 décembre 2026 (nuit)" type=important
+
+  `--grande-carte` : l'observateur peut lire la carte ouverte avec M (détection par cercles). 90 tests.
+
 - Documentation et vérification de Mumble
   time="4 décembre 2026 (soir)" type=important
 

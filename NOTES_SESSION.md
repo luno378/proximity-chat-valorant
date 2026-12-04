@@ -250,3 +250,29 @@ certains réglages de Python. Corrigé (lecture en octets) et testé dans les de
 
 **84 tests**, tous verts. Vérifié aussi de bout en bout : le vrai `joueur.py` lancé sans Mumble
 → « Mumble pas lancé » dans le panneau du simulateur.
+
+## Grande carte (touche M) : `--grande-carte`
+Tes 3 captures (Ascent, 1920x1200, carte M ouverte) ont servi à régler un nouveau mode :
+
+- L'ancienne méthode (celle de la minimap) voyait **12 à 19 fausses icônes par capture** sur la
+  grande carte : portes rouges, barrières turquoise, cônes de vision, trous de la carte.
+- Nouvelle méthode (`proximite/grande_carte.py`) : on cherche des **cercles** de la taille d'une
+  icône, au contour en couleur d'équipe vive, avec un portrait contrasté dedans.
+- Résultat : **3 icônes sur 3, bonne couleur** (cyan, cyan, rouge après le changement d'équipe),
+  **aucune fausse**. Marche de 0,75× à 2× la taille (ne marche plus si la carte fait moins de
+  ~400 px de large). 7/7 quand on recopie l'icône à plusieurs endroits.
+- De bout en bout : le vrai `observateur.py --grande-carte` sur une capture → clic dans le
+  panneau → Alice reçoit sa position (écart < 0,002).
+
+Utilisation :
+```powershell
+python calibrer.py --map ascent              # carte M ouverte, rectangle autour de toute la carte
+python tester_detection.py --map ascent --grande-carte
+python observateur.py --map ascent --joueurs Alice,Bob --grande-carte
+```
+
+⚠️ Tes captures sont en **vue joueur** (ton icône a un anneau jaune). En mode **observateur**
+les icônes peuvent être un peu différentes : envoie des captures de la carte M en observateur,
+avec plusieurs joueurs, pour vérifier. Les captures sont gardées dans `tests/captures/`.
+
+**90 tests**, tous verts.

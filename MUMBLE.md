@@ -78,7 +78,9 @@ de chaque équipe, une lettre pour la nommer, S pour enregistrer) :
 python observateur.py --map ascent --joueurs Alice,Bob,Chloe,David --rotation
 ```
 (`--rotation` seulement si la minimap tourne. Le plus simple reste de la mettre en
-orientation fixe dans les réglages de Valorant.)
+orientation fixe dans les réglages de Valorant.
+Ou `--grande-carte` à la place, si tu laisses la grande carte ouverte avec M : calibre alors
+le rectangle autour de toute la carte M.)
 
 Ouvre ensuite le **panneau de contrôle** dans ton navigateur : **http://127.0.0.1:8080**
 

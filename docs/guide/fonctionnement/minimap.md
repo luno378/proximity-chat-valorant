@@ -57,6 +57,19 @@ Le sol de la minimap est **gris**. Le programme apprend, au fil des images, quel
 
 Une fois qu'on a dit au programme **qui est qui** (un clic dans le [panneau](../utilisation/panneau/)), il suit chaque icône d'image en image : l'icône la plus proche de la même couleur. Quand une icône disparaît (cachée sous une autre), la dernière position est gardée **3 secondes**.
 
+## Avec la grande carte (touche M)
+
+La méthode « ce qui cache le sol » se trompe beaucoup sur la grande carte : elle est pleine de traits colorés fixes (portes rouges, barrières turquoise), on voit le jeu à travers ses trous et les cônes de vision colorent le sol. Sur 3 vraies captures, elle voyait **12 à 19 fausses icônes par image**.
+
+Avec `--grande-carte`, le programme fait autrement :
+
+1. **Pas de recherche** : la grande carte ne bouge pas, la zone calibrée suffit.
+2. Il cherche les **cercles de la taille d'une icône** (environ 1,5 % de la largeur de la carte).
+3. Il garde ceux dont le **contour est en couleur d'équipe vive** : les cercles du décor (pose du spike, piliers) sont gris ou blancs.
+4. Il garde ceux qui ont un **portrait dedans** (zone contrastée) : un bord de cône de vision est un aplat de couleur.
+
+Résultat sur les captures : **1 icône sur 1, bonne couleur d'équipe, aucune fausse**, de 0,75× à 2× la taille d'origine, et 7 joueurs sur 7 quand on en ajoute (même deux presque collés).
+
 ## Limites connues
 
 | Situation | Effet |

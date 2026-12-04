@@ -35,5 +35,5 @@ config:
         details: "Le simulateur remplace la partie : on déplace les joueurs à la souris pour vérifier que Mumble est bien réglé."
       - title: Solide
         icon: noto:shield
-        details: "84 tests automatiques. Coupure réseau, fichier abîmé, faute de frappe dans un nom… tout a été testé."
+        details: "90 tests automatiques. Coupure réseau, fichier abîmé, faute de frappe dans un nom… tout a été testé."
 ---
