@@ -13,7 +13,7 @@ Les joueurs lancent `joueur.py` **exactement comme d'habitude**, avec l'adresse 
 
 <figure class="illustration">
   <img src="/images/simulateur.png" alt="La fenêtre du simulateur">
-  <figcaption>Le cercle vert : plein volume (6 m). Le cercle rouge : on n'entend plus (24 m). David est mort.</figcaption>
+  <figcaption>Le cercle vert : plein volume (2 m). Le cercle rouge : on n'entend plus (6 m). David est mort.</figcaption>
 </figure>
 
 ## Dans la fenêtre
@@ -53,7 +53,7 @@ Le [panneau de contrôle](./panneau/) marche aussi avec le simulateur : **http:/
 | `--joueurs` | *obligatoire* | noms séparés par des virgules |
 | `--map` | — | une map calibrée, affichée en fond |
 | `--balade` | non | les joueurs bougent tout seuls dès le départ |
-| `--min` / `--max` | 6 / 24 | distances réglées dans Mumble, pour dessiner les cercles |
+| `--min` / `--max` | 2 / 6 | distances réglées dans Mumble, pour dessiner les cercles |
 | `--taille-carte` | 120 | largeur de la carte en mètres |
 | `--port` / `--panneau` | 47800 / 8080 | ports réseau |
 | `--panneau-public` | non | panneau accessible depuis le réseau local |

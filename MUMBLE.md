@@ -36,8 +36,9 @@ Créez un salon pour la partie : **tout le monde doit être dans le même salon*
    - **Plugins** : cocher **« Lier au jeu et transmettre la position »**
      (*Link to Game and Transmit Position*), et vérifier que le plugin **Link** est activé.
    - **Sortie audio > Audio positionnel** : activer, puis mettre
-     - Distance minimale : **6 m** (plus près : volume maximal)
-     - Distance maximale : **24 m** (plus loin : on n'entend plus)
+     - Distance minimale : **2 m** (plus près : volume maximal)
+     - Distance maximale : **6 m** (plus loin : on n'entend plus ; 6 m = 5 % de la largeur
+       de la carte, pour pouvoir parler en privé et espionner à travers un mur)
      - Volume minimal : **0 %** (sinon on entend encore un peu de loin)
    - **Tout le monde doit mettre les mêmes valeurs**, sinon chacun entend différemment.
 3. Installer **Python 3** (https://www.python.org, cocher « Add to PATH »). **Aucun paquet à

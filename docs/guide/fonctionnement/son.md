@@ -11,17 +11,17 @@ La minimap est convertie en mètres : sa largeur vaut **120 m** par défaut (opt
 
 ## La courbe de volume
 
-Avec les réglages conseillés (**6 m / 24 m / 0 %**), voici le volume auquel tu entends quelqu'un selon sa distance. Courbe calculée avec la formule du code source de Mumble :
+Avec les réglages conseillés (**2 m / 6 m / 0 %**), voici le volume auquel tu entends quelqu'un selon sa distance. Courbe calculée avec la formule du code source de Mumble :
 
-::: chartjs Volume selon la distance (réglages 6 m / 24 m / 0 %)
+::: chartjs Volume selon la distance (réglages 2 m / 6 m / 0 %)
 ```json
 {
   "type": "line",
   "data": {
-    "labels": [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30],
+    "labels": [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8],
     "datasets": [{
       "label": "Volume (%)",
-      "data": [100, 100, 100, 100, 55.5, 30.8, 17.1, 9.5, 5.3, 2.9, 1.6, 0.9, 0, 0, 0, 0],
+      "data": [100, 100, 100, 100, 100, 51.6, 26.6, 13.7, 7.1, 3.6, 1.9, 1, 0, 0, 0, 0, 0],
       "borderColor": "rgba(255, 70, 85, 1)",
       "backgroundColor": "rgba(255, 70, 85, 0.15)",
       "fill": true,
@@ -38,12 +38,12 @@ Avec les réglages conseillés (**6 m / 24 m / 0 %**), voici le volume auquel tu
 ```
 :::
 
-- **Jusqu'à 6 m** : plein volume.
-- **De 6 à 24 m** : le volume baisse vite au début, puis plus doucement (l'oreille perçoit ça comme une baisse régulière).
-- **Au-delà de 24 m** : silence complet.
+- **Jusqu'à 2 m** (icônes presque collées) : plein volume.
+- **De 2 à 6 m** : le volume baisse vite au début, puis plus doucement (l'oreille perçoit ça comme une baisse régulière).
+- **Au-delà de 6 m**, soit **5 % de la largeur de la carte** : silence complet. Assez court pour parler en privé ou espionner derrière un mur.
 
 ::: tip Changer la portée
-Pour un chat plus « intime », réduisez la distance maximale (par exemple 15 m). Pour entendre de plus loin, augmentez-la. **Tout le monde doit mettre la même valeur.**
+Pour entendre de plus loin, augmentez la distance maximale (par exemple 12 m = 10 % de la carte). Le simulateur dessine la portée sur la vraie map : `python simulateur.py --joueurs Alice,Bob --map ascent --min 2 --max 6`. **Tout le monde doit mettre la même valeur.**
 :::
 
 ## Gauche et droite

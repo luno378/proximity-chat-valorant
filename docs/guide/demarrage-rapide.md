@@ -13,7 +13,7 @@ En résumé, de zéro à la première partie. Chaque étape est détaillée dans
 
 2. **Chaque joueur règle Mumble**
 
-   Dans *Configurer > Réglages* : plugin **Link** activé, **« Lier au jeu et transmettre la position »** coché, audio positionnel **6 m / 24 m / 0 %**. → [Côté joueur](./installation/joueur/)
+   Dans *Configurer > Réglages* : plugin **Link** activé, **« Lier au jeu et transmettre la position »** coché, audio positionnel **2 m / 6 m / 0 %**. → [Côté joueur](./installation/joueur/)
 
 3. **Essai sans Valorant**
 

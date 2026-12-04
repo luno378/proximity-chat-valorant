@@ -161,8 +161,8 @@ def main():
     parser.add_argument("--balade", action="store_true", help="les joueurs bougent tout seuls")
     parser.add_argument("--port", type=int, default=PORT_DEFAUT)
     parser.add_argument("--taille-carte", type=float, default=TAILLE_CARTE_M)
-    parser.add_argument("--min", type=float, default=6.0, help="distance minimale réglée dans Mumble (m)")
-    parser.add_argument("--max", type=float, default=24.0, help="distance maximale réglée dans Mumble (m)")
+    parser.add_argument("--min", type=float, default=2.0, help="distance minimale réglée dans Mumble (m)")
+    parser.add_argument("--max", type=float, default=6.0, help="distance maximale réglée dans Mumble (m)")
     parser.add_argument("--panneau", type=int, default=PORT_PANNEAU, help="port du panneau web")
     parser.add_argument("--panneau-public", action="store_true",
                         help="panneau accessible depuis les autres PC du réseau")

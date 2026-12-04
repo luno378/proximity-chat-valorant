@@ -20,8 +20,8 @@ permalink: /guide/installation/joueur/
 3. **Régler l'audio positionnel**
 
    Onglet **Sortie audio > Audio positionnel** : active-le, puis mets
-   - Distance minimale : **6 m**
-   - Distance maximale : **24 m**
+   - Distance minimale : **2 m**
+   - Distance maximale : **6 m** (= 5 % de la largeur de la carte : au-delà, on n'entend plus)
    - Volume minimal : **0 %**
 
 4. **Installer Python 3**
