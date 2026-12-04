@@ -8,4 +8,4 @@ config/reglages_son.json
 
 # Appris pendant les parties (propre à chaque PC)
 data/maps/*/modele_sol.npz
-data/maps/*/zone_grande_carte.npz
+data/maps/*/zone_grande_carte*.npz
