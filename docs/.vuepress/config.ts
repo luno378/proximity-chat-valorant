@@ -16,7 +16,10 @@ export default defineUserConfig({
     createTime: false,
     contributors: false,
     lastUpdated: false,
-    footer: { message: 'Proximity Chat Valorant · projet perso, non affilié à Riot Games' },
+    footer: {
+      message: 'Proximity Chat Valorant · projet perso, non affilié à Riot Games',
+      copyright: 'Forme de la doc inspirée de celle du <a href="https://doc.uhcworld.fr/loup-garou/" target="_blank" rel="noopener">Loup-Garou UHC d’UHC World</a> · thème <a href="https://theme-plume.vuejs.press/" target="_blank" rel="noopener">Plume</a> par pengzhanbo',
+    },
     markdown: { mermaid: true, chartjs: true, field: true, timeline: true },
     navbar: [
       { text: 'Accueil', link: '/', icon: 'mdi:home' },

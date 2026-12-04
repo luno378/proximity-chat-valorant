@@ -43,3 +43,12 @@ flowchart TB
 ::: tip Par où commencer ?
 Suis le [Démarrage rapide](./demarrage-rapide/). Ensuite, fais un essai avec le [Simulateur](./utilisation/simulateur/) **avant** la vraie partie, pour vérifier que Mumble est bien réglé chez tout le monde.
 :::
+
+## Crédits
+
+::: info Inspiration
+Ce projet et sa documentation s'inspirent beaucoup du **Loup-Garou UHC** d'**UHC World** : le principe du mode de jeu, et la forme de [sa documentation](https://doc.uhcworld.fr/loup-garou/). Merci à eux ! Ce projet n'est pas affilié à UHC World, ni à Riot Games.
+:::
+
+- **Thème de la documentation** : [Plume](https://theme-plume.vuejs.press/) par pengzhanbo (licence MIT), le même que celui de la doc d'UHC World.
+- **Son positionnel** : [Mumble](https://www.mumble.info), logiciel libre.
