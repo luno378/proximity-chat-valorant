@@ -3,65 +3,178 @@ title: Côté joueur
 permalink: /guide/installation/joueur/
 ---
 
-À faire par **chaque joueur**, une seule fois.
+Tu veux juste **jouer et entendre les autres selon la distance** ? Cette page est pour toi. Pas besoin de savoir coder : **deux fichiers à double-cliquer** sur un PC Windows, et c'est tout. Mumble et Python s'installent tout seuls si besoin.
+
+:::: card-grid
+::: card title="10 minutes" icon="noto:stopwatch"
+La première fois seulement. Ensuite, un double-clic par partie.
+:::
+::: card title="Un casque" icon="noto:headphone"
+Obligatoire : la voix vient de gauche ou de droite, et sans casque ça fait de l'écho.
+:::
+::::
+
+## Ce que l'observateur t'envoie
+
+Avant de commencer, demande à celui qui fait l'observateur :
+
+| | Exemple |
+|---|---|
+| **Le dossier du jeu** (un fichier `.zip`) | `chat proximité valorant.zip` |
+| **Son adresse** | `192.168.1.20` |
+| **Ton nom de joueur**, tel qu'il l'a écrit | `Bob` |
+
+## Installation (une seule fois)
 
 ::: steps
 
-1. **Installer Mumble**
+1. **Extraire le dossier**
 
-   Le client Mumble se télécharge sur [mumble.info](https://www.mumble.info). Rejoins le serveur du groupe et le salon de la partie.
+   Clic droit sur le `.zip` → **Extraire tout…** → **Extraire**. Range le dossier où tu veux (sur le Bureau, c'est très bien).
 
-2. **Activer le plugin Link**
+   ::: caution Pas depuis le zip
+   Si tu double-cliques dans le `.zip` sans l'extraire, rien ne marchera. Ouvre bien le dossier **extrait**.
+   :::
 
-   *Configurer > Réglages* (coche **« Avancé »** en bas si des options manquent), onglet **Plugins** :
-   - coche **« Lier au jeu et transmettre la position »** (*Link to Game and Transmit Position*) ;
-   - vérifie que le plugin **Link** est activé.
+2. **Double-clic sur `INSTALLER_JOUEUR.bat`**
 
-3. **Régler l'audio positionnel**
+   Une fenêtre noire s'ouvre et te guide. Elle :
+   - installe **Mumble** s'il manque (elle te demande d'abord) ;
+   - le **règle toute seule** : plugin Link, audio positionnel 2 m / 6 m / 0 % ;
+   - te demande **ton nom** et **l'adresse de l'observateur** (tape-les, puis Entrée).
 
-   Onglet **Sortie audio > Audio positionnel** : active-le, puis mets
-   - Distance minimale : **2 m**
-   - Distance maximale : **6 m** (= 5 % de la largeur de la carte : au-delà, on n'entend plus)
-   - Volume minimal : **0 %**
+   Ça ressemble à ça :
 
-4. **Installer Python 3**
+   ```text
+   === 1. Mumble ===
+   OK, Mumble est installé.
 
-   Sur [python.org](https://www.python.org), en cochant **« Add to PATH »**. **Aucun paquet à installer** : la partie joueur n'utilise que Python de base.
+   === 2. Réglages de Mumble ===
+   OK, audio positionnel activé (2 m / 6 m / 0%)
+   OK, plugin Link activé
 
-5. **Récupérer le projet**
+   === 3. Toi et la partie ===
+   Ton nom de joueur : Bob
+   Adresse de l'observateur (ex : 192.168.1.20) : 192.168.1.20
+   Adresse du serveur Mumble (Entrée = la même) [192.168.1.20] :
+   Nom de la partie (le même pour tout le monde) [valorant-proximite] :
 
-   Au minimum `joueur.py` et le dossier `proximite/`.
-
-6. **Lancer joueur.py**
-
-   Avec l'adresse que l'observateur te donne :
-
-   ```powershell
-   python joueur.py --observateur 192.168.1.20 --nom Alice --partie soiree1
+   === C'est prêt ! ===
    ```
 
+   Pour les deux dernières questions, appuie juste sur **Entrée**, sauf si l'observateur t'a dit autre chose.
+
+   ::: details « Windows a protégé votre ordinateur »
+   Windows se méfie des fichiers `.bat` venus d'Internet. Clique sur **Informations complémentaires**, puis **Exécuter quand même**. Tu peux ouvrir le fichier avec le Bloc-notes avant : il ne fait que lancer `installer_joueur.py`.
+   :::
+
+   ::: details « Python n'est pas installé »
+   La fenêtre propose de l'installer : réponds **O**. Quand c'est fini, **ferme la fenêtre** et **double-clique à nouveau** sur `INSTALLER_JOUEUR.bat`.
+   :::
+
+   ::: details « Mumble est ouvert : ferme-le complètement »
+   Mumble doit être fermé pendant qu'on le règle. Ferme sa fenêtre, **et** son icône près de l'horloge (clic droit → Quitter). Puis appuie sur Entrée.
+   :::
+
+3. **Double-clic sur `LANCER_JOUEUR.bat`**
+
+   Mumble s'ouvre, **déjà connecté au serveur**, et la fenêtre noire suit ta position.
+
+   **La toute première fois**, Mumble pose quelques questions :
+   - **Assistant audio** : choisis ton **micro** et ton **casque**, puis suis les étapes ;
+   - **Certificat** : laisse « Créer automatiquement », puis Suivant ;
+   - **« Le serveur présente un certificat… »** : clique **Oui** / **Accepter** (c'est le serveur de l'observateur).
+
 :::
 
-::: warning « Mumble n'est pas lancé ! »
-`joueur.py` vérifie toutes les 5 secondes que Mumble tourne sur ton PC. Sinon, il l'écrit dans la console, et l'observateur le voit dans son panneau.
+::: tip C'est bon quand…
+- la fenêtre noire affiche **`connecté - vu x=… m, z=… m`** (ou `connecté - absent` avant le début de la partie) ;
+- tu es dans **le même salon** Mumble que les autres ;
+- le journal de Mumble (le grand cadre de texte) affiche **« Link linked »**.
 :::
 
-::: tip Tout marche quand…
-la console affiche `connecté - vu x=… m, z=… m`. Si tu vois `NON connecté`, voir le [Dépannage](../depannage/).
+## À chaque partie
+
+::: steps
+
+1. **Double-clic sur `LANCER_JOUEUR.bat`**
+
+   Mumble s'ouvre et se connecte tout seul.
+
+2. **Laisse la fenêtre noire ouverte**
+
+   C'est elle qui donne ta position à Mumble. Tu peux la réduire.
+
+3. **À la fin, ferme-la**
+
+   Ou Ctrl+C dedans. Tu peux fermer Mumble aussi.
+
 :::
 
-## Les options
+L'adresse de l'observateur a changé, ou tu changes de nom ? Relance **`INSTALLER_JOUEUR.bat`** : il propose tes anciennes réponses, change juste ce qu'il faut.
+
+## Si ça ne marche pas
+
+::: details La fenêtre affiche « NON connecté »
+Le programme de l'observateur ne répond pas.
+- L'observateur a-t-il **lancé son programme** ?
+- L'**adresse** est-elle la bonne ? Relance `INSTALLER_JOUEUR.bat` pour la corriger.
+- Vous n'êtes pas sur le même Wi-Fi ? Il faut un VPN de jeu : voir [Côté observateur](./observateur/#joueurs-sur-d-autres-reseaux).
+- Sur le PC de l'observateur, le Wi-Fi doit être en profil **Privé** (sinon Windows bloque).
+:::
+
+::: details Mumble ne se connecte pas au serveur
+Même causes que ci-dessus, mais pour le **serveur Mumble** : il doit être lancé chez l'observateur, et son pare-feu doit l'autoriser.
+:::
+
+::: details J'entends tout le monde à plein volume
+Le plugin Link n'est pas relié. Vérifie que la fenêtre noire est ouverte et affiche « connecté », puis dans Mumble : *Configurer > Réglages > Plugins* → **Link** coché et **« Lier au jeu et transmettre la position »** coché. Si ce n'est pas le cas, ferme Mumble et relance `INSTALLER_JOUEUR.bat`.
+:::
+
+::: details Je n'entends personne
+- Êtes-vous dans **le même salon** Mumble ?
+- L'observateur est peut-être en mode **Silence**, ou tu es **mort** dans le panneau.
+- Les autres sont peut-être juste **trop loin** : au-delà de 6 m (5 % de la carte), on n'entend plus rien, c'est voulu.
+:::
+
+D'autres soucis : [Dépannage](../depannage/).
+
+## Méthode à la main (sans les fichiers .bat)
+
+::: details Pour ceux qui préfèrent tout régler eux-mêmes
+1. Installe **Mumble** ([mumble.info](https://www.mumble.info)) et **Python 3** ([python.org](https://www.python.org), coche **« Add python.exe to PATH »**).
+2. Dans Mumble, *Configurer > Réglages* (coche **« Avancé »** en bas) :
+   - onglet **Plugins** : coche **« Lier au jeu et transmettre la position »** et active **Link** ;
+   - onglet **Sortie audio > Audio positionnel** : active-le, distance minimale **2 m**, maximale **6 m**, volume minimal **0 %**.
+3. Connecte-toi au serveur de l'observateur et rejoins le salon.
+4. Dans un terminal ouvert **dans le dossier du jeu** :
+
+   ```powershell
+   python joueur.py --observateur 192.168.1.20 --nom Bob
+   ```
+:::
+
+## Les options de joueur.py
+
+Pour les curieux. Sans option, `joueur.py` reprend ce que `INSTALLER_JOUEUR.bat` a retenu (fichier `joueur_reglages.json`).
 
 :::: field-group
 ::: field --observateur
 @type `adresse IP`
-@required
-L'adresse du PC observateur (affichée quand il lance `observateur.py`).
+L'adresse du PC observateur.
 :::
 ::: field --nom
 @type `texte`
-@required
 **Ton** nom, exactement celui que l'observateur utilise pour toi.
+:::
+::: field --ouvrir-mumble
+@type `option`
+Ouvre Mumble déjà connecté au serveur, s'il n'est pas lancé (c'est ce que fait `LANCER_JOUEUR.bat`).
+:::
+::: field --serveur-mumble
+@type `adresse`
+@default celle de l'observateur
+Si le serveur Mumble est ailleurs (serveur loué, par exemple).
 :::
 ::: field --partie
 @type `texte`
@@ -75,7 +188,7 @@ Largeur de la carte en mètres. Doit être identique pour tous (c'est vérifié 
 :::
 ::: field --orientation
 @type `option`
-**(Essai)** La voix des autres arrive à gauche ou à droite selon ta **direction de marche**, au lieu du haut de la minimap.
+**(Essai)** La voix des autres arrive à gauche ou à droite selon ta **direction de marche**, au lieu du haut de la carte.
 :::
 ::: field --port
 @type `nombre`

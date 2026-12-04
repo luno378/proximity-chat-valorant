@@ -121,6 +121,34 @@ Au lieu de la petite minimap, l'observateur peut laisser la **grande carte ouver
 Ajoute `--rotation`. L'angle est retrouvé automatiquement, mais c'est plus lent. Le plus simple reste de mettre la minimap en orientation fixe dans Valorant. → [Lire la minimap](../fonctionnement/minimap/)
 :::
 
+## Préparer les joueurs
+
+Les joueurs n'ont presque rien à faire si tu leur envoies les bonnes choses.
+
+::: steps
+
+1. **Le dossier du jeu, en .zip**
+
+   Clic droit sur le dossier du projet → **Compresser en fichier ZIP**. Il leur faut au minimum `joueur.py`, `installer_joueur.py`, le dossier `proximite`, `INSTALLER_JOUEUR.bat`, `LANCER_JOUEUR.bat` et `LISEZ-MOI_JOUEUR.txt`. Ne mets pas ton dossier `.venv` : il est lourd et ne marche que sur ton PC.
+
+2. **Ton adresse**
+
+   ```powershell
+   ipconfig
+   ```
+
+   Ligne **« Adresse IPv4 »** (par exemple `192.168.1.20`).
+
+3. **Le nom de chacun**, exactement comme dans `--joueurs`.
+
+4. **Le lien vers la page [Côté joueur](./joueur/)** : tout y est expliqué pas à pas. Le fichier `LISEZ-MOI_JOUEUR.txt` du dossier en est un résumé, pour ceux qui n'ont pas la doc.
+
+:::
+
+::: warning Ton Wi-Fi doit être en profil « Privé »
+En profil **Public**, Windows bloque les connexions des autres PC, même si tu as accepté le pare-feu. *Paramètres > Réseau et Internet > Wi-Fi > (ton réseau) > Type de profil réseau : **Privé***.
+:::
+
 ## Joueurs sur d'autres réseaux
 
 `joueur.py` doit joindre l'observateur sur le port **47800**. Deux solutions :

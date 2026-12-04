@@ -278,3 +278,25 @@ avec plusieurs joueurs, pour vérifier. Les captures sont gardées dans `tests/c
 **90 tests**, tous verts.
 (Correction : les captures sont sur **Breeze**, pas Ascent. Pour la calibrer :
 `python calibrer.py --map breeze`, puis `--map breeze` dans les autres commandes.)
+
+## Installation joueur en deux double-clics
+Sans Claude Code, installer le côté joueur était trop dur (Mumble à régler à la main, adresses à
+taper dans un terminal). Maintenant, dans le dossier du projet :
+
+- **`INSTALLER_JOUEUR.bat`** : installe Python et Mumble s'ils manquent (avec accord), règle Mumble
+  tout seul (plugin Link + audio positionnel 2 m / 6 m / 0 %, en gardant ses autres réglages),
+  puis retient le nom du joueur et l'adresse de l'observateur (`joueur_reglages.json`, pas commité).
+- **`LANCER_JOUEUR.bat`** : ouvre Mumble déjà connecté au serveur (`mumble://Nom@adresse:64738`)
+  et lance `joueur.py` avec les réglages retenus.
+- **`LISEZ-MOI_JOUEUR.txt`** : le résumé en texte, pour ceux qui n'ont pas la doc.
+- Doc : page **Côté joueur** réécrite pour les débutants, section « Préparer les joueurs » côté
+  observateur, bouton « Je suis joueur » sur l'accueil.
+
+Le format des réglages de Mumble 1.5 vient de son code source (un plugin y est repéré par le SHA-1
+de son chemin). Vérifié pour de vrai : Mumble a gardé ces réglages, et les deux .bat lancés de
+bout en bout (dans une copie du projet) ont connecté « Bob » au simulateur.
+
+⚠️ Ton Wi-Fi est en profil **Public** : passe-le en **Privé**, sinon le portable ne pourra pas
+se connecter à ton PC.
+
+**106 tests**, tous verts.

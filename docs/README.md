@@ -14,6 +14,10 @@ config:
           link: /guide/demarrage-rapide/
           icon: mdi:rocket-launch
         - theme: alt
+          text: "Je suis joueur"
+          link: /guide/installation/joueur/
+          icon: mdi:headphones
+        - theme: alt
           text: "Présentation"
           link: /guide/
   - type: features
@@ -21,9 +25,9 @@ config:
       - title: Son positionnel
         icon: noto:speaker-high-volume
         details: "Le volume baisse avec la distance, et la voix arrive à gauche ou à droite. C'est Mumble qui s'en charge, grâce au plugin Link."
-      - title: Rien à installer pour les joueurs
+      - title: Deux double-clics pour les joueurs
         icon: noto:video-game
-        details: "Python de base suffit. Un seul programme à lancer à côté de Mumble."
+        details: "INSTALLER_JOUEUR.bat installe et règle Mumble tout seul. Ensuite, LANCER_JOUEUR.bat à chaque partie."
       - title: Lecture de la minimap
         icon: noto:world-map
         details: "Un PC en mode observateur lit la minimap plusieurs fois par seconde et retrouve chaque joueur, même si la carte tourne."
@@ -35,5 +39,5 @@ config:
         details: "Le simulateur remplace la partie : on déplace les joueurs à la souris pour vérifier que Mumble est bien réglé."
       - title: Solide
         icon: noto:shield
-        details: "90 tests automatiques. Coupure réseau, fichier abîmé, faute de frappe dans un nom… tout a été testé."
+        details: "106 tests automatiques. Coupure réseau, fichier abîmé, faute de frappe dans un nom… tout a été testé."
 ---

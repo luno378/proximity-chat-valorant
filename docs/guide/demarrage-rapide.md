@@ -23,13 +23,13 @@ Si tu as installé les paquets dans un **`.venv`**, remplace `python` par `.\.ve
 
    Une personne installe *Mumble Server*, ou vous en louez un. Tout le monde rejoint **le même salon**. → [Serveur Mumble](./installation/serveur-mumble/)
 
-2. **Chaque joueur règle Mumble**
+2. **Chaque joueur double-clique sur `INSTALLER_JOUEUR.bat`**
 
-   Dans *Configurer > Réglages* : plugin **Link** activé, **« Lier au jeu et transmettre la position »** coché, audio positionnel **2 m / 6 m / 0 %**. → [Côté joueur](./installation/joueur/)
+   Il installe et règle Mumble tout seul (plugin Link, audio positionnel **2 m / 6 m / 0 %**), puis retient le nom du joueur et ton adresse. Pour jouer : **`LANCER_JOUEUR.bat`**. → [Côté joueur](./installation/joueur/)
 
 3. **Essai sans Valorant**
 
-   L'observateur lance le simulateur, les joueurs lancent `joueur.py` :
+   L'observateur lance le simulateur, les joueurs double-cliquent sur `LANCER_JOUEUR.bat` :
 
    ```powershell
    python simulateur.py --joueurs Alice,Bob,Chloe

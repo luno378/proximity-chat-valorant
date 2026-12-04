@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Installation joueur en deux double-clics
+  time="4 décembre 2026 (nuit)" type=success
+
+  `INSTALLER_JOUEUR.bat` installe et règle Mumble (Link, audio positionnel) et retient le nom et l'adresse ; `LANCER_JOUEUR.bat` ouvre Mumble déjà connecté et lance `joueur.py`. Page joueur réécrite. 106 tests.
+
 - Mode grande carte
   time="4 décembre 2026 (nuit)" type=important
 

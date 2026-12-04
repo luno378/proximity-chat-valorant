@@ -5,6 +5,7 @@ Mumble règle alors le volume des autres joueurs selon la distance.
 
 Exemple :
     python joueur.py --observateur 192.168.1.20 --nom Alice --partie soiree1
+    python joueur.py --ouvrir-mumble          (réglages retenus par INSTALLER_JOUEUR.bat)
 
   --nom    : ton nom de joueur, EXACTEMENT celui donné à l'observateur
   --partie : le même mot pour tout le monde (seuls ceux qui ont le même s'entendent en proximité)
@@ -23,6 +24,7 @@ import threading
 import time
 
 from proximite.mumble_link import POSITION_LOIN, TAILLE_CARTE_M, MumbleLink, vers_metres
+from proximite.reglages_mumble import adresse_mumble, charger_joueur, trouver_mumble
 from proximite.reseau import PORT_DEFAUT, ClientPositions, nom_normalise
 
 FREQUENCE = 50          # Mumble lit la position 50 fois par seconde
@@ -143,18 +145,43 @@ class Orientation:
         return self.devant
 
 
+def ouvrir_mumble(nom: str, serveur: str, lancer=subprocess.Popen) -> bool:
+    """Ouvre Mumble connecté au serveur, sauf s'il tourne déjà. Renvoie True s'il a été lancé."""
+    if mumble_lance():
+        print("Mumble est déjà ouvert.")
+        return False
+    mumble = trouver_mumble()
+    if mumble is None:
+        print("Mumble n'est pas installé : lance d'abord INSTALLER_JOUEUR.bat.")
+        return False
+    lien = adresse_mumble(nom, serveur)
+    print(f"Ouverture de Mumble ({lien})...")
+    lancer([str(mumble), lien])
+    return True
+
+
 def main():
+    # Sans options : on reprend ce que INSTALLER_JOUEUR.bat a retenu
+    retenu = charger_joueur()
     parser = argparse.ArgumentParser(description="Proximity chat : côté joueur (Mumble Link)")
-    parser.add_argument("--observateur", required=True, help="adresse IP du PC observateur")
+    parser.add_argument("--observateur", default=retenu.get("observateur"), required="observateur" not in retenu,
+                        help="adresse IP du PC observateur")
     parser.add_argument("--port", type=int, default=PORT_DEFAUT)
-    parser.add_argument("--nom", required=True, help="ton nom de joueur (comme chez l'observateur)")
-    parser.add_argument("--partie", default="valorant-proximite",
+    parser.add_argument("--nom", default=retenu.get("nom"), required="nom" not in retenu,
+                        help="ton nom de joueur (comme chez l'observateur)")
+    parser.add_argument("--partie", default=retenu.get("partie", "valorant-proximite"),
                         help="même valeur pour tous les joueurs de la partie")
+    parser.add_argument("--ouvrir-mumble", action="store_true",
+                        help="ouvre Mumble déjà connecté au serveur (s'il n'est pas lancé)")
+    parser.add_argument("--serveur-mumble", default=retenu.get("serveur_mumble"),
+                        help="adresse du serveur Mumble (par défaut : celle de l'observateur)")
     parser.add_argument("--taille-carte", type=float, default=TAILLE_CARTE_M,
                         help="largeur de la carte en mètres (même valeur pour tous)")
     parser.add_argument("--orientation", action="store_true",
                         help="(essai) voix à gauche/droite selon ta direction de marche")
     args = parser.parse_args()
+    if args.ouvrir_mumble:
+        ouvrir_mumble(args.nom, args.serveur_mumble or args.observateur.partition(":")[0])
 
     # Le contexte contient la taille de carte : des réglages différents = pas de proximité
     # entre eux (plutôt que des distances fausses).

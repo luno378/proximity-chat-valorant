@@ -1,0 +1,36 @@
+CHAT DE PROXIMITE POUR VALORANT - COTE JOUEUR
+=============================================
+
+Il te faut : un PC Windows, un casque, et de la part de l'observateur :
+  - son adresse (exemple : 192.168.1.20)
+  - ton nom de joueur, ecrit exactement comme lui
+
+LA PREMIERE FOIS (10 minutes)
+  1. Si tu lis ceci dans un fichier .zip : clic droit sur le .zip > "Extraire tout",
+     puis ouvre le dossier extrait.
+  2. Double-clic sur INSTALLER_JOUEUR.bat
+     - Si Windows dit "Windows a protege votre ordinateur" :
+       "Informations complementaires" > "Executer quand meme".
+     - Si Python manque, il propose de l'installer : reponds O, puis relance
+       INSTALLER_JOUEUR.bat quand c'est fini.
+     - Il installe et regle Mumble tout seul, puis te demande ton nom et l'adresse
+       de l'observateur. Pour les autres questions : Entree.
+  3. Double-clic sur LANCER_JOUEUR.bat
+     La toute premiere fois, Mumble pose des questions :
+     - assistant audio : choisis ton micro et ton casque ;
+     - certificat : "Creer automatiquement" ;
+     - "le serveur presente un certificat" : accepte.
+
+A CHAQUE PARTIE
+  Double-clic sur LANCER_JOUEUR.bat, et laisse la fenetre noire ouverte
+  (tu peux la reduire). Elle doit afficher "connecte".
+
+SI CA NE MARCHE PAS
+  - "NON connecte" : l'observateur a-t-il lance son programme ? L'adresse est-elle
+    bonne ? (relance INSTALLER_JOUEUR.bat pour la changer)
+  - J'entends tout le monde a fond : la fenetre noire doit etre ouverte et "connecte".
+    Sinon, ferme Mumble et relance INSTALLER_JOUEUR.bat.
+  - Je n'entends personne : meme salon Mumble ? Au-dela de 6 m (5 % de la carte),
+    on n'entend plus rien : c'est voulu.
+
+Tout est explique en detail dans la documentation, page "Cote joueur".
