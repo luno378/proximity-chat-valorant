@@ -1,0 +1,124 @@
+# Session autonome du 4 décembre 2026 : ce qui a été fait
+
+Tout est sur la branche git **`claude/session-autonome`**. Ton code d'origine est intact
+dans le premier commit (« État initial »). Le dossier n'était pas un dépôt git : j'ai fait
+`git init` pour pouvoir tout annuler facilement.
+
+```powershell
+git log --oneline                 # voir les étapes
+git diff master --stat            # tout ce qui a changé
+git checkout master               # revenir à ton code d'origine
+```
+
+## 1. Découverte importante : ta minimap tourne
+
+Sur `capture3.webp`, la minimap est **tournée d'environ 9°** par rapport à `capture2`
+(la HUD, elle, est droite) : le réglage « Rotation de la minimap » est activé. Le
+localisateur ne cherchait qu'un décalage, d'où une ressemblance de seulement **0,52** sur
+cette capture, à peine au-dessus du seuil de 0,5 (alignement faux).
+
+**Ajouté :** la recherche de l'angle.
+- `LocalisateurMinimap.chercher_rotation()` : recherche sur 360° (tous les 5°, puis on
+  affine jusqu'à 0,25°). Environ 0,6 s, à faire au démarrage ou quand la carte est perdue.
+- `LocalisateurMinimap.suivre_rotation()` : n'essaie que les angles proches du précédent.
+  Environ 0,1 s. Relance une recherche complète si la carte est perdue.
+- `decouper()` et `SourceEcran.minimap()` redressent la carte si la zone a un `"angle"`.
+- `tester_capture.py --rotation`
+
+| | Avant | Après |
+|---|---|---|
+| capture1 (angle -1,9°) | 0,90 | **0,97** |
+| capture2 (référence) | 1,00 | 1,00 |
+| capture3 (angle -9,4°) | **0,52** | **0,97** |
+| Rotations simulées de -180° à 180° | n/a | erreur max **0,12°**, position exacte |
+| Suivi en direct simulé (+3°/image, 10 images) | n/a | toutes correctes, positions stables à ±0,001 |
+
+> Plus simple encore : dans Valorant, mettre la minimap en **orientation fixe** et désactiver
+> **« garder le joueur au centre »**. L'option `--rotation` reste utile si l'observateur ne
+> contrôle pas ce réglage.
+
+## 2. Petit bug corrigé
+
+`tester_capture.py --image data/screenshots` ne trouvait aucune image : tes captures sont en
+`.webp` et l'extension n'était pas dans la liste. C'est ajouté.
+
+## 3. Étape 2 : détection des joueurs (`proximite/detection.py`)
+
+Deux indices combinés :
+1. **Ce qui cache le sol.** On apprend au fil des captures quels pixels sont du sol (gris
+   neutre). Un pixel de sol qui n'est plus gris = une icône posée dessus. Le décor vu à
+   travers les trous de la carte n'est jamais du sol, donc il ne gêne pas.
+2. **Les anneaux colorés** rouges et cyan, très saturés. Utile là où le sol n'est pas gris
+   (les sites A/B).
+
+Le modèle de sol est sauvé dans `data/maps/<map>/modele_sol.npz` et se complète d'une
+partie à l'autre.
+
+```powershell
+python tester_detection.py --map ascent --image data/screenshots --rotation
+python tester_detection.py --map ascent --rotation          # en direct
+```
+
+**Mesure sur tes 3 captures** (positions annotées à la main) : 7 icônes trouvées sur 9,
+**0 faux positif**, erreur de position < 1 px.
+Les 2 ratés : le joueur jaune collé contre un mur, posé hors du sol et sans anneau
+rouge/cyan. Ajouter le jaune à l'indice 2 ne le rattrape pas et crée des faux positifs dans
+le feuillage, donc je ne l'ai pas fait.
+
+Limites connues :
+- Le **spike** jaune est détecté comme une icône quand il bouge. Immobile, il n'est plus vu.
+- Les icônes ne disent pas **qui** est qui. Voir la section 5.
+- Je n'ai que 3 captures, prises du point de vue d'un joueur. **En mode observateur, les
+  couleurs d'équipe peuvent être différentes** : il faudra ajuster `COULEURS_EQUIPES`
+  dans `detection.py` avec de vraies captures observateur.
+
+## 4. Logique de proximité (`proximite/voix.py`)
+
+Indépendante de Discord et de la capture :
+- `volume(distance)` : 100 % sous 0,05, 0 % au-delà de 0,20 (en largeurs de carte), avec
+  une transition douce.
+- `volumes(positions)` : le volume de chaque paire (écouteur, parleur).
+- `groupes(positions)` et `GroupesStables` : joueurs proches regroupés de proche en
+  proche, avec une **hystérésis** (on entre à 0,12, on ne sort qu'à 0,15) pour que deux
+  joueurs à la limite ne changent pas de salon toutes les secondes.
+- `Lissage` : adoucit les positions qui tremblent et oublie un joueur disparu.
+
+## 5. Recherche : Discord ne peut pas faire du « vrai » proximity chat
+
+Je n'ai trouvé **aucune API permettant à un bot de régler le volume d'un utilisateur pour un
+autre**, seulement des demandes de fonctionnalité sur le support Discord. Il reste trois
+options pour l'étape 4 :
+
+| Option | Rendu | Effort |
+|---|---|---|
+| **A. Bot Discord qui déplace les joueurs entre salons** selon `GroupesStables` | Tout ou rien, pas de volume progressif | Faible (discord.py + permission « Déplacer des membres ») |
+| **B. Mumble + plugin Link** : un petit programme chez chaque joueur reçoit sa position depuis le PC observateur et l'écrit dans la mémoire partagée de Mumble | Vrai son positionnel | Moyen (tout le monde installe Mumble) |
+| **C. Page web (WebRTC)** servie par ton futur FastAPI (étape 6) : chaque navigateur règle le volume de chaque voix avec `volumes()` | Volume progressif, contrôle total | Le plus gros, mais cohérent avec ton plan |
+
+Ma recommandation : commencer par **A** pour jouer vite (le code des groupes est prêt), puis
+viser **C** si le rendu tout-ou-rien ne suffit pas.
+
+Gros sujet encore ouvert : **identifier les joueurs.** La minimap montre le portrait de
+l'agent. Si chaque joueur a un agent différent, une table « agent → pseudo Discord » plus une
+reconnaissance du portrait (comparaison d'images) suffiraient. C'est la prochaine vraie
+étape après la détection.
+
+## 6. Tests
+
+```powershell
+python -m unittest discover tests -v
+```
+
+24 tests, environ 10 s, sur images fabriquées et sur tes vraies captures. Pour vérifier
+qu'ils servent vraiment à quelque chose, j'ai saboté exprès le code de 5 façons (angle
+inversé, vecteur non tourné, hystérésis retirée, etc.). Un des sabotages passait inaperçu :
+j'ai ajouté un test pour le couvrir, et **ce test a révélé un vrai bug que j'avais
+introduit avec la rotation**. OpenCV donnait un score parfait (1,0) sur les zones vides
+créées en tournant l'image, si bien qu'un écran de chargement aurait été « reconnu » comme
+la carte. C'est corrigé et testé. Le code d'origine n'avait pas ce problème.
+
+## Prochaines étapes suggérées
+1. Faire de **vraies captures en mode observateur**, puis lancer `calibrer.py` et
+   `tester_detection.py` dessus.
+2. Reconnaître les portraits des agents (qui est qui).
+3. Option A : un bot Discord minimal qui applique `GroupesStables`.
