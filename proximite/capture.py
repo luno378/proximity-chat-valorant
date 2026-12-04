@@ -42,7 +42,11 @@ def decouper(image: np.ndarray, zone: dict) -> np.ndarray:
     """Découpe la zone de la minimap dans une image complète.
 
     Si la zone dépasse du bord de l'image, la partie qui dépasse est remplie de noir.
+    Si la zone a un "angle" (minimap qui tourne), la carte est remise droite.
     """
+    angle = float(zone.get("angle", 0.0))
+    if abs(angle) > 1e-3:
+        return _decouper_tourne(image, zone, angle)
     x, y, l, h = zone["x"], zone["y"], zone["largeur"], zone["hauteur"]
     h_img, l_img = image.shape[:2]
     resultat = np.zeros((h, l, 3), dtype=image.dtype)
@@ -51,6 +55,32 @@ def decouper(image: np.ndarray, zone: dict) -> np.ndarray:
     if gx1 > gx0 and gy1 > gy0:
         resultat[gy0 - y : gy1 - y, gx0 - x : gx1 - x] = image[gy0:gy1, gx0:gx1]
     return resultat
+
+
+def zone_englobante(zone: dict) -> dict:
+    """Rectangle droit qui contient la zone même une fois tournée (sans angle si pas tournée)."""
+    if abs(float(zone.get("angle", 0.0))) <= 1e-3:
+        return {"x": zone["x"], "y": zone["y"], "largeur": zone["largeur"], "hauteur": zone["hauteur"]}
+    cote = int(np.ceil(np.hypot(zone["largeur"], zone["hauteur"]))) + 2
+    cx = zone["x"] + zone["largeur"] / 2
+    cy = zone["y"] + zone["hauteur"] / 2
+    return {"x": int(np.floor(cx - cote / 2)), "y": int(np.floor(cy - cote / 2)),
+            "largeur": cote, "hauteur": cote}
+
+
+def _decouper_tourne(image: np.ndarray, zone: dict, angle: float) -> np.ndarray:
+    # 1) On prend un carré assez grand autour de la zone (pour ne rien perdre en tournant)
+    autour = zone_englobante(zone)
+    morceau = decouper(image, autour)
+    # 2) On le tourne autour du centre de la zone, pour remettre la carte droite
+    cx = zone["x"] + zone["largeur"] / 2 - autour["x"]
+    cy = zone["y"] + zone["hauteur"] / 2 - autour["y"]
+    rotation = cv2.getRotationMatrix2D((cx, cy), angle, 1.0)
+    droit = cv2.warpAffine(morceau, rotation, (morceau.shape[1], morceau.shape[0]),
+                           flags=cv2.INTER_LINEAR)
+    # 3) On garde la zone, maintenant droite
+    return decouper(droit, {"x": round(cx - zone["largeur"] / 2), "y": round(cy - zone["hauteur"] / 2),
+                            "largeur": zone["largeur"], "hauteur": zone["hauteur"]})
 
 
 def vers_normalise(px: float, py: float, zone: dict) -> tuple[float, float]:
@@ -89,10 +119,12 @@ class SourceEcran:
     def minimap(self, zone: dict) -> np.ndarray:
         # On ne capture QUE la zone utile : beaucoup plus rapide que tout l'écran.
         # (On la limite aux bords de l'écran, au cas où elle dépasserait.)
+        # Si la minimap tourne, on capture un carré un peu plus grand pour pouvoir la redresser.
         l_ecran, h_ecran = self.resolution()
-        x0, y0 = max(0, zone["x"]), max(0, zone["y"])
-        x1 = min(l_ecran, zone["x"] + zone["largeur"])
-        y1 = min(h_ecran, zone["y"] + zone["hauteur"])
+        utile = zone_englobante(zone)
+        x0, y0 = max(0, utile["x"]), max(0, utile["y"])
+        x1 = min(l_ecran, utile["x"] + utile["largeur"])
+        y1 = min(h_ecran, utile["y"] + utile["hauteur"])
         if x1 <= x0 or y1 <= y0:
             return np.zeros((zone["hauteur"], zone["largeur"], 3), dtype=np.uint8)
         region = {

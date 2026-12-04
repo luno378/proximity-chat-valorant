@@ -5,6 +5,7 @@ Exemples :
     python tester_capture.py --map ascent --image data/screenshots              (tout un dossier)
     python tester_capture.py --map ascent                                        (écran en direct, 2x/s)
     Ajoute --auto pour retrouver la carte à chaque capture (si elle se décale).
+    Ajoute --rotation (avec --auto) si la minimap tourne avec le joueur.
 
 Passe la souris sur la minimap : sa position normalisée (0 à 1) s'affiche.
 Touche Q (ou Échap) pour quitter. En mode dossier : une autre touche = image suivante.
@@ -25,9 +26,14 @@ from proximite.capture import (
     vers_normalise,
 )
 from proximite.config import DOSSIER_DATA, fichier_reference, zone_pour_map
-from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
+from proximite.localisation import (
+    ECHELLE_DIRECT,
+    ECHELLES_TEST,
+    SCORE_MINIMUM,
+    LocalisateurMinimap,
+)
 
-EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp"}
+EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 ZOOM = 2  # la minimap est petite : on l'agrandit pour mieux voir
 FENETRE = "Minimap (Q pour quitter)"
 
@@ -52,17 +58,27 @@ def touche_quitter(touche):
     return touche in (ord("q"), ord("Q"), 27)
 
 
-def retrouver(localisateur, image, zone_approx, **options):
-    """Retrouve la carte avec le localisateur ; garde l'ancienne zone si elle n'est pas trouvée."""
-    zone, score = localisateur.localiser(image, zone_approx, **options)
+def retrouver(localisateur, image, zone_approx, rotation=False, suivi=False, **options):
+    """Retrouve la carte avec le localisateur ; garde l'ancienne zone si elle n'est pas trouvée.
+
+    rotation : la minimap peut tourner (recherche de l'angle).
+    suivi : (avec rotation) on part de l'angle précédent, plus rapide en direct.
+    """
+    if rotation and suivi:
+        zone, score = localisateur.suivre_rotation(image, zone_approx, **options)
+    elif rotation:
+        zone, score = localisateur.chercher_rotation(image, zone_approx, **options)
+    else:
+        zone, score = localisateur.localiser(image, zone_approx, **options)
     if score < SCORE_MINIMUM:
-        print(f"  Carte non retrouvée (ressemblance {score:.2f}) : la minimap tourne-t-elle ?"
-              " Mets l'orientation fixe dans les réglages de minimap.")
+        conseil = ("" if rotation else " La minimap tourne-t-elle ? Relance avec --rotation,"
+                   " ou mets l'orientation fixe dans les réglages de minimap.")
+        print(f"  Carte non retrouvée (ressemblance {score:.2f}).{conseil}")
         return zone_approx, score
     return zone, score
 
 
-def mode_images(chemin, zone, localisateur):
+def mode_images(chemin, zone, localisateur, rotation=False):
     chemin = Path(chemin)
     fichiers = sorted(f for f in chemin.iterdir() if f.suffix.lower() in EXTENSIONS) \
         if chemin.is_dir() else [chemin]
@@ -74,8 +90,11 @@ def mode_images(chemin, zone, localisateur):
         source = SourceImage(fichier)
         if localisateur:
             # Chaque capture de test peut être recadrée différemment : grande marge de recherche
-            zone, score = retrouver(localisateur, source.image_complete(), zone_calibree, marge=0.5)
-            print(f"{fichier.name} : carte en x={zone['x']} y={zone['y']} (ressemblance {score:.2f})")
+            zone, score = retrouver(localisateur, source.image_complete(), zone_calibree,
+                                    rotation=rotation, marge=0.5, echelles=ECHELLES_TEST)
+            angle = f" angle={zone.get('angle', 0.0):.1f}°" if rotation else ""
+            print(f"{fichier.name} : carte en x={zone['x']} y={zone['y']}{angle}"
+                  f" (ressemblance {score:.2f})")
         else:
             verifier_resolution(source, zone)
         minimap = source.minimap(zone)
@@ -92,12 +111,13 @@ def mode_images(chemin, zone, localisateur):
                 break
 
 
-def mode_direct(zone, frequence, localisateur):
+def mode_direct(zone, frequence, localisateur, rotation=False):
     source = SourceEcran(zone.get("ecran", 1))
     verifier_resolution(source, zone)
     periode = 1.0 / frequence
     print(f"Capture en direct à {frequence} fois par seconde. Q pour quitter.")
     minimap, prochaine, mesure = None, 0.0, 0.0
+    premiere = True  # avec --rotation : recherche complète de l'angle la première fois
     while True:
         maintenant = time.perf_counter()
         if maintenant >= prochaine:
@@ -105,8 +125,10 @@ def mode_direct(zone, frequence, localisateur):
             if localisateur:
                 # On capture autour de la minimap, on y retrouve la carte, puis on découpe.
                 # Petite marge et taille fixe : c'est rapide (quelques millisecondes).
-                zone, _ = retrouver(localisateur, source.image_complete(), zone,
-                                    marge=0.15, echelles=ECHELLE_DIRECT)
+                zone, score = retrouver(localisateur, source.image_complete(), zone,
+                                        rotation=rotation, suivi=rotation and not premiere,
+                                        marge=0.3 if premiere else 0.15, echelles=ECHELLE_DIRECT)
+                premiere = premiere and score < SCORE_MINIMUM
             minimap = source.minimap(zone)
             mesure = (time.perf_counter() - debut) * 1000
             prochaine = maintenant + periode
@@ -123,7 +145,10 @@ def main():
     parser.add_argument("--frequence", type=float, default=2.0, help="captures par seconde (direct)")
     parser.add_argument("--auto", action="store_true",
                         help="retrouver la carte à chaque capture (si elle se décale)")
+    parser.add_argument("--rotation", action="store_true",
+                        help="la minimap tourne avec le joueur (implique --auto)")
     args = parser.parse_args()
+    args.auto = args.auto or args.rotation
 
     zone = zone_pour_map(args.map)
     localisateur = None
@@ -137,9 +162,9 @@ def main():
     cv2.setMouseCallback(FENETRE, suivre_souris)
     try:
         if args.image:
-            mode_images(args.image, zone, localisateur)
+            mode_images(args.image, zone, localisateur, args.rotation)
         else:
-            mode_direct(zone, args.frequence, localisateur)
+            mode_direct(zone, args.frequence, localisateur, args.rotation)
     finally:
         cv2.destroyAllWindows()
 
