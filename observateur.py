@@ -246,7 +246,8 @@ def main():
                     else:
                         modele.ajouter(minimap)
                         detections = detecter_joueurs(minimap, modele, *charger_couleurs())
-                    vus = suivi.mettre_a_jour(detections)
+                    morts = [n for n, e in controle.instantane()["etats"].items() if e == "mort"]
+                    vus = suivi.mettre_a_jour(detections, morts)
                     for nom1, nom2 in suivi.echanges:   # mélangés quand ils étaient collés
                         message = f"{nom1} et {nom2} : noms remis à l'endroit (reconnus à leur portrait)"
                         print(message)

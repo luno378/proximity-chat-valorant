@@ -32,6 +32,8 @@ RAYON_CLIC = 0.07            # un clic attribue l'icône la plus proche, à moin
 ESSAIS_CLIC = 8              # icône pas vue à cette capture : on réessaie (8 captures = 2 s)
 RAYON_CROIX = 0.04           # une croix (mort) à moins de 4 % de la dernière position d'un joueur
 OUBLI_CROIX = 30             # captures sans voir une croix avant de l'oublier (nouvelle manche)
+CROIX_RECENTE = 12           # la croix est à celui qui vient de disparaître (moins de 3 s)
+REVIVRE_CROIX = 40           # sa croix a disparu depuis 10 s : nouvelle manche, il est vivant
 
 # Réglages du son de proximité (salon vocal du navigateur), modifiables depuis le panneau
 COURBES = ("douce", "lineaire", "forte")
@@ -129,7 +131,7 @@ class Controle:
         self.mode = "proximite"
         self.etats: dict[str, str] = {}
         self.commandes: queue.Queue = queue.Queue()
-        self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir]
+        self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir, joueur]
         self.son: dict = dict(SON_DEFAUT)
         self.fichier_son = fichier_son
         self._charger_son()
@@ -376,21 +378,42 @@ class Controle:
         for ancienne in self.croix:
             ancienne[2] += 1
         for c in croix:
-            deja = next((a for a in self.croix if math.hypot(a[0] - c.nx, a[1] - c.ny) < RAYON_CROIX / 2), None)
+            deja = next((a for a in self.croix if a[2] <= OUBLI_CROIX
+                         and math.hypot(a[0] - c.nx, a[1] - c.ny) < RAYON_CROIX / 2), None)
             if deja:
                 deja[0], deja[1], deja[2] = c.nx, c.ny, 0
                 continue
-            self.croix.append([c.nx, c.ny, 0])
+            nouvelle = [c.nx, c.ny, 0, None]
+            self.croix.append(nouvelle)
             with self.verrou:
-                candidats = [(math.hypot(p.nx - c.nx, p.ny - c.ny), p.nom) for p in pistes.values()
-                             if p.nom not in vus and p.couleur in (c.couleur, "inconnue")
-                             and self.etats.get(self._vrai_nom(p.nom) or p.nom) != "mort"]
-                candidats = [t for t in candidats if t[0] <= RAYON_CROIX]
+                # À qui est la croix ? Au joueur qui vient de disparaître à cet endroit : on
+                # regarde où on l'a VU pour la dernière fois (pas sa position estimée, qui peut
+                # avoir dérivé), et seulement ceux disparus depuis peu
+                candidats = []
+                for p in pistes.values():
+                    if p.nom in vus or p.couleur not in (c.couleur, "inconnue") or p.absences > CROIX_RECENTE \
+                            or self.etats.get(self._vrai_nom(p.nom) or p.nom) == "mort":
+                        continue
+                    x, y = (p.vu_x, p.vu_y) if p.vu_x is not None else (p.nx, p.ny)
+                    distance = math.hypot(x - c.nx, y - c.ny)
+                    if distance <= RAYON_CROIX:
+                        candidats.append((distance + 0.002 * p.absences, p.nom))
                 if candidats:
                     nom = self._vrai_nom(min(candidats)[1]) or min(candidats)[1]
                     self.etats[nom] = "mort"
+                    nouvelle[3] = nom
+                    for vieille in self.croix:   # ses anciennes croix ne le ressusciteront pas
+                        if vieille is not nouvelle and vieille[3] == nom:
+                            vieille[3] = None
                     messages.append(f"{nom} : mort (croix sur la carte)")
-        self.croix = [a for a in self.croix if a[2] <= OUBLI_CROIX]
+        with self.verrou:
+            for a in self.croix:   # croix disparue depuis 10 s : nouvelle manche, il revit
+                nom = self._vrai_nom(a[3]) if a[3] else None
+                if a[2] > REVIVRE_CROIX and nom and self.etats.get(nom) == "mort":
+                    self.etats[nom] = "vivant"
+                    messages.append(f"{nom} : vivant (sa croix a disparu : nouvelle manche)")
+                    a[3] = None
+        self.croix = [a for a in self.croix if a[2] <= max(OUBLI_CROIX, REVIVRE_CROIX) + 1]
         return messages
 
     def appliquer(self, positions: dict) -> tuple[dict, set]:

@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Repérage : morts, nouvelles manches, changements d'équipe
+  time="5 décembre 2026" type=important
+
+  Corrigé après une partie test à 4. **Un joueur mort** ne prend plus l'icône d'un coéquipier qui passe à côté. **Un joueur perdu** (nouvelle manche, téléporté au spawn, mi-temps et changement d'équipe) est retrouvé **n'importe où sur la carte** grâce au portrait de son agent, sans le replacer à la main. **La croix** va au joueur disparu à cet endroit depuis moins de 3 s (là où on l'a vu en dernier), et quand sa croix disparaît (nouvelle manche), il repasse **vivant** tout seul. Replacer un joueur sur une icône n'efface plus celui qui y était : il est retrouvé ailleurs. 228 tests.
+
 - Rôles : combien de chaque
   time="5 décembre 2026"
 

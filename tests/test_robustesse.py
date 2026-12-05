@@ -177,7 +177,9 @@ class TestNomsEtSuivi(unittest.TestCase):
         suivi = Suivi()
         suivi.attribuer("Alice", D(0.5, 0.5))
         suivi.attribuer("Bob", D(0.5, 0.5))
-        self.assertEqual(list(suivi.pistes), ["Bob"])
+        # Alice n'est pas effacée : « perdue », elle sera retrouvée ailleurs à son portrait
+        self.assertGreater(suivi.pistes["Alice"].absences, suivi.oubli)
+        self.assertEqual(list(suivi.positions_estimees()), ["Bob"])
         suivi.attribuer("Alice", D(0.2, 0.2))  # une autre icône : les deux coexistent
         self.assertEqual(sorted(suivi.pistes), ["Alice", "Bob"])
 

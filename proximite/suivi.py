@@ -51,6 +51,15 @@ PREUVES_ECHANGE = 3       # ... et ce, 3 captures de suite
 OBJET_PRES = 0.012        # même endroit (à ça près) d'une capture à l'autre
 OBJET_CAPTURES = 8        # immobile et sans nom pendant 8 captures (~2 s) : c'est un objet
 OBJET_OUBLI = 8           # plus vu à cet endroit pendant 8 captures : on l'oublie
+# Retrouvailles : un joueur perdu (mort puis nouvelle manche, téléporté au spawn, changement
+# d'équipe, déplacé par l'organisateur...) reprend une icône sans nom N'IMPORTE OÙ sur la carte
+# si son portrait colle. Mesuré sur de vraies captures : même agent 0,21 à 0,50 (même après un
+# changement d'équipe), agents différents 0,62 et plus.
+RETROUVE_MEME_EQUIPE = 0.55
+RETROUVE_AUTRE_EQUIPE = 0.45   # changement d'équipe : on exige plus (deux Skye, une par équipe)
+RETROUVE_OBJET = 0.50         # icône immobile depuis 2 s (tourelle ? joueur qui attend au spawn ?)
+MARGE_RETROUVE = 0.08          # et nettement mieux que les autres possibilités (sinon on attend)
+PREUVES_RETROUVE = 3           # ... 3 captures de suite au même endroit (~0,75 s)
 LISSAGE_VITESSE = 0.5
 LISSAGE_REGARD = 0.5     # 1 = direction brute, plus petit = plus lisse
 DEMI_TOUR = 100.0        # un changement de regard de plus de 100° doit être vu 2 fois de suite
@@ -174,6 +183,7 @@ class Suivi:
         self.preuves: dict = {}       # {(nom1, nom2): captures de suite où l'échange colle mieux}
         self.echanges: list = []      # [(nom1, nom2)] remis à l'endroit à la dernière capture
         self.objets: list = []        # [[nx, ny, captures vu sans nom, captures pas vu]]
+        self.retrouvailles: dict = {} # {nom: (nx, ny, captures de suite)} : en train d'être retrouvé
 
     def attribuer(self, nom: str, detection) -> None:
         """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente.
@@ -182,7 +192,12 @@ class Suivi:
         """
         for autre in [p for p in self.pistes.values() if p.nom != nom
                       and math.hypot(p.nx - detection.nx, p.ny - detection.ny) < MEME_ICONE]:
-            del self.pistes[autre.nom]
+            # Celui qui était (à tort) sur cette icône n'est pas effacé : il est « perdu », et
+            # sera retrouvé ailleurs grâce à son portrait (plus besoin de le replacer à la main)
+            autre.absences = max(autre.absences, self.oubli + 1)
+            autre.cache_par, autre.vu_x, autre.vu_y = None, None, None
+            autre.vx = autre.vy = 0.0
+        self.retrouvailles.pop(nom, None)
         self.objets = [o for o in self.objets   # l'organisateur dit que c'est un joueur
                        if math.hypot(o[0] - detection.nx, o[1] - detection.ny) >= OBJET_PRES]
         self.pistes[nom] = Piste(nom, detection.nx, detection.ny, equipe(detection.couleur),
@@ -192,6 +207,7 @@ class Suivi:
 
     def retirer(self, nom: str) -> None:
         self.pistes.pop(nom, None)
+        self.retrouvailles.pop(nom, None)
         for dico in (self.contacts, self.preuves):
             for cle in [c for c in dico if nom in c]:
                 del dico[cle]
@@ -199,11 +215,15 @@ class Suivi:
     def limite(self, piste: Piste) -> float:
         return min(self.deplacement_max + CROISSANCE * piste.absences, LIMITE_MAX)
 
-    def mettre_a_jour(self, detections: list) -> dict:
+    def mettre_a_jour(self, detections: list, morts=()) -> dict:
         """Relie les détections aux joueurs. Renvoie {nom: (nx, ny)} des joueurs VUS maintenant.
 
+        morts : noms des joueurs morts. Leur icône n'existe plus (une croix à la place) : ils ne
+        prennent aucune icône (sinon ils voleraient celle d'un coéquipier à côté).
         (Les joueurs cachés ou perdus n'y sont pas : voir positions_estimees().)
         """
+        morts = {" ".join(str(n).split()).casefold() for n in morts}
+        est_mort = lambda piste: " ".join(piste.nom.split()).casefold() in morts
         confirmees = {i for i, d in enumerate(detections)
                       if any(math.hypot(d.nx - a.nx, d.ny - a.ny) < CONFIRMATION for a in self._precedentes)}
         objets = {i for i, d in enumerate(detections)
@@ -213,6 +233,8 @@ class Suivi:
         # prévue à la plus lointaine
         paires = []
         for piste in self.pistes.values():
+            if est_mort(piste):
+                continue
             px, py = piste.prevue()
             for i, d in enumerate(detections):
                 if "inconnue" not in (equipe(piste.couleur), equipe(d.couleur)) \
@@ -226,6 +248,8 @@ class Suivi:
                     continue  # un joueur perdu ne reprend pas une icône qui vient d'apparaître
                 if piste.absences > 1 and i in objets and not reconnu:
                     continue  # ni un objet posé (tourelle, caméra...) qui n'a pas sa tête
+                if piste.absences > self.oubli and not reconnu:
+                    continue  # perdu depuis longtemps : seulement par les retrouvailles (portrait)
                 distance = math.hypot(d.nx - px, d.ny - py)
                 if piste.vu_x is not None and piste.absences:
                     # Perdu ou « caché » à tort : il peut réapparaître autour de là où on l'a vu
@@ -251,8 +275,10 @@ class Suivi:
             self._vu(piste, detections[i])
             vus[nom] = (detections[i].nx, detections[i].ny)
         prises = set(attribution.values())
+        self._retrouver(detections, prises, confirmees, vus, est_mort, objets)
         for nom, piste in self.pistes.items():   # portrait d'une icône nette (pas collée à une autre)
-            i = attribution.get(nom)
+            i = attribution.get(nom, next((j for j, d in enumerate(detections)
+                                           if vus.get(nom) == (d.nx, d.ny)), None))
             nette = i is not None and all(math.hypot(detections[i].nx - d.nx, detections[i].ny - d.ny) > ICONE_NETTE
                                           for j, d in enumerate(detections) if j != i)
             piste.portrait_vu = getattr(detections[i], "portrait", None) if nette else None
@@ -263,6 +289,9 @@ class Suivi:
                 continue
             px, py = piste.prevue()
             piste.absences += 1
+            if est_mort(piste):
+                piste.cache_par, piste.vx, piste.vy = None, 0.0, 0.0
+                continue
             dessus = [(math.hypot(x - px, y - py), autre) for autre, (x, y) in vus.items()]
             dessus = [t for t in dessus if t[0] < SOUS_UNE_AUTRE]
             if piste.cache_par in vus:
@@ -288,6 +317,46 @@ class Suivi:
         self._retenir_objets(detections, prises)
         self._precedentes = list(detections)
         return vus
+
+    def _retrouver(self, detections, prises: set, confirmees: set, vus: dict, est_mort, objets=()) -> None:
+        """Joueurs perdus depuis plus d'une seconde : on cherche leur portrait parmi les icônes
+        sans nom, partout sur la carte. Il faut que ça colle nettement (pas d'hésitation entre
+        deux joueurs ou deux icônes) et plusieurs captures de suite."""
+        perdus = [p for p in self.pistes.values() if p.nom not in vus and p.absences > ELAN
+                  and not p.cache_par and not est_mort(p) and p.portrait is not None]
+        libres = [i for i, d in enumerate(detections) if i not in prises and i in confirmees
+                  and getattr(d, "portrait", None) is not None]
+        paires = []
+        for p in perdus:
+            for i in libres:
+                d = detections[i]
+                ecart = ecart_portraits(p.portrait, d.portrait)
+                if ecart is None:
+                    continue
+                meme = "inconnue" in (equipe(p.couleur), equipe(d.couleur)) or p.couleur == d.couleur
+                seuil = RETROUVE_MEME_EQUIPE if meme else RETROUVE_AUTRE_EQUIPE
+                if i in objets:
+                    seuil = min(seuil, RETROUVE_OBJET)
+                if ecart < seuil:
+                    paires.append((ecart, p.nom, i))
+        encore = {}
+        for nom, i in meilleure_attribution(paires).items():
+            ecart = next(c for c, n, j in paires if n == nom and j == i)
+            if any(n != nom and j == i and c - ecart < MARGE_RETROUVE for c, n, j in paires) \
+                    or any(n == nom and j != i and c - ecart < MARGE_RETROUVE for c, n, j in paires):
+                continue   # hésitation : on attend que ce soit clair
+            d = detections[i]
+            avant = self.retrouvailles.get(nom)
+            fois = avant[2] + 1 if avant and math.hypot(avant[0] - d.nx, avant[1] - d.ny) < CONFIRMATION else 1
+            if fois < PREUVES_RETROUVE:
+                encore[nom] = (d.nx, d.ny, fois)
+                continue
+            piste = self.pistes[nom]
+            piste.cache_par = None
+            self._vu(piste, d)   # sa couleur suit l'icône (changement d'équipe)
+            vus[nom] = (d.nx, d.ny)
+            prises.add(i)
+        self.retrouvailles = encore
 
     def est_objet(self, d) -> bool:
         """Icône prise pour un objet posé (immobile et sans nom depuis un moment) ?"""
