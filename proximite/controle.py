@@ -25,6 +25,17 @@ from pathlib import Path
 
 from proximite.reseau import nom_normalise
 
+
+def liste_agents() -> dict:
+    from proximite.agents import liste_agents as liste   # (OpenCV chargé seulement si besoin)
+    return liste()
+
+
+def empreinte_agent(agent):
+    from proximite.agents import empreinte_agent as empreinte
+    return empreinte(agent)
+
+
 MODES = ("proximite", "tous", "silence")
 ETATS = ("vivant", "mort")
 POINT_COMMUN = (0.5, 0.5)    # mode "tous" : tout le monde au même endroit = plein volume
@@ -130,6 +141,7 @@ class Controle:
         self.joueurs: list[str] = []
         self.mode = "proximite"
         self.etats: dict[str, str] = {}
+        self.agents: dict[str, str] = {}   # {joueur: agent}, choisi dans le panneau
         self.commandes: queue.Queue = queue.Queue()
         self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir, joueur]
         self.son: dict = dict(SON_DEFAUT)
@@ -187,6 +199,10 @@ class Controle:
                 _, erreur = verifier_son(commande, self.son)
             if erreur:
                 return erreur
+        elif action == "agent":
+            agent = commande.get("agent") or None
+            if not self._connu(commande.get("nom")) or (agent is not None and agent not in liste_agents()):
+                return "joueur ou agent inconnu"
         elif action == "roles":
             return self._roles_maintenant(commande)   # tout de suite : pas besoin de la carte
         else:
@@ -198,7 +214,7 @@ class Controle:
         with self.verrou:
             return {"mode": self.mode, "joueurs": list(self.joueurs), "etats": dict(self.etats),
                     "son": dict(self.son), "code": self.code, "lien_salon": self.lien_salon,
-                    "roles": self._roles_public()}
+                    "roles": self._roles_public(), "agents": dict(self.agents)}
 
     # --- rôles secrets ------------------------------------------------------------------
 
@@ -292,7 +308,7 @@ class Controle:
                 return messages
             action = commande["action"]
             with self.verrou:
-                if action in ("etat", "attribuer") and self._vrai_nom(commande.get("nom")) is None:
+                if action in ("etat", "attribuer", "agent") and self._vrai_nom(commande.get("nom")) is None:
                     # Supprimé entre le clic et maintenant (✕, autre onglet) : on ignore
                     messages.append(f"{commande.get('nom')} : joueur supprimé entre-temps, commande ignorée")
                     continue
@@ -335,11 +351,24 @@ class Controle:
                     self.joueurs.remove(nom)
                     self.etats.pop(nom, None)
                     self._roles.pop(nom, None)
+                    self.agents.pop(nom, None)
                     if suivi is not None:
                         suivi.retirer(nom)
                     if supprimer_libre:
                         supprimer_libre(nom)
                     messages.append(f"Joueur supprimé : {nom}")
+                elif action == "agent":
+                    nom = self._vrai_nom(commande["nom"])
+                    if nom is None:
+                        continue
+                    agent = commande.get("agent") or None
+                    if agent:
+                        self.agents[nom] = agent
+                    else:
+                        self.agents.pop(nom, None)
+                    if suivi is not None:
+                        suivi.definir_agent(nom, empreinte_agent(agent) if agent else None)
+                    messages.append(f"{nom} joue {liste_agents()[agent]}" if agent else f"{nom} : agent oublié")
                 elif action == "retirer":
                     nom = self._vrai_nom(commande["nom"])
                     if nom is None:

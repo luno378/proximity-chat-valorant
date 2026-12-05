@@ -60,6 +60,9 @@ RETROUVE_AUTRE_EQUIPE = 0.45   # changement d'équipe : on exige plus (deux Skye
 RETROUVE_OBJET = 0.50         # icône immobile depuis 2 s (tourelle ? joueur qui attend au spawn ?)
 MARGE_RETROUVE = 0.08          # et nettement mieux que les autres possibilités (sinon on attend)
 PREUVES_RETROUVE = 3           # ... 3 captures de suite au même endroit (~0,75 s)
+# Agent choisi dans le panneau (« Luno joue Skye ») : l'icône officielle de l'agent sert de
+# portrait de référence, fixe. Mesuré : bon agent 0,26-0,32, agent suivant 0,41-0,50.
+RETROUVE_AGENT = 0.40          # pour placer tout seul un joueur pas encore placé
 LISSAGE_VITESSE = 0.5
 LISSAGE_REGARD = 0.5     # 1 = direction brute, plus petit = plus lisse
 DEMI_TOUR = 100.0        # un changement de regard de plus de 100° doit être vu 2 fois de suite
@@ -82,6 +85,7 @@ class Piste:
     regard_attente: float | None = field(default=None, repr=False)
     portrait: object = field(default=None, repr=False)   # portrait de référence de son agent
     portrait_vu: object = field(default=None, repr=False)  # portrait vu à cette capture, si l'icône est nette
+    fixe: bool = False               # portrait = icône de son agent (choisi dans le panneau) : ne bouge pas
 
     def prevue(self) -> tuple[float, float]:
         """Où il devrait être à la prochaine capture (sur sa lancée, s'il bouge encore)."""
@@ -184,6 +188,19 @@ class Suivi:
         self.echanges: list = []      # [(nom1, nom2)] remis à l'endroit à la dernière capture
         self.objets: list = []        # [[nx, ny, captures vu sans nom, captures pas vu]]
         self.retrouvailles: dict = {} # {nom: (nx, ny, captures de suite)} : en train d'être retrouvé
+        self.agents: dict = {}        # {nom: empreinte de l'icône de son agent} (choisi dans le panneau)
+        self.places_seuls: list = []  # joueurs placés tout seuls (grâce à leur agent) à la dernière capture
+
+    def definir_agent(self, nom: str, empreinte) -> None:
+        """L'organisateur dit quel agent joue `nom` (empreinte de l'icône), ou None pour oublier."""
+        if empreinte is None:
+            self.agents.pop(nom, None)
+            if nom in self.pistes:
+                self.pistes[nom].fixe = False
+            return
+        self.agents[nom] = np.asarray(empreinte, float)
+        if nom in self.pistes:
+            self.pistes[nom].portrait, self.pistes[nom].fixe = self.agents[nom], True
 
     def attribuer(self, nom: str, detection) -> None:
         """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente.
@@ -200,10 +217,12 @@ class Suivi:
         self.retrouvailles.pop(nom, None)
         self.objets = [o for o in self.objets   # l'organisateur dit que c'est un joueur
                        if math.hypot(o[0] - detection.nx, o[1] - detection.ny) >= OBJET_PRES]
+        # Son agent est connu : on garde l'icône de l'agent comme référence (même si on l'a
+        # placé sur la mauvaise icône par erreur, sa référence reste juste)
         self.pistes[nom] = Piste(nom, detection.nx, detection.ny, equipe(detection.couleur),
                                  direction=getattr(detection, "direction", None),
-                                 portrait=getattr(detection, "portrait", None),
-                                 vu_x=detection.nx, vu_y=detection.ny)
+                                 portrait=self.agents.get(nom, getattr(detection, "portrait", None)),
+                                 vu_x=detection.nx, vu_y=detection.ny, fixe=nom in self.agents)
 
     def retirer(self, nom: str) -> None:
         self.pistes.pop(nom, None)
@@ -324,6 +343,12 @@ class Suivi:
         deux joueurs ou deux icônes) et plusieurs captures de suite."""
         perdus = [p for p in self.pistes.values() if p.nom not in vus and p.absences > ELAN
                   and not p.cache_par and not est_mort(p) and p.portrait is not None]
+        # Pas encore placés mais leur agent est connu : on les cherche aussi (placement tout seul)
+        absents = {nom: Piste(nom, 0.5, 0.5, "inconnue", portrait=empreinte, fixe=True)
+                   for nom, empreinte in self.agents.items()
+                   if nom not in self.pistes and not est_mort(Piste(nom, 0, 0, "inconnue"))}
+        perdus += list(absents.values())
+        self.places_seuls = []
         libres = [i for i, d in enumerate(detections) if i not in prises and i in confirmees
                   and getattr(d, "portrait", None) is not None]
         paires = []
@@ -337,6 +362,8 @@ class Suivi:
                 seuil = RETROUVE_MEME_EQUIPE if meme else RETROUVE_AUTRE_EQUIPE
                 if i in objets:
                     seuil = min(seuil, RETROUVE_OBJET)
+                if p.nom in absents:
+                    seuil = min(seuil, RETROUVE_AGENT)
                 if ecart < seuil:
                     paires.append((ecart, p.nom, i))
         encore = {}
@@ -351,6 +378,9 @@ class Suivi:
             if fois < PREUVES_RETROUVE:
                 encore[nom] = (d.nx, d.ny, fois)
                 continue
+            if nom in absents:   # placé tout seul, reconnu à son agent
+                self.pistes[nom] = absents[nom]
+                self.places_seuls.append(nom)
             piste = self.pistes[nom]
             piste.cache_par = None
             self._vu(piste, d)   # sa couleur suit l'icône (changement d'équipe)
@@ -453,7 +483,7 @@ class Suivi:
     @staticmethod
     def _apprendre_portrait(piste: Piste, portrait, seul: bool) -> None:
         """Le portrait de référence s'ajuste, seulement quand le joueur est seul (pas de mélange)."""
-        if portrait is None or not seul:
+        if portrait is None or not seul or piste.fixe:
             return
         if piste.portrait is None:
             piste.portrait = np.asarray(portrait, float)

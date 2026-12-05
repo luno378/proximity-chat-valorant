@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cv2
 
+from .agents import fichier_icone, liste_agents
 from .http_outils import hote_local, lire_json
 
 PORT_PANNEAU = 8080
@@ -67,6 +68,13 @@ class Panneau:
                         etat = dict(panneau.etat)
                     etat.update(panneau.controle.instantane())
                     self._json(200, etat)
+                elif chemin == "/agents.json":   # la liste des agents (pour le menu)
+                    self._json(200, liste_agents())
+                elif chemin.startswith("/agents/") and chemin.endswith(".png"):
+                    fichier = fichier_icone(chemin[len("/agents/"):-len(".png")])   # seulement un agent connu
+                    if fichier is None:
+                        return self._repondre(404, b"introuvable", "text/plain; charset=utf-8")
+                    self._repondre(200, fichier.read_bytes(), "image/png")
                 elif chemin == "/minimap.jpg":
                     with panneau.verrou:
                         image = panneau.image_jpeg
@@ -218,6 +226,14 @@ PAGE = r"""<!doctype html>
   .case { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 8px; cursor: pointer; }
   .case input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
   #courbe-dessin { width: 100%; height: 80px; display: block; margin-top: 6px; }
+  .agent-ligne { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .agent-ligne .nom { flex: 1; }
+  .agent-ligne select { font: inherit; padding: 5px; border-radius: 8px; border: 1px solid var(--bord);
+                        background: var(--fond); color: var(--texte); max-width: 150px; }
+  .icone-agent { width: 32px; height: 32px; border-radius: 50%; background: var(--fond); border: 1px solid var(--bord);
+                 object-fit: cover; flex: none; }
+  .icone-agent.vide { visibility: hidden; }
+  .mini-agent { width: 20px; height: 20px; border-radius: 50%; vertical-align: -5px; margin-right: 5px; }
 </style>
 </head>
 <body>
@@ -275,6 +291,13 @@ PAGE = r"""<!doctype html>
       <div id="alertes"></div>
       <div id="message"></div>
     </section>
+    <section class="bloc" id="bloc-agents">
+      <h2>🧑‍🚀 Agents</h2>
+      <div class="details">Quel agent joue chaque personne. Le programme reconnaît alors l'icône de l'agent sur la
+        carte : bien plus fiable quand les joueurs sont collés, après une mort ou une nouvelle manche, et un joueur
+        pas encore placé est placé tout seul dès que son agent est bien reconnu.</div>
+      <div id="agents-lignes"></div>
+    </section>
     <section class="bloc">
       <h2>Son de proximité</h2>
       <div class="reglage">
@@ -326,6 +349,11 @@ function ligneJoueur(j, etat) {
     : j.mumble ? " · Mumble ✓" : ' · <span class="mumble-absent">Mumble pas lancé</span>';
   div.innerHTML = `<div><div class="nom"></div><div class="details">${connecte} · ${vu}${mumble}</div></div>`;
   div.querySelector(".nom").textContent = j.nom;
+  const agent = (etat.agents || {})[j.nom];
+  if (agent && agentsDispo[agent]) {
+    const img = document.createElement("img"); img.className = "mini-agent"; img.src = `/agents/${agent}.png`;
+    img.alt = agentsDispo[agent]; img.title = agentsDispo[agent]; div.querySelector(".nom").prepend(img);
+  }
   const bascule = document.createElement("button");
   bascule.className = "petit"; bascule.textContent = mort ? "Ranimer" : "Mort";
   bascule.onclick = (e) => { e.stopPropagation(); commande({ action: "etat", nom: j.nom, valeur: mort ? "vivant" : "mort" }); };
@@ -343,6 +371,53 @@ function ligneJoueur(j, etat) {
   div.append(bascule, retirer, supprimer);
   div.onclick = () => { choisi = j.nom; afficher(dernier); };
   return div;
+}
+
+// --- agents : « Luno joue Skye » (gardé dans ce navigateur, renvoyé si l'observateur redémarre) ---
+let agentsDispo = {}, agentsSignature = "";
+fetch("/agents.json").then((r) => r.json()).then((a) => { agentsDispo = a; agentsSignature = ""; if (dernier) afficherAgents(dernier); })
+  .catch(() => {});
+function agentsGardes() { try { return JSON.parse(localStorage.getItem("agents") || "{}"); } catch (e) { return {}; } }
+function choisirAgent(nom, agent) {
+  const gardes = agentsGardes();
+  if (agent) gardes[nom] = agent; else delete gardes[nom];
+  localStorage.setItem("agents", JSON.stringify(gardes));
+  commande({ action: "agent", nom, agent: agent || null });
+}
+function afficherAgents(etat) {
+  const zone = $("agents-lignes"), choix = etat.agents || {};
+  $("bloc-agents").hidden = !Object.keys(agentsDispo).length;
+  // Observateur redémarré : il a oublié les agents, on les lui redonne
+  for (const [nom, agent] of Object.entries(agentsGardes())) {
+    const renvoyes = (afficherAgents.renvoyes ||= {});   // au plus toutes les 5 s par joueur
+    if (etat.joueurs.includes(nom) && !choix[nom] && agentsDispo[agent] && !(Date.now() - (renvoyes[nom] || 0) < 5000)) {
+      renvoyes[nom] = Date.now();
+      commande({ action: "agent", nom, agent });
+    }
+  }
+  const signature = JSON.stringify([etat.joueurs, Object.keys(agentsDispo).length]);
+  if (signature !== agentsSignature && !zone.contains(document.activeElement)) {   // pas pendant un choix
+    agentsSignature = signature; zone.replaceChildren();
+    for (const nom of etat.joueurs) {
+      const ligne = document.createElement("div"); ligne.className = "agent-ligne"; ligne.dataset.nom = nom;
+      const img = document.createElement("img"); img.className = "icone-agent vide"; img.alt = "";
+      const n = document.createElement("span"); n.className = "nom"; n.textContent = nom;
+      const liste = document.createElement("select"); liste.setAttribute("aria-label", `Agent de ${nom}`);
+      liste.add(new Option("— agent ? —", ""));
+      for (const [id, affiche] of Object.entries(agentsDispo)) liste.add(new Option(affiche, id));
+      liste.onchange = () => choisirAgent(nom, liste.value);
+      ligne.append(img, n, liste); zone.append(ligne);
+    }
+  }
+  for (const ligne of zone.children) {
+    const agent = choix[ligne.dataset.nom] || "", liste = ligne.querySelector("select"), img = ligne.querySelector("img");
+    if (document.activeElement !== liste) liste.value = agent;
+    img.classList.toggle("vide", !agent);
+    if (agent && !img.src.endsWith(`/agents/${agent}.png`)) img.src = `/agents/${agent}.png`;
+    // Le même agent deux fois : possible seulement dans deux équipes différentes
+    const doublon = agent && Object.entries(choix).filter(([, a]) => a === agent).length > 2;
+    liste.title = doublon ? "Plus de deux joueurs avec cet agent : impossible (un par équipe)" : "";
+  }
 }
 
 $("tous-vivants").onclick = async () => {   // nouvelle manche : un clic au lieu d'un par joueur
@@ -481,6 +556,7 @@ function afficher(etat) {
   if (!etat) return;
   afficherSalon(etat);
   afficherRoles(etat.roles);
+  afficherAgents(etat);
   $("info").textContent = etat.info || "";
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("actif", b.dataset.mode === etat.mode));
   const liste = $("joueurs"); liste.replaceChildren();

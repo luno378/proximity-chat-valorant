@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Agents : « Luno joue Skye »
+  time="5 décembre 2026" type=important
+
+  Nouveau bloc **Agents** dans le panneau : on choisit l'agent de chaque joueur, et le programme reconnaît l'icône de l'agent sur la carte (icônes officielles des 30 agents, testé sur une vraie partie : Skye et Gekko reconnus nettement parmi tous). Bien plus fiable quand les joueurs sont regroupés ; un mauvais clic ne brouille plus la référence ; les joueurs pas encore placés sont placés tout seuls. 238 tests.
+
 - Repérage : morts, nouvelles manches, changements d'équipe
   time="5 décembre 2026" type=important
 

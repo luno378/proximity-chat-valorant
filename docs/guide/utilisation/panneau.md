@@ -33,6 +33,20 @@ Ensuite, chaque icône est **suivie automatiquement** d'image en image. Si deux 
 Le panneau affiche « Pas d'icône à cet endroit pour … ». Il faut cliquer à moins de 5 % de la carte de l'icône.
 :::
 
+## Agents : le plus fiable
+
+Dans le bloc **🧑‍🚀 Agents**, choisis l'agent de chaque joueur (Luno → Skye, Mael → Jett…). Le programme compare alors chaque icône de la carte à **l'icône officielle de l'agent**, qui ne se brouille jamais :
+
+- les noms ne s'inversent plus quand les joueurs sont **collés** puis se séparent ;
+- après une **mort**, une **nouvelle manche** ou un **changement d'équipe**, chacun est retrouvé tout seul ;
+- un joueur **pas encore placé** est placé tout seul dès que son agent est bien reconnu (« Luno placé tout seul (reconnu : skye) »).
+
+Les choix sont gardés dans le navigateur et redonnés à l'observateur s'il redémarre. À refaire à chaque partie si les gens changent d'agent.
+
+::: tip Deux fois le même agent ?
+Possible seulement une fois par équipe (une Skye rouge, une Skye bleue) : la couleur de l'icône fait la différence.
+:::
+
 ## La liste des joueurs
 
 Pour chaque joueur, le panneau affiche :
