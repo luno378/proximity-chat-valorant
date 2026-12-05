@@ -207,6 +207,53 @@ class TestMelangeApresContact(unittest.TestCase):
         self.assertAlmostEqual(s.pistes["A"].nx, 0.56, places=2)
 
 
+class TestObjetsPoses(unittest.TestCase):
+    """Tourelle, caméra, piège... : une icône d'objet ne doit jamais prendre le nom d'un joueur."""
+
+    def portraits(self, ecart_voulu):
+        rng = np.random.default_rng(3)
+        a, b = rng.dirichlet(np.full(108, 0.3)), rng.dirichlet(np.full(108, 0.3))
+        meilleur = min((abs(ecart_portraits(a, m * a + (1 - m) * b) - ecart_voulu), m)
+                       for m in np.linspace(0, 1, 201))[1]
+        return a, meilleur * a + (1 - meilleur) * b
+
+    def test_joueur_cache_ne_prend_pas_la_tourelle(self):
+        # Le pire cas : la tourelle « ressemble » un peu à l'agent (écart entre 0,45 et 0,6)
+        tete, tourelle = self.portraits(0.53)
+        self.assertTrue(0.45 < ecart_portraits(tete, tourelle) < 0.6)
+        suivi = Suivi()
+        suivi.attribuer("Killjoy", D(0.50, 0.50, "cyan", portrait=tete))
+        for _ in range(12):   # elle pose sa tourelle à côté et reste là
+            vus = suivi.mettre_a_jour([D(0.50, 0.50, "cyan", portrait=tete),
+                                       D(0.56, 0.50, "cyan", portrait=tourelle)])
+            self.assertEqual(vus["Killjoy"], (0.50, 0.50))
+        for _ in range(8):    # son icône disparaît (cachée, ratée) : la tourelle reste seule
+            vus = suivi.mettre_a_jour([D(0.56, 0.50, "cyan", portrait=tourelle)])
+            self.assertNotIn("Killjoy", vus)
+        vus = suivi.mettre_a_jour([D(0.53, 0.51, "cyan", portrait=tete),
+                                   D(0.56, 0.50, "cyan", portrait=tourelle)])
+        self.assertEqual(vus["Killjoy"], (0.53, 0.51))   # retrouvée dès qu'elle réapparaît
+
+    def test_joueur_place_sur_un_objet(self):
+        # L'organisateur place un joueur sur une icône prise pour un objet : c'est lui qui décide
+        suivi = Suivi()
+        for _ in range(10):
+            suivi.mettre_a_jour([D(0.3, 0.3, "rouge")])
+        self.assertEqual(len(suivi.objets), 1)
+        suivi.attribuer("Alice", D(0.3, 0.3, "rouge"))
+        self.assertEqual(suivi.objets, [])
+        self.assertIn("Alice", suivi.mettre_a_jour([D(0.302, 0.3, "rouge")]))
+
+    def test_objets_oublies(self):
+        suivi = Suivi()
+        for k in range(100):   # beaucoup d'objets qui apparaissent et disparaissent
+            suivi.mettre_a_jour([D(0.1 + 0.008 * k, 0.5, "rouge")])
+        self.assertLessEqual(len(suivi.objets), 50)
+        for _ in range(10):
+            suivi.mettre_a_jour([])
+        self.assertEqual(suivi.objets, [])
+
+
 class TestPetitsCas(unittest.TestCase):
     def test_icone_jaune_ne_change_pas_l_equipe(self):
         # Le jaune (spike, joueur suivi) n'est pas une équipe : le joueur rouge reste rouge

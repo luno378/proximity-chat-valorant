@@ -46,6 +46,11 @@ SOUVENIR_CONTACT = 40     # ... et peuvent être rééchangés pendant 40 captur
 ICONE_NETTE = 0.035       # aucune autre icône à moins de ça : le portrait n'est pas mélangé
 MARGE_ECHANGE = 0.12      # les portraits doivent coller nettement mieux une fois échangés
 PREUVES_ECHANGE = 3       # ... et ce, 3 captures de suite
+# Objets posés (tourelle, caméra, piège...) : icône sans nom qui ne bouge pas. Un joueur perdu
+# ne la reprend que si son portrait est vraiment reconnu (une tourelle n'a pas sa tête).
+OBJET_PRES = 0.012        # même endroit (à ça près) d'une capture à l'autre
+OBJET_CAPTURES = 8        # immobile et sans nom pendant 8 captures (~2 s) : c'est un objet
+OBJET_OUBLI = 8           # plus vu à cet endroit pendant 8 captures : on l'oublie
 LISSAGE_VITESSE = 0.5
 LISSAGE_REGARD = 0.5     # 1 = direction brute, plus petit = plus lisse
 DEMI_TOUR = 100.0        # un changement de regard de plus de 100° doit être vu 2 fois de suite
@@ -168,6 +173,7 @@ class Suivi:
         self.contacts: dict = {}      # {(nom1, nom2): captures depuis qu'ils étaient collés}
         self.preuves: dict = {}       # {(nom1, nom2): captures de suite où l'échange colle mieux}
         self.echanges: list = []      # [(nom1, nom2)] remis à l'endroit à la dernière capture
+        self.objets: list = []        # [[nx, ny, captures vu sans nom, captures pas vu]]
 
     def attribuer(self, nom: str, detection) -> None:
         """L'observateur dit : "cette icône, c'est `nom`". Remplace une attribution précédente.
@@ -177,6 +183,8 @@ class Suivi:
         for autre in [p for p in self.pistes.values() if p.nom != nom
                       and math.hypot(p.nx - detection.nx, p.ny - detection.ny) < MEME_ICONE]:
             del self.pistes[autre.nom]
+        self.objets = [o for o in self.objets   # l'organisateur dit que c'est un joueur
+                       if math.hypot(o[0] - detection.nx, o[1] - detection.ny) >= OBJET_PRES]
         self.pistes[nom] = Piste(nom, detection.nx, detection.ny, equipe(detection.couleur),
                                  direction=getattr(detection, "direction", None),
                                  portrait=getattr(detection, "portrait", None),
@@ -198,6 +206,8 @@ class Suivi:
         """
         confirmees = {i for i, d in enumerate(detections)
                       if any(math.hypot(d.nx - a.nx, d.ny - a.ny) < CONFIRMATION for a in self._precedentes)}
+        objets = {i for i, d in enumerate(detections)
+                  if (o := self._objet_ici(d)) is not None and o[2] >= OBJET_CAPTURES}
 
         # Toutes les paires (joueur, détection) possibles, de la plus proche de la position
         # prévue à la plus lointaine
@@ -214,6 +224,8 @@ class Suivi:
                 reconnu = portrait is not None and portrait < PORTRAIT_SUR
                 if piste.absences > 1 and not piste.cache_par and i not in confirmees and not reconnu:
                     continue  # un joueur perdu ne reprend pas une icône qui vient d'apparaître
+                if piste.absences > 1 and i in objets and not reconnu:
+                    continue  # ni un objet posé (tourelle, caméra...) qui n'a pas sa tête
                 distance = math.hypot(d.nx - px, d.ny - py)
                 if piste.vu_x is not None and piste.absences:
                     # Perdu ou « caché » à tort : il peut réapparaître autour de là où on l'a vu
@@ -273,8 +285,38 @@ class Suivi:
 
         self._remettre_les_noms(vus)
         self.sans_nom = [d for i, d in enumerate(detections) if i not in prises]
+        self._retenir_objets(detections, prises)
         self._precedentes = list(detections)
         return vus
+
+    def est_objet(self, d) -> bool:
+        """Icône prise pour un objet posé (immobile et sans nom depuis un moment) ?"""
+        objet = self._objet_ici(d)
+        return objet is not None and objet[2] >= OBJET_CAPTURES
+
+    def _objet_ici(self, d):
+        """L'objet retenu à l'endroit de cette détection (ou None)."""
+        return next((o for o in self.objets if math.hypot(o[0] - d.nx, o[1] - d.ny) < OBJET_PRES), None)
+
+    def _retenir_objets(self, detections: list, prises: set) -> None:
+        """Compte depuis combien de captures chaque icône sans nom est immobile."""
+        vus = set()
+        for i, d in enumerate(detections):
+            objet = self._objet_ici(d)
+            if i in prises:   # un joueur est dessus : ce n'est pas (ou plus) un objet seul
+                if objet is not None:
+                    self.objets.remove(objet)
+                continue
+            if objet is None:
+                objet = [d.nx, d.ny, 0, 0]
+                self.objets.append(objet)
+            objet[2] += 1
+            objet[3] = 0
+            vus.add(id(objet))
+        for objet in self.objets:
+            if id(objet) not in vus:
+                objet[3] += 1
+        self.objets = [o for o in self.objets if o[3] <= OBJET_OUBLI][-50:]   # 50 au plus
 
     def _remettre_les_noms(self, vus: dict) -> None:
         """Deux joueurs collés ont pu être échangés (même équipe, la position seule ne suffit

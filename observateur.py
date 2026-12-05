@@ -24,13 +24,14 @@ import cv2
 import numpy as np
 
 from proximite.capture import SourceImage, lire_image, source_jeu
-from proximite.config import (FICHIER_SALON, FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference,
+from proximite.config import (FICHIER_SALON, FICHIER_SON, FICHIER_TURN, charger_couleurs, fichier_modele_sol, fichier_reference,
                               fichier_zone_grande_carte, zone_pour_map)
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
 from proximite.grande_carte import SolGrandeCarte, detecter_cercles, detecter_morts, zone_carte
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
+from proximite.relais import Relais
 from proximite.reseau import PORT_DEFAUT, ServeurPositions
 from proximite.salon_vocal import PORT_VOIX, SalonVocal, ouvrir_salon
 from proximite.suivi import Suivi
@@ -89,6 +90,7 @@ def vue_annotee(minimap, detections, vus, etats, estimees=None, sans_nom=()):
 
     estimees : joueurs pas vus mais gardés « pas loin » (caché sous un autre, perdu) : nom en gris.
     sans_nom : icônes à qui personne n'est attribué (joueur pas encore placé, ou fausse icône) : « ? ».
+               (Les objets posés, tourelle, caméra..., immobiles depuis 2 s, n'en ont pas.)
     """
     vue = cv2.resize(dessiner(minimap, detections), None, fx=ZOOM, fy=ZOOM,
                      interpolation=cv2.INTER_NEAREST)
@@ -191,7 +193,9 @@ def main():
         zone.get("ecran", 1), zone.get("resolution"), args.ecran_entier)
     serveur = ServeurPositions(args.port)
     panneau = Panneau(controle, args.panneau, args.panneau_public)
-    salon = SalonVocal(controle, args.voix, code=args.code)
+    relais = Relais(FICHIER_TURN)
+    salon = SalonVocal(controle, args.voix, code=args.code, relais=relais)
+    print(f"Relais (TURN) du salon vocal : {relais.description}")
     suivi = Suivi()
     lissage = Lissage(force=0.6, oubli=OUBLI_DIFFUSION)
     interface = Interface(controle, suivi) if args.fenetre else None
@@ -267,7 +271,8 @@ def main():
                 salon.diffuser(positions, loin, suivi.directions())
                 etat = controle.instantane()
                 vue = vue_annotee(minimap, detections + croix, vus, etat["etats"],
-                                  suivi.positions_estimees(), suivi.sans_nom)
+                                  suivi.positions_estimees(),
+                                  [d for d in suivi.sans_nom if not suivi.est_objet(d)])   # objets posés : pas de « ? »
                 connectes = serveur.noms_connectes() + salon.noms_connectes()
                 info = (f"{texte} · {len(connectes)} joueur(s) connecté(s) · "
                         f"{(time.perf_counter() - debut) * 1000:.0f} ms/capture")

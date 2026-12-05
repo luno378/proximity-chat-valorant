@@ -73,10 +73,11 @@ class Participant:
 class SalonVocal:
     def __init__(self, controle, port: int = PORT_VOIX, hote: str = "127.0.0.1",
                  taille_carte: float = TAILLE_CARTE_M, distance_min: float = 2.0,
-                 distance_max: float = 6.0, code: str | None = None):
+                 distance_max: float = 6.0, code: str | None = None, relais=None):
         """code : si donné, remplace le code du salon (sinon celui retenu, géré dans le panneau).
         Avec un code, il faut le connaître pour entrer (le lien des joueurs le contient)."""
         self.controle = controle
+        self.relais = relais   # serveur relais (TURN) facultatif, voir relais.py
         if code:
             controle.definir_code(code)
         self.taille_carte = taille_carte
@@ -204,8 +205,9 @@ class SalonVocal:
             self.participants[nouveau.id] = nouveau
             self._mettre(nouveau, self.dernier)
         print(f"Salon vocal : {nom} arrive ({len(autres) + 1} dans le salon)")
+        ice = self.relais.serveurs() if self.relais else []   # hors verrou : peut demander à Cloudflare
         return 200, {"id": nouveau.id, "jeton": nouveau.jeton, "nom": nom, "pairs": autres,
-                     "reglages": self.reglages()}
+                     "reglages": self.reglages(), "ice": ice}
 
     def id_du_jeton(self, jeton) -> str | None:
         """Id du joueur qui possède ce jeton secret (None si personne)."""
@@ -883,6 +885,7 @@ async function entrer(nom) {
   }
   if ($("code").value) localStorage.setItem("code-salon", $("code").value.trim());
   moi = {id: r.id, nom: r.nom, jeton: r.jeton}; reglages = r.reglages;
+  iceRelais = Array.isArray(r.ice) ? r.ice : [];   // relais (TURN) si l'organisateur en a un
   const f = flux = new EventSource("flux?jeton=" + encodeURIComponent(r.jeton));
   f.onmessage = (e) => { if (f === flux) recevoir(JSON.parse(e.data)); };   // ignore un ancien flux
   f.onerror = () => { if (f === flux) reconnecter(); };
@@ -934,7 +937,7 @@ function recevoir(m) {
 //                                            -> (direct : morts entre eux, plein volume)
 function creerPair(id, nom, initiateur, neuf = false) {
   if (pairs.has(id)) return pairs.get(id);
-  const pc = new RTCPeerConnection({iceServers: ICE});
+  const pc = new RTCPeerConnection({iceServers: ICE.concat(iceRelais)});
   const perso = ctx.createGain(); perso.gain.value = volumePerso(nom) / 100;
   const proxi = ctx.createGain(); proxi.gain.value = 0;
   const direct = ctx.createGain(); direct.gain.value = 0;
@@ -1061,6 +1064,7 @@ function veiller() {
   surveillerConnexions(); mesurerQualite();
 }
 
+let iceRelais = [];
 const avantStats = new Map();
 async function mesurerQualite() {
   const lignes = [];
@@ -1068,6 +1072,11 @@ async function mesurerQualite() {
     if (p.pc.connectionState !== "connected") continue;
     const stats = await p.pc.getStats().catch(() => null);
     if (!stats) continue;
+    // Passe-t-on par le relais ? (connexion directe impossible pour ce joueur)
+    let paire = null;
+    stats.forEach((r) => { if (r.type === "transport" && r.selectedCandidatePairId) paire = stats.get(r.selectedCandidatePairId); });
+    const local = paire && stats.get(paire.localCandidateId), distant = paire && stats.get(paire.remoteCandidateId);
+    const viaRelais = [local, distant].some((c) => c && c.candidateType === "relay");
     stats.forEach((r) => {
       if (r.type !== "inbound-rtp" || r.kind !== "audio") return;
       const avant = avantStats.get(p.id), t = r.timestamp;
@@ -1075,7 +1084,7 @@ async function mesurerQualite() {
         const kbits = (r.bytesReceived - avant.octets) * 8 / (t - avant.t);
         const recus = r.packetsReceived - avant.recus, perdus = r.packetsLost - avant.perdus;
         const pertes = recus + perdus > 0 ? Math.max(0, perdus) / (recus + perdus) * 100 : 0;
-        lignes.push(`${p.nom} : ${kbits.toFixed(0)} kbit/s, ${pertes.toFixed(0)} % perdus` +
+        lignes.push(`${p.nom}${viaRelais ? " (par le relais)" : ""} : ${kbits.toFixed(0)} kbit/s, ${pertes.toFixed(0)} % perdus` +
                     (r.jitter ? `, gigue ${(r.jitter * 1000).toFixed(0)} ms` : ""));
       }
       avantStats.set(p.id, {octets: r.bytesReceived, recus: r.packetsReceived, perdus: r.packetsLost, t});

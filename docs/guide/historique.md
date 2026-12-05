@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Relais pour la 4G, objets posés ignorés
+  time="5 décembre 2026" type=important
+
+  **Relais (TURN)** facultatif pour les joueurs dont la connexion bloque la voix directe (partage 4G/5G, certaines box) : un fichier `config/turn.json` (Cloudflare gratuit, ou un autre service), et ces joueurs passent par le relais tout seuls. **Tourelles, caméras, pièges, drones** : leurs icônes ne prennent jamais le nom d'un joueur ; une icône sans nom immobile est retenue comme objet et n'a plus de « ? » sur le panneau. Testé sur une vraie capture avec 7 objets dessinés autour du joueur. 209 tests.
+
 - Code retenu visible sur la page des joueurs
   time="5 décembre 2026"
 

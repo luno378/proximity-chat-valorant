@@ -137,7 +137,37 @@ Le code est retenu pour les parties suivantes. Sans le code, la page n'affiche m
 - Limites de sécurité : **16** joueurs dans le salon, **24** dans la liste du panneau, 40 connexions par minute au plus.
 - Si l'observateur rencontre une erreur imprévue pendant une capture, il l'affiche **une fois** (`ERREUR (le programme continue)`) et continue : la partie ne s'arrête pas. Envoie-moi ce message s'il apparaît.
 - Pour essayer seul : `python simulateur.py --joueurs Alice,Bob`, puis ouvre `http://127.0.0.1:8090/#bip` dans deux onglets (`#bip` remplace le micro par un son).
+- **Objets posés** (tourelle, caméra, piège, drone…) : leur icône ressemble parfois à celle d'un joueur. Le programme ne leur donne jamais le nom d'un joueur (le portrait ne correspond pas), et une icône **sans nom qui ne bouge pas** depuis 2 secondes est retenue comme objet : un joueur perdu ne la reprend que si son portrait est vraiment reconnu. Les objets n'ont pas de **?** sur la carte du panneau.
 :::
+
+### Un joueur n'entend personne : le relais (TURN)
+
+Les voix vont **directement** d'un navigateur à l'autre. Certaines connexions l'empêchent : **partage de connexion 4G/5G**, certaines box, réseaux d'école ou d'entreprise. Ce joueur voit « 0 joueur(s) relié(s) ». La solution : un **serveur relais**. Le navigateur essaie toujours le direct d'abord, et passe par le relais seulement s'il le faut ; les joueurs n'ont rien à faire.
+
+**Avec Cloudflare** (gratuit jusqu'à 1000 Go par mois, largement assez) :
+
+1. Crée un compte sur [dash.cloudflare.com](https://dash.cloudflare.com) (gratuit).
+2. Menu **Realtime** → **TURN Server** → **Create** : note le **Turn Token ID** et l'**API Token**.
+3. Crée le fichier `config/turn.json` dans le dossier du programme :
+
+   ```json
+   {"cloudflare": {"key_id": "le Turn Token ID", "api_token": "l'API Token"}}
+   ```
+
+4. Relance l'observateur : la console affiche `Relais (TURN) du salon vocal : Cloudflare`.
+
+Le programme demande à Cloudflare des identifiants **temporaires** (24 h) pour chaque joueur : l'API Token ne quitte jamais ton PC. Ce fichier n'est jamais envoyé sur GitHub.
+
+**Avec un autre service** (metered.ca, ton propre serveur coturn…) :
+
+```json
+{"urls": ["turn:serveur.exemple.com:3478", "turns:serveur.exemple.com:443?transport=tcp"],
+ "username": "identifiant", "credential": "mot de passe"}
+```
+
+Ici, l'identifiant et le mot de passe sont envoyés aux joueurs qui entrent dans le salon (avec le code).
+
+Pour vérifier : sur la page du joueur, la ligne de qualité affiche **(par le relais)** à côté des joueurs reliés par le relais. Sans fichier `config/turn.json`, rien ne change (voix en direct seulement). Un fichier mal écrit est ignoré, avec un message dans la console.
 
 ## Mode grande carte (touche M) <Badge type="tip" text="nouveau" />
 

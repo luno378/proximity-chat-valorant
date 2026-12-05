@@ -69,6 +69,44 @@ class TestVraiesCaptures(unittest.TestCase):
         for x, y in attendues:
             self.assertTrue(any(np.hypot(d.x - x, d.y - y) < 5 for d in detections), (x, y))
 
+    def test_icones_d_objets_ne_volent_pas_le_nom(self):
+        """Tourelles, caméras, drones (pictogramme blanc dans un rond de la couleur d'équipe) :
+        la détection peut les voir, mais le suivi ne leur donne jamais le nom du joueur, même
+        quand l'icône du joueur disparaît (cachée, ratée), et le retrouve quand elle revient."""
+        from proximite.suivi import Suivi
+        source = self.cartes[2]
+        fond = source[331:358, 337:364]
+        cache = source.copy()
+        cache[331:358, 297:324] = fond          # l'icône du joueur effacée
+        blanc, equipes = (245, 245, 245), {"rouge": (80, 80, 235), "cyan": (190, 210, 90)}
+
+        def objets(carte):
+            for k, (x, y) in enumerate([(120, 300), (200, 180), (460, 240), (560, 300),
+                                        (330, 470), (420, 520), (270, 330)]):
+                couleur = equipes["rouge" if k % 2 else "cyan"]
+                if k % 3 == 0:     # tourelle : rond plein + pictogramme
+                    cv2.circle(carte, (x, y), 11, couleur, -1, cv2.LINE_AA)
+                    cv2.rectangle(carte, (x - 4, y - 1), (x + 4, y + 4), blanc, -1)
+                else:              # caméra / drone : rond sombre, anneau d'équipe, pictogramme
+                    cv2.circle(carte, (x, y), 11, (50, 40, 30), -1, cv2.LINE_AA)
+                    cv2.circle(carte, (x, y), 11, couleur, 2, cv2.LINE_AA)
+                    cv2.ellipse(carte, (x, y), (6, 3), 0, 0, 360, blanc, 2, cv2.LINE_AA)
+            return carte
+
+        avec_joueur, sans_joueur = objets(source.copy()), objets(cache)
+        h, w = source.shape[:2]
+        suivi = Suivi()
+        depart = [d for d in detecter_cercles(avec_joueur) if np.hypot(d.x - 310, d.y - 344) < 5]
+        self.assertEqual(len(depart), 1)
+        suivi.attribuer("Skye", depart[0])
+        for image, attendu in [(avec_joueur, True)] * 10 + [(sans_joueur, False)] * 12 + [(avec_joueur, True)] * 2:
+            vus = suivi.mettre_a_jour(detecter_cercles(image))
+            if attendu:
+                self.assertIn("Skye", vus)
+                self.assertLess(np.hypot(vus["Skye"][0] * w - 310, vus["Skye"][1] * h - 344), 5)
+            else:
+                self.assertNotIn("Skye", vus)   # pas sur un objet
+
     def test_pourquoi_pas_l_ancienne_methode(self):
         """La méthode de la minimap voit des dizaines de fausses icônes sur la grande carte."""
         modele = ModeleSol(*self.cartes[0].shape[1::-1])

@@ -473,3 +473,17 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   par joueur (crc32), est_loin(y <= -5000).
 - Suivi : equipe() (jaune = neutre), élagage de meilleure_attribution (7 joueurs/10 icônes : 7 ms).
   Grande carte : detecter_cercles sans les couleurs de la petite minimap. **198 tests**.
+
+## Relais TURN et objets posés (5 décembre 2026)
+
+- relais.py : config/turn.json (gitignoré) -> {"cloudflare": {key_id, api_token}} (POST
+  rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers, ttl 24 h, cache 12 h,
+  1 essai/min après échec ; anciens et nouveaux formats de réponse) ou {"urls", "username",
+  "credential"} fixes. /rejoindre renvoie "ice" ; la page fait ICE.concat(iceRelais) et affiche
+  « (par le relais) » via getStats (candidat relay). Pas testé avec un vrai TURN (pas d'identifiants).
+- Icônes d'objets : expérience (pictogrammes dessinés sur vraie capture) : tourelle/caméra/flèche
+  passent detecter_cercles, écart portrait 0,71-0,92 (> 0,6 donc rejetés par le suivi). Platitude
+  k-means portrait ~20 vs pictogrammes 0,5-18,7 : marge trop faible, pas de filtre dur (KAY/O...).
+- Suivi.objets : icône sans nom immobile (OBJET_PRES 0,012) 8 captures = objet ; un joueur perdu
+  (absences > 1) ne la prend que si reconnu (< PORTRAIT_SUR). attribuer() efface l'objet ; 50 max,
+  oubli 8 captures. Panneau : pas de « ? » sur les objets. **209 tests**.

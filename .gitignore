@@ -6,6 +6,7 @@ kit_joueur.zip
 kit_organisateur.zip
 config/reglages_son.json
 config/salon.json
+config/turn.json
 
 # Appris pendant les parties (propre à chaque PC)
 data/maps/*/modele_sol.npz

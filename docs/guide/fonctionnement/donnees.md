@@ -21,7 +21,7 @@ Ta voix va **directement** de ton navigateur à celui des autres joueurs, chiffr
 | Donnée | D'où | Pourquoi | Où elle va | Combien de temps |
 |---|---|---|---|---|
 | **Pseudo** (celui que tu tapes, pas ton compte Riot) | toi | savoir quelle icône de la carte est à toi | PC de l'organisateur et navigateurs des autres joueurs du salon | mémoire vive, **effacé quand l'observateur s'arrête** |
-| **Voix** | ton micro | le principe du chat | **directement** aux autres joueurs (pair à pair), chiffrée (DTLS-SRTP, standard WebRTC) | **pas gardée** : diffusée en direct seulement, aucun enregistrement |
+| **Voix** | ton micro | le principe du chat | **directement** aux autres joueurs (pair à pair), chiffrée (DTLS-SRTP, standard WebRTC) ; par un relais chiffré seulement si le direct est impossible (voir [Adresse IP](#adresse-ip)) | **pas gardée** : diffusée en direct seulement, aucun enregistrement |
 | **Position sur la carte** (x, y), vivant / mort | lue sur l'écran de l'observateur | régler le volume selon la distance | navigateurs des joueurs du salon | mémoire vive, rien d'écrit |
 | **Adresse IP** | ta connexion | indispensable pour que les voix passent | voir [Adresse IP](#adresse-ip) | pas enregistrée par le programme |
 
@@ -43,6 +43,7 @@ Pour que deux navigateurs se parlent directement, ils doivent connaître leurs a
 - **Serveurs STUN** (Google et Cloudflare) : ton navigateur leur demande « quelle est mon adresse publique ? ». Ils voient ton IP le temps de la question, comme n'importe quel site.
 - **Tailscale Funnel** : le lien `https://….ts.net` passe par Tailscale, qui achemine la connexion chiffrée (HTTPS) jusqu'au PC de l'organisateur sans pouvoir lire son contenu.
 - **Le PC de l'organisateur** relaie les messages de mise en relation (qui contiennent les adresses) mais **ne les enregistre pas**.
+- **Relais (TURN), seulement si l'organisateur en a activé un** (Cloudflare par exemple) : pour un joueur dont la connexion bloque le direct (4G…), la voix passe par ce relais. Elle reste **chiffrée de bout en bout** : le relais transporte les paquets sans pouvoir les écouter. Il voit les adresses IP des deux côtés.
 
 ## Ce que garde ton navigateur
 
@@ -55,6 +56,7 @@ Dans le stockage local du navigateur (`localStorage`, sur ton PC uniquement) : t
 | `config/salon.json` | le code du salon |
 | `config/reglages_son.json` | portée et réglages du son |
 | `config/calibration.json` | où est la carte sur l'écran |
+| `config/turn.json` (facultatif) | identifiants du relais (TURN) de l'organisateur |
 | `data/maps/…` | image de référence et forme du sol de la carte |
 
 Aucun de ces fichiers ne contient de pseudo, de voix ou d'adresse IP.
