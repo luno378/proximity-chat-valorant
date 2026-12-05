@@ -117,7 +117,8 @@ class SalonVocal:
                     parametres = dict(p.partition("=")[::2] for p in requete.split("&") if p)
                     if not salon.code_bon(urllib.parse.unquote_plus(parametres.get("code", ""))):
                         return self._json(200, {"noms": [], "code": True})   # code demandé : on ne montre rien
-                    self._json(200, {"noms": salon.controle.instantane()["joueurs"]})
+                    self._json(200, {"noms": salon.controle.instantane()["joueurs"],
+                                     "protege": salon.code is not None})
                 elif chemin == "/flux":
                     parametres = dict(p.partition("=")[::2] for p in requete.split("&") if p)
                     salon._flux(self, salon.id_du_jeton(urllib.parse.unquote_plus(parametres.get("jeton", ""))))
@@ -429,6 +430,8 @@ PAGE = r"""<!doctype html>
            font-size:16px; font-weight:600; cursor:pointer; margin-top:12px; }
   button.gris { background:#2c3a47; } button:disabled { opacity:.5; cursor:default; }
   .astuce { font-size:13px; color:var(--gris); margin-top:10px; }
+  button.lien { background:none; border:none; color:#7fc8ff; text-decoration:underline; padding:0;
+                width:auto; margin:0; font-size:inherit; cursor:pointer; }
   .cadenas { background:#2c3a47; border-radius:10px; padding:10px 12px; font-size:14px; margin:12px 0 4px; }
   .erreur { color:var(--rouge); font-size:14px; margin-top:10px; min-height:1em; }
   .etat { display:flex; align-items:center; gap:8px; font-size:15px; }
@@ -482,6 +485,8 @@ PAGE = r"""<!doctype html>
       <label for="code">Code du salon</label>
       <input id="code" type="text" maxlength="64" placeholder="Demande-le à l'organisateur" autocomplete="off">
     </div>
+    <p class="cadenas" id="code-retenu" hidden>🔒 Salon protégé · <b>code retenu par ce navigateur</b>
+       (pas besoin de le retaper). <button type="button" id="oublier" class="lien">Oublier le code</button></p>
     <button id="entrer">Rejoindre</button>
     <p class="astuce">🎧 <b>Mets un casque</b> : sans casque, les autres s'entendent en écho.<br>
        Le navigateur va demander le micro : clique <b>Autoriser</b>.</p>
@@ -618,6 +623,7 @@ async function chargerNoms() {
   try {
     const r = await (await fetch("noms?code=" + encodeURIComponent(codeSalon()))).json();
     noms = r.noms; $("bloc-code").hidden = !r.code;
+    $("code-retenu").hidden = !(r.protege && localStorage.getItem("code-salon"));
   } catch (e) {}
   choix.innerHTML = "";
   for (const n of noms) choix.add(new Option(n, n));
@@ -627,6 +633,11 @@ async function chargerNoms() {
   else if (garde || !noms.length) { choix.value = ""; $("autre").value = garde; }
   $("autre").hidden = choix.value !== "";
 }
+$("oublier").onclick = () => {   // ce navigateur ne gardera plus le code (ordinateur partagé...)
+  localStorage.removeItem("code-salon"); $("code").value = "";
+  if (codeLien) history.replaceState(null, "", location.pathname + location.hash);   // l'enlève du lien
+  chargerNoms();
+};
 $("choix").onchange = () => { $("autre").hidden = $("choix").value !== ""; if (!$("autre").hidden) $("autre").focus(); };
 
 function contraintes(id) {

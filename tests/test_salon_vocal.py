@@ -74,7 +74,7 @@ class TestSalonVocal(unittest.TestCase):
         code, page = self.requete("GET", "/")
         self.assertEqual(code, 200)
         self.assertIn("RTCPeerConnection", page)
-        self.assertEqual(self.requete("GET", "/noms"), (200, {"noms": ["Alice", "Bob"]}))
+        self.assertEqual(self.requete("GET", "/noms"), (200, {"noms": ["Alice", "Bob"], "protege": False}))
 
     def test_presentation_et_relais(self):
         alice, flux_a = self.entrer("alice")          # écrit autrement : on garde « Alice »
@@ -223,7 +223,7 @@ class TestSecurites(TestSalonVocal):
         self.salon.fermer()
         self.salon = SalonVocal(self.controle, port_libre(), code="banane42")
         self.assertEqual(self.requete("GET", "/noms"), (200, {"noms": [], "code": True}))
-        self.assertEqual(self.requete("GET", "/noms?code=banane42")[1]["noms"], ["Alice", "Bob"])
+        self.assertEqual(self.requete("GET", "/noms?code=banane42")[1], {"noms": ["Alice", "Bob"], "protege": True})
         code, r = self.requete("POST", "/rejoindre", {"nom": "Alice"})
         self.assertEqual(code, 403)
         code, r = self.requete("POST", "/rejoindre", {"nom": "Alice", "code": "faux"})

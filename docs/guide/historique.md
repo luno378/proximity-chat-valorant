@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Code retenu visible sur la page des joueurs
+  time="5 décembre 2026"
+
+  Quand le navigateur a gardé le code du salon, la page l'indique (« code retenu par ce navigateur ») avec un bouton **Oublier le code** : pratique sur un ordinateur partagé, ou pour vérifier ce que voit quelqu'un sans le code.
+
 - Chasse aux bugs : salon, panneau, suivi
   time="5 décembre 2026"
 
