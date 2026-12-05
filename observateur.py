@@ -24,11 +24,11 @@ import cv2
 import numpy as np
 
 from proximite.capture import SourceImage, lire_image, source_jeu
-from proximite.config import (FICHIER_SALON, FICHIER_SON, FICHIER_TURN, charger_couleurs, fichier_modele_sol, fichier_reference,
-                              fichier_zone_grande_carte, zone_pour_map)
+from proximite.config import (FICHIER_SALON, FICHIER_SON, FICHIER_TURN, charger_couleurs, fichier_modele_sol,
+                              fichier_reference, zone_pour_map)
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
-from proximite.grande_carte import SolGrandeCarte, detecter_cercles, detecter_morts, zone_carte
+from proximite.grande_carte import detecter_cercles, detecter_morts, zone_depuis_reference
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
 from proximite.relais import Relais
@@ -185,9 +185,8 @@ def main():
     modele.ajouter(lire_image(reference))
     # Grande carte : on apprend où est la carte (le jeu se voit autour, à travers la carte
     # transparente, et y fait apparaître de faux joueurs)
-    chemin_zone = fichier_zone_grande_carte(args.map)
-    sol_grande = SolGrandeCarte.charger(chemin_zone, l_ref, h_ref) if args.grande_carte else None
-    zone_grande = zone_carte(sol_grande)
+    # Zone calculée une fois sur l'image de référence (carte ouverte) : ne se dégrade jamais
+    zone_grande = zone_depuis_reference(lire_image(reference), l_ref, h_ref) if args.grande_carte else None
 
     source = SourceImage(args.image) if args.image else source_jeu(
         zone.get("ecran", 1), zone.get("resolution"), args.ecran_entier)
@@ -239,9 +238,6 @@ def main():
                     if minimap.shape[:2] != (h_ref, l_ref):
                         minimap = cv2.resize(minimap, (l_ref, h_ref))
                     if args.grande_carte:
-                        sol_grande.ajouter(minimap)
-                        if sol_grande.nombre % 20 == 0:   # la zone change peu : recalculée de temps en temps
-                            zone_grande = zone_carte(sol_grande)
                         detections = detecter_cercles(minimap, None, zone_grande)   # couleurs propres à la grande carte
                     else:
                         modele.ajouter(minimap)
@@ -287,9 +283,7 @@ def main():
 
                 if time.perf_counter() - derniere_sauvegarde > 30 and not args.image:
                     derniere_sauvegarde = time.perf_counter()   # avant : si ça rate, on ne réessaie pas à chaque capture
-                    if args.grande_carte:
-                        sol_grande.sauver(chemin_zone)
-                    else:
+                    if not args.grande_carte:
                         modele.sauver(chemin_modele)
             except Exception as erreur:   # une capture ratée ne doit jamais arrêter la partie
                 erreurs.signaler(erreur)
@@ -307,9 +301,7 @@ def main():
     finally:
         if not args.image:
             try:
-                if args.grande_carte:
-                    sol_grande.sauver(chemin_zone)
-                else:
+                if not args.grande_carte:
                     modele.sauver(chemin_modele)
             except OSError as erreur:   # disque plein, fichier verrouillé (OneDrive)... pas grave
                 print(f"Modèle pas sauvé ({erreur}).")

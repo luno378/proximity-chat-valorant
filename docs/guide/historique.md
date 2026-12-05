@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Grande carte : les joueurs ne disparaissent plus
+  time="5 décembre 2026" type=important
+
+  Trouvé en enregistrant une vraie partie : la « zone de la carte » (pour ignorer le jeu vu à travers la carte transparente) était apprise sur toutes les captures, même carte fermée. Elle avait rétréci à **14 % de la carte** : les icônes en dehors (le spawn, par exemple) étaient jetées. Elle vient maintenant de l'image de référence de la calibration et ne bouge plus. Aussi : une icône posée sur un cône de vision turquoise était parfois lue de la mauvaise couleur, et le joueur clignotait ; il faut maintenant voir l'autre couleur 3 fois de suite pour changer d'équipe. 240 tests.
+
 - Agents : « Luno joue Skye »
   time="5 décembre 2026" type=important
 

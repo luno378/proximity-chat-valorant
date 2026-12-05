@@ -85,11 +85,13 @@ class TestSuiviAvecAgents(unittest.TestCase):
         self.assertTrue(self.suivi.pistes["Luno"].fixe)
 
     def test_message_de_placement(self):
-        places = []
-        for _ in range(4):
-            self.suivi.mettre_a_jour([self.icone("sova", 0.5, 0.5, "rouge")])
+        places, vus = [], []
+        for _ in range(10):   # au spawn, loin du milieu de la carte
+            vus.append("Star" in self.suivi.mettre_a_jour([self.icone("sova", 0.85, 0.15, "rouge")]))
             places += self.suivi.places_seuls
         self.assertEqual(places, ["Star"])
+        premiere = vus.index(True)
+        self.assertTrue(all(vus[premiere:]), vus)   # et il reste vu ensuite (pas de « saut » depuis le milieu)
 
     def test_mauvais_clic_ne_brouille_pas_la_reference(self):
         # L'organisateur place Luno (Skye) sur l'icône de Jett par erreur
@@ -119,6 +121,26 @@ class TestSuiviAvecAgents(unittest.TestCase):
         for _ in range(5):
             vus = self.suivi.mettre_a_jour([self.icone("sova", 0.5, 0.5)])
         self.assertNotIn("Star", vus)
+
+
+class TestZoneDeLaCarte(unittest.TestCase):
+    """La zone de la carte vient de l'image de référence : elle ne rétrécit plus (bug de la partie
+    du 5 décembre : 14 % de la carte, les joueurs au spawn étaient jetés)."""
+
+    def test_zone_couvre_toute_la_carte(self):
+        from proximite.capture import lire_image
+        from proximite.config import fichier_reference, zone_pour_map
+        from proximite.grande_carte import zone_depuis_reference
+        reference = fichier_reference("breeze")
+        if not reference.exists():
+            self.skipTest("pas de référence pour Breeze")
+        zone = zone_pour_map("breeze")
+        z = zone_depuis_reference(lire_image(reference), zone["largeur"], zone["hauteur"])
+        self.assertGreater(z.mean(), 0.5)
+        h, l = z.shape
+        for nx, ny in ((0.58, 0.10), (0.60, 0.12), (0.45, 0.85), (0.10, 0.25), (0.85, 0.45)):   # spawns, sites
+            self.assertTrue(z[int(ny * h), int(nx * l)], (nx, ny))
+        self.assertIsNone(zone_depuis_reference(np.zeros((0, 0, 3), np.uint8), 10, 10))
 
 
 class TestControleEtPanneau(unittest.TestCase):

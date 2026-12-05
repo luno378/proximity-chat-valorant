@@ -63,6 +63,10 @@ PREUVES_RETROUVE = 3           # ... 3 captures de suite au même endroit (~0,75
 # Agent choisi dans le panneau (« Luno joue Skye ») : l'icône officielle de l'agent sert de
 # portrait de référence, fixe. Mesuré : bon agent 0,26-0,32, agent suivant 0,41-0,50.
 RETROUVE_AGENT = 0.40          # pour placer tout seul un joueur pas encore placé
+# Couleur d'équipe : sur un cône de vision turquoise, l'anneau d'une icône cyan est parfois lu
+# rouge (vu en vraie partie : la Clove immobile au spawn, une capture sur deux). Le joueur ne
+# change d'équipe qu'après l'avoir vu dans l'autre couleur plusieurs fois de suite.
+CHANGE_COULEUR = 3
 LISSAGE_VITESSE = 0.5
 LISSAGE_REGARD = 0.5     # 1 = direction brute, plus petit = plus lisse
 DEMI_TOUR = 100.0        # un changement de regard de plus de 100° doit être vu 2 fois de suite
@@ -86,6 +90,7 @@ class Piste:
     portrait: object = field(default=None, repr=False)   # portrait de référence de son agent
     portrait_vu: object = field(default=None, repr=False)  # portrait vu à cette capture, si l'icône est nette
     fixe: bool = False               # portrait = icône de son agent (choisi dans le panneau) : ne bouge pas
+    autre_couleur: tuple = (None, 0)  # (couleur, captures de suite) vue différente de la sienne
 
     def prevue(self) -> tuple[float, float]:
         """Où il devrait être à la prochaine capture (sur sa lancée, s'il bouge encore)."""
@@ -256,13 +261,14 @@ class Suivi:
                 continue
             px, py = piste.prevue()
             for i, d in enumerate(detections):
-                if "inconnue" not in (equipe(piste.couleur), equipe(d.couleur)) \
-                        and piste.couleur != d.couleur:
-                    continue  # un rouge ne devient pas cyan (le jaune ne compte pas)
                 portrait = ecart_portraits(piste.portrait, getattr(d, "portrait", None))
                 if portrait is not None and portrait > PORTRAIT_DIFFERENT:
                     continue  # ce n'est pas son agent
                 reconnu = portrait is not None and portrait < PORTRAIT_SUR
+                if "inconnue" not in (equipe(piste.couleur), equipe(d.couleur)) \
+                        and piste.couleur != d.couleur \
+                        and not (reconnu and math.hypot(d.nx - px, d.ny - py) < self.deplacement_max):
+                    continue  # un rouge ne devient pas cyan (sauf couleur mal lue : même tête, même endroit)
                 if piste.absences > 1 and not piste.cache_par and i not in confirmees and not reconnu:
                     continue  # un joueur perdu ne reprend pas une icône qui vient d'apparaître
                 if piste.absences > 1 and i in objets and not reconnu:
@@ -344,7 +350,8 @@ class Suivi:
         perdus = [p for p in self.pistes.values() if p.nom not in vus and p.absences > ELAN
                   and not p.cache_par and not est_mort(p) and p.portrait is not None]
         # Pas encore placés mais leur agent est connu : on les cherche aussi (placement tout seul)
-        absents = {nom: Piste(nom, 0.5, 0.5, "inconnue", portrait=empreinte, fixe=True)
+        # (« perdus depuis longtemps » : pas de vitesse calculée depuis le milieu de la carte)
+        absents = {nom: Piste(nom, 0.5, 0.5, "inconnue", absences=self.oubli + 1, portrait=empreinte, fixe=True)
                    for nom, empreinte in self.agents.items()
                    if nom not in self.pistes and not est_mort(Piste(nom, 0, 0, "inconnue"))}
         perdus += list(absents.values())
@@ -476,9 +483,23 @@ class Suivi:
             piste.vx = piste.vy = 0.0   # retrouvé : sa vitesse d'avant ne veut plus rien dire
         piste.nx, piste.ny, piste.absences, piste.cache_par = d.nx, d.ny, 0, None
         piste.vu_x, piste.vu_y = d.nx, d.ny
-        if equipe(d.couleur) != "inconnue":
-            piste.couleur = d.couleur
+        self._couleur_vue(piste, d.couleur)
         self._regarder(piste, getattr(d, "direction", None))
+
+    @staticmethod
+    def _couleur_vue(piste: Piste, couleur) -> None:
+        """Change d'équipe seulement si l'autre couleur est vue plusieurs fois de suite."""
+        if equipe(couleur) == "inconnue" or couleur == piste.couleur:
+            piste.autre_couleur = (None, 0)
+            return
+        if equipe(piste.couleur) == "inconnue":
+            piste.couleur, piste.autre_couleur = couleur, (None, 0)
+            return
+        fois = piste.autre_couleur[1] + 1 if piste.autre_couleur[0] == couleur else 1
+        if fois >= CHANGE_COULEUR:
+            piste.couleur, piste.autre_couleur = couleur, (None, 0)
+        else:
+            piste.autre_couleur = (couleur, fois)
 
     @staticmethod
     def _apprendre_portrait(piste: Piste, portrait, seul: bool) -> None:

@@ -115,6 +115,16 @@ class TestRetrouvailles(unittest.TestCase):
         self.assertEqual(vus, {"Alice": (0.30, 0.30), "Bob": (0.70, 0.70)})
 
 
+    def test_couleur_mal_lue_sur_un_cone(self):
+        # Vu en vraie partie : l'icône cyan d'un joueur immobile sur un cône turquoise est lue
+        # rouge une capture sur deux. Il ne doit ni disparaître, ni changer d'équipe.
+        self.apprendre({"Alice": (0.58, 0.10, "cyan")})
+        for k in range(20):
+            vus = self.suivi.mettre_a_jour([self.icone("Alice", 0.58, 0.10, "rouge" if k % 2 else "cyan")])
+            self.assertIn("Alice", vus)
+        self.assertEqual(self.suivi.pistes["Alice"].couleur, "cyan")
+
+
 class TestMortsEtManches(unittest.TestCase):
     """Le suivi et les croix ensemble, comme dans observateur.py."""
 

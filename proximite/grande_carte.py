@@ -127,6 +127,24 @@ def zone_carte(modele, seuil: float = ZONE_SEUIL) -> np.ndarray | None:
     return cv2.dilate(plein, noyau(ZONE_MARGE)) > 0
 
 
+def zone_depuis_reference(reference: np.ndarray, largeur: int, hauteur: int) -> np.ndarray | None:
+    """Où est la carte, calculé sur l'image de référence (la grande carte ouverte, capturée à la
+    calibration). Ne bouge jamais.
+
+    Avant, la zone était apprise pendant la partie, sur TOUTES les captures : aussi quand la
+    carte était fermée (on voit le jeu). Partie après partie, elle rétrécissait (14 % de la
+    carte au lieu de 70 %) et les icônes hors de la zone étaient jetées : joueurs qui
+    disparaissent, « pas d'icône à cet endroit ».
+    """
+    if reference is None or reference.size == 0:
+        return None
+    sol = SolGrandeCarte(largeur, hauteur)
+    sol.ajouter(reference)
+    sol.compte = sol.compte * ZONE_CAPTURES_MIN
+    sol.nombre = ZONE_CAPTURES_MIN
+    return zone_carte(sol)
+
+
 def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None,
                      zone: np.ndarray | None = None) -> list[Detection]:
     """Icônes de joueurs vivants sur la grande carte (déjà découpée selon la calibration).
