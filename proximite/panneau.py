@@ -157,6 +157,14 @@ PAGE = r"""<!doctype html>
              border-radius: 8px; background: #000; cursor: crosshair; object-fit: contain; }
   #aide { color: var(--doux); font-size: 13px; margin-top: 8px; text-align: center; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .modes.deux { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+  .salon-etat { padding: 8px 10px; border-radius: 8px; font-size: 14px; margin-bottom: 8px; }
+  .salon-etat.protege { background: color-mix(in srgb, var(--ok) 15%, transparent); }
+  .salon-etat.ouvert { background: color-mix(in srgb, var(--alerte) 20%, transparent); }
+  .lien-ligne { display: flex; gap: 6px; }
+  .lien-ligne input { flex: 1; min-width: 0; font-size: 13px; }
+  .lien-ligne button { margin-top: 0; }
+  .lien-bouton { background: none; border: 0; color: var(--doux); text-decoration: underline; padding: 6px 0; }
   button { font: inherit; border: 1px solid var(--bord); background: var(--carte); color: var(--texte);
            border-radius: 8px; padding: 9px 8px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
@@ -204,6 +212,20 @@ PAGE = r"""<!doctype html>
         <button data-mode="tous">Tout le monde</button>
         <button data-mode="silence">Silence</button>
       </div>
+    </section>
+    <section class="bloc" id="bloc-salon">
+      <h2>Salon vocal</h2>
+      <div id="salon-etat" class="salon-etat"></div>
+      <div class="lien-ligne">
+        <input id="salon-lien" readonly aria-label="Lien du salon pour les joueurs">
+        <button id="copier" class="petit">Copier le lien</button>
+      </div>
+      <div class="details" id="salon-aide"></div>
+      <div class="modes deux">
+        <button id="code-nouveau" title="Tire un code au hasard. Les joueurs devront utiliser le nouveau lien.">Nouveau code</button>
+        <button id="code-choisir" title="Choisir toi-même le code">Choisir…</button>
+      </div>
+      <button id="code-retirer" class="petit lien-bouton">Enlever le code (salon ouvert à tous)</button>
     </section>
     <section class="bloc">
       <h2>Joueurs <span id="compte" class="details"></span></h2>
@@ -289,8 +311,49 @@ $("tous-vivants").onclick = async () => {   // nouvelle manche : un clic au lieu
   }
 };
 
+// --- Salon vocal : lien à copier et code ---
+function lienJoueurs(etat) {
+  if (!etat.lien_salon) return "";
+  return etat.lien_salon + (etat.code ? "?code=" + encodeURIComponent(etat.code) : "");
+}
+function afficherSalon(etat) {
+  const lien = lienJoueurs(etat);
+  $("bloc-salon").hidden = !etat.lien_salon;
+  if (document.activeElement !== $("salon-lien")) $("salon-lien").value = lien;
+  $("salon-etat").className = "salon-etat " + (etat.code ? "protege" : "ouvert");
+  $("salon-etat").textContent = etat.code
+    ? `🔒 Protégé par un code (${etat.code}) : seuls ceux qui ont ce lien peuvent entrer.`
+    : "⚠️ Ouvert à tous : n'importe qui avec le lien peut entrer et vous écouter.";
+  $("salon-aide").textContent = etat.code
+    ? "Envoie ce lien aux joueurs : le code est dedans, ils n'ont rien à taper."
+    : "Conseillé : clique sur « Nouveau code », puis envoie le nouveau lien.";
+  $("code-nouveau").textContent = etat.code ? "Nouveau code" : "Mettre un code";
+  $("code-retirer").hidden = !etat.code;
+}
+$("copier").onclick = async () => {
+  const lien = $("salon-lien").value;
+  try { await navigator.clipboard.writeText(lien); }
+  catch (e) { $("salon-lien").select(); document.execCommand("copy"); }
+  $("copier").textContent = "Copié ✓";
+  setTimeout(() => { $("copier").textContent = "Copier le lien"; }, 1500);
+};
+$("salon-lien").onfocus = () => $("salon-lien").select();
+$("code-nouveau").onclick = () => {
+  if (dernier && dernier.code && !confirm("Nouveau code : l'ancien lien ne marchera plus pour ceux qui reviennent. "
+                                          + "Tu devras envoyer le nouveau lien. Continuer ?")) return;
+  commande({ action: "code", valeur: "nouveau" });
+};
+$("code-choisir").onclick = () => {
+  const code = prompt("Code du salon (4 à 32 lettres ou chiffres, sans espace ni accent) :", (dernier && dernier.code) || "");
+  if (code !== null && code.trim()) commande({ action: "code", valeur: "choisir", code: code.trim() });
+};
+$("code-retirer").onclick = () => {
+  if (confirm("Enlever le code ? N'importe qui avec le lien pourra entrer dans le salon.")) commande({ action: "code", valeur: "aucun" });
+};
+
 function afficher(etat) {
   if (!etat) return;
+  afficherSalon(etat);
   $("info").textContent = etat.info || "";
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("actif", b.dataset.mode === etat.mode));
   const liste = $("joueurs"); liste.replaceChildren();

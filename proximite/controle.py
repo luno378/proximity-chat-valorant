@@ -17,6 +17,9 @@ par deux fils.
 import json
 import math
 import queue
+import re
+import secrets
+import string
 import threading
 from pathlib import Path
 
@@ -39,6 +42,7 @@ SON_DEFAUT = {
     "morts_entre_eux": False,  # les morts s'entendent entre eux (plein volume)
     "morts_ecoutent": False,   # les morts entendent les vivants (sans être entendus)
 }
+CODE_FORME = re.compile(r"[A-Za-z0-9_-]{4,32}")   # code du salon : lettres, chiffres, - et _
 JOUEURS_MAX = 24             # sécurité : le lien du salon est public, on ne laisse pas remplir la liste
 PORTEE_MAX = 60.0            # la carte fait ~120 m : au-delà, autant passer en mode "tous"
 
@@ -78,8 +82,9 @@ def verifier_son(changements: dict, actuel: dict) -> tuple[dict | None, str | No
 
 
 class Controle:
-    def __init__(self, joueurs=(), fichier_son: Path | None = None):
-        """fichier_son : où retenir les réglages du son d'un lancement à l'autre (None = nulle part)."""
+    def __init__(self, joueurs=(), fichier_son: Path | None = None, fichier_salon: Path | None = None):
+        """fichier_son / fichier_salon : où retenir les réglages du son et le code du salon
+        d'un lancement à l'autre (None = nulle part)."""
         self.verrou = threading.Lock()
         self.joueurs: list[str] = []
         self.mode = "proximite"
@@ -89,6 +94,10 @@ class Controle:
         self.son: dict = dict(SON_DEFAUT)
         self.fichier_son = fichier_son
         self._charger_son()
+        self.code: str | None = None       # code du salon vocal (None = ouvert à tous)
+        self.lien_salon: str | None = None # lien du salon, sans le code (donné par ouvrir_salon)
+        self.fichier_salon = fichier_salon
+        self._charger_salon()
         for nom in joueurs:
             self._ajouter(nom)
 
@@ -121,6 +130,11 @@ class Controle:
                 plein = self._vrai_nom(nom) is None and len(self.joueurs) >= JOUEURS_MAX
             if plein:
                 return f"trop de joueurs ({JOUEURS_MAX} au plus) : supprime ceux qui ne jouent pas"
+        elif action == "code":
+            if commande.get("valeur") not in ("nouveau", "aucun", "choisir"):
+                return "valeur inconnue (nouveau, aucun ou choisir)"
+            if commande["valeur"] == "choisir" and not CODE_FORME.fullmatch(str(commande.get("code", "")).strip()):
+                return "code : 4 à 32 lettres ou chiffres (sans espace ni accent)"
         elif action == "son":
             with self.verrou:
                 _, erreur = verifier_son(commande, self.son)
@@ -134,7 +148,22 @@ class Controle:
     def instantane(self) -> dict:
         with self.verrou:
             return {"mode": self.mode, "joueurs": list(self.joueurs), "etats": dict(self.etats),
-                    "son": dict(self.son)}
+                    "son": dict(self.son), "code": self.code, "lien_salon": self.lien_salon}
+
+    def definir_code(self, code: str | None) -> None:
+        """Change le code du salon tout de suite (--code au démarrage). None = ouvert à tous."""
+        code = (code or "").strip() or None
+        if code is not None and not CODE_FORME.fullmatch(code):
+            raise SystemExit("--code : 4 à 32 lettres ou chiffres (sans espace ni accent).")
+        with self.verrou:
+            self.code = code
+            self._sauver_salon()
+
+    @staticmethod
+    def nouveau_code() -> str:
+        """10 caractères au hasard, faciles à lire (pas de 0/o, 1/l)."""
+        lettres = "".join(c for c in string.ascii_lowercase + string.digits if c not in "0o1l")
+        return "".join(secrets.choice(lettres) for _ in range(10))
 
     def regler_son(self, changements: dict) -> str | None:
         """Change les réglages du son tout de suite (au démarrage). Renvoie une erreur, ou None."""
@@ -185,6 +214,16 @@ class Controle:
                         self._sauver_son()
                         messages.append(f"Son : plein volume jusqu'à {nouveau['plein']:g} m, "
                                         f"plus rien après {nouveau['portee']:g} m ({nouveau['courbe']})")
+                elif action == "code":
+                    if commande["valeur"] == "nouveau":
+                        self.code = self.nouveau_code()
+                    elif commande["valeur"] == "choisir":
+                        self.code = str(commande["code"]).strip()
+                    else:
+                        self.code = None
+                    self._sauver_salon()
+                    messages.append("Salon vocal : nouveau code (envoie le nouveau lien aux joueurs)" if self.code
+                                    else "Salon vocal : plus de code, ouvert à tous ceux qui ont le lien")
                 elif action == "supprimer":
                     nom = self._vrai_nom(commande["nom"])
                     if nom is None:
@@ -292,6 +331,30 @@ class Controle:
             temporaire.replace(chemin)
         except OSError as e:
             print(f"Impossible d'enregistrer les réglages du son ({e}).")
+
+    def _charger_salon(self) -> None:
+        if not self.fichier_salon or not Path(self.fichier_salon).exists():
+            return
+        try:
+            garde = json.loads(Path(self.fichier_salon).read_text(encoding="utf-8"))
+            code = garde.get("code") if isinstance(garde, dict) else None
+        except (OSError, ValueError) as e:
+            print(f"Code du salon illisible ({self.fichier_salon} : {e}) : salon sans code.")
+            return
+        if code is None or (isinstance(code, str) and CODE_FORME.fullmatch(code)):
+            self.code = code
+
+    def _sauver_salon(self) -> None:
+        if not self.fichier_salon:
+            return
+        try:
+            chemin = Path(self.fichier_salon)
+            chemin.parent.mkdir(parents=True, exist_ok=True)
+            temporaire = chemin.with_suffix(".tmp")
+            temporaire.write_text(json.dumps({"code": self.code}, indent=2), encoding="utf-8")
+            temporaire.replace(chemin)
+        except OSError as e:
+            print(f"Impossible d'enregistrer le code du salon ({e}).")
 
     def _connu(self, nom) -> bool:
         with self.verrou:

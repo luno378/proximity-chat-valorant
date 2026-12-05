@@ -9,7 +9,8 @@ RACINE = Path(__file__).resolve().parent.parent
 DOSSIER_CONFIG = RACINE / "config"
 DOSSIER_DATA = RACINE / "data"
 FICHIER_CALIBRATION = DOSSIER_CONFIG / "calibration.json"
-FICHIER_SON = DOSSIER_CONFIG / "reglages_son.json"   # portée, courbe... (bloc « Son » du panneau)
+FICHIER_SON = DOSSIER_CONFIG / "reglages_son.json"
+FICHIER_SALON = DOSSIER_CONFIG / "salon.json"   # code du salon vocal (géré dans le panneau)   # portée, courbe... (bloc « Son » du panneau)
 
 
 def fichier_reference(nom_map: str) -> Path:

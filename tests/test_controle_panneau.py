@@ -152,6 +152,31 @@ class TestLimiteJoueurs(unittest.TestCase):
         self.assertEqual(len(controle.instantane()["joueurs"]), JOUEURS_MAX)
 
 
+class TestCodeRetenu(unittest.TestCase):
+    def test_code_retenu_d_un_lancement_a_l_autre(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "salon.json"
+            controle = Controle(fichier_salon=fichier)
+            self.assertIsNone(controle.instantane()["code"])
+            controle.envoyer({"action": "code", "valeur": "choisir", "code": "banane42"})
+            controle.traiter(None, [])
+            self.assertEqual(Controle(fichier_salon=fichier).instantane()["code"], "banane42")
+            controle.envoyer({"action": "code", "valeur": "aucun"})
+            controle.traiter(None, [])
+            self.assertIsNone(Controle(fichier_salon=fichier).instantane()["code"])
+            fichier.write_text("{abîmé", encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertIsNone(Controle(fichier_salon=fichier).instantane()["code"])
+
+    def test_code_au_demarrage(self):
+        controle = Controle()
+        controle.definir_code("abcd1234")
+        self.assertEqual(controle.instantane()["code"], "abcd1234")
+        with self.assertRaises(SystemExit):
+            controle.definir_code("a b")
+
+
 class TestErreursObservateur(unittest.TestCase):
     """Une erreur pendant une capture est affichée une fois, et la partie continue."""
 

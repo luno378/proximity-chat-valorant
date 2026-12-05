@@ -242,3 +242,45 @@ class TestSecurites(TestSalonVocal):
             self.salon.diffuser({"Alice": (0.5, 0.5)})
         self.assertLessEqual(participant.file.qsize(), sv.POSITIONS_RETARD)
         self.assertIn(r["id"], self.salon.participants)   # en retard, pas déconnecté
+
+
+class TestCodeDansLePanneau(TestSalonVocal):
+    """Le code du salon se gère dans le panneau (Nouveau code, Choisir, Enlever)."""
+
+    def test_code_change_pendant_la_partie(self):
+        self.assertTrue(self.salon.code_bon(None))                       # pas de code : ouvert
+        self.controle.envoyer({"action": "code", "valeur": "choisir", "code": "abcd1234"})
+        self.controle.traiter(None, [])
+        self.assertEqual(self.requete("POST", "/rejoindre", {"nom": "Alice"})[0], 403)
+        self.assertEqual(self.requete("POST", "/rejoindre", {"nom": "Alice", "code": "abcd1234"})[0], 200)
+        self.controle.envoyer({"action": "code", "valeur": "nouveau"})
+        self.controle.traiter(None, [])
+        nouveau = self.controle.instantane()["code"]
+        self.assertRegex(nouveau, r"^[a-z2-9]{10}$")
+        self.assertFalse(self.salon.code_bon("abcd1234"))                # l'ancien ne marche plus
+        self.controle.envoyer({"action": "code", "valeur": "aucun"})
+        self.controle.traiter(None, [])
+        self.assertTrue(self.salon.code_bon(None))
+
+    def test_code_invalide_refuse(self):
+        for code in ("abc", "avec espace", "accentué", "x" * 33):
+            self.assertIsNotNone(self.controle.envoyer({"action": "code", "valeur": "choisir", "code": code}), code)
+        self.assertIsNotNone(self.controle.envoyer({"action": "code", "valeur": "n'importe"}))
+
+    def test_supprime_du_panneau_exclu_du_salon(self):
+        import proximite.salon_vocal as sv
+        ancien, sv.GRACE_AJOUT = sv.GRACE_AJOUT, 0.0
+        try:
+            r, flux = self.entrer("Bob")
+            self.controle.envoyer({"action": "supprimer", "nom": "Bob"})
+            self.controle.traiter(None, [])
+            self.salon.diffuser({})
+            self.assertEqual(flux.suivant("exclu"), {"type": "exclu"})
+            self.assertNotIn(r["id"], self.salon.participants)
+        finally:
+            sv.GRACE_AJOUT = ancien
+
+    def test_nouveau_venu_pas_exclu_avant_d_etre_ajoute(self):
+        r, flux = self.entrer("Zoé")                     # ajouté au panneau à la capture suivante
+        self.salon.diffuser({})
+        self.assertIn(r["id"], self.salon.participants)

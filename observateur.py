@@ -24,7 +24,7 @@ import cv2
 import numpy as np
 
 from proximite.capture import SourceImage, lire_image, source_jeu
-from proximite.config import (FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference,
+from proximite.config import (FICHIER_SALON, FICHIER_SON, charger_couleurs, fichier_modele_sol, fichier_reference,
                               fichier_zone_grande_carte, zone_pour_map)
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
@@ -165,13 +165,13 @@ def main():
     parser.add_argument("--fenetre", action="store_true", help="afficher aussi la fenêtre OpenCV")
     parser.add_argument("--image", help="(test) une capture fixe au lieu de l'écran")
     parser.add_argument("--code", default=None,
-                        help="code secret du salon vocal (conseillé avec --internet) : il est mis dans le "
-                             "lien des joueurs, les autres ne peuvent pas entrer")
+                        help="code secret du salon vocal (remplace celui retenu). Plus simple : le bloc "
+                             "« Salon vocal » du panneau (Nouveau code, Copier le lien)")
     parser.add_argument("--ecran-entier", action="store_true",
                         help="capturer tout l'écran au lieu de la seule fenêtre Valorant")
     args = parser.parse_args()
 
-    controle = Controle((nom.strip() for nom in args.joueurs.split(",") if nom.strip()), FICHIER_SON)
+    controle = Controle((nom.strip() for nom in args.joueurs.split(",") if nom.strip()), FICHIER_SON, FICHIER_SALON)
     zone = zone_pour_map(args.map)
     reference = fichier_reference(args.map)
     if not reference.exists():

@@ -46,6 +46,8 @@ Pour chaque joueur, le panneau affiche :
 
 Boutons : **Mort / Ranimer**, **Replacer**. En bas : **Ajouter un joueur** arrivé en cours de route.
 
+Bloc **Salon vocal** : le lien à envoyer aux joueurs (bouton **Copier le lien**), avec le code du salon dedans. **Mettre un code / Nouveau code**, **Choisir…** et **Enlever le code** ; le bandeau dit si le salon est 🔒 protégé ou ⚠️ ouvert à tous. Le bouton **✕** d'un joueur le sort aussi du salon vocal.
+
 À côté du titre **Joueurs**, un compteur résume la partie (`9 · 7 connectés · 9 vus · 2 morts`). Dès qu'un joueur est mort, le bouton **Nouvelle manche : tout le monde vivant** apparaît : un clic ranime tout le monde d'un coup. La liste des joueurs est juste sous **Mode**, pour l'avoir sous la main à 8 ou plus.
 
 ::: tip Supprimer un joueur

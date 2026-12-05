@@ -448,3 +448,14 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Scénario « collés puis rebond » : échanges 1/20 et 5/20 -> 0. Ressemblance 0,7 (écart 0,27 =
   même agent) : impossible par le portrait. partie() 6 joueurs 0,957 -> 0,998 ; 12 : 0,958 -> 0,997.
   **177 tests**.
+
+## Code du salon dans le panneau (5 décembre 2026)
+
+- Controle : code / lien_salon dans instantane() (donc dans /etat du panneau), action "code"
+  (nouveau | choisir + code [A-Za-z0-9_-]{4,32} | aucun), retenu dans config/salon.json
+  (FICHIER_SALON, ignoré par git). definir_code() pour --code. SalonVocal.code = propriété lue
+  dans le contrôle (change à chaud). ouvrir_salon remplit controle.lien_salon.
+- Exclusion : diffuser() retire (message "exclu", la page ne se reconnecte pas) les participants
+  dont le nom n'est plus dans le panneau depuis GRACE_AJOUT = 5 s (le temps que l'ajout passe).
+  Piège : time.monotonic() avance par ~16 ms sous Windows -> comparer avec >=.
+- Code actuel transféré dans config/salon.json ; --code retiré des scripts de lancement. **190 tests**.

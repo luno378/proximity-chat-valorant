@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Code du salon dans le panneau
+  time="5 décembre 2026"
+
+  Bloc **Salon vocal** : lien à copier (avec le code dedans), Nouveau code, Choisir, Enlever le code, bandeau protégé / ouvert. Le code est retenu d'une partie à l'autre. Un joueur supprimé avec ✕ est sorti du salon vocal. 190 tests.
+
 - Plus de joueurs échangés après s'être collés
   time="5 décembre 2026" type=important
 

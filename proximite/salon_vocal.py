@@ -22,6 +22,7 @@ Messages envoyés au navigateur (flux « server-sent events », une ligne JSON p
      directions : où regarde chaque joueur (0 = haut de la carte, sens horaire), si on le sait
      reglages : plein, portee, courbe, morts_entre_eux, morts_ecoutent, taille, mode
   {"type": "remplace"}                             même nom connecté ailleurs : celui-ci s'arrête
+  {"type": "exclu"}                                supprimé du panneau par l'organisateur : il s'arrête
 
 Bibliothèque standard uniquement.
 """
@@ -49,6 +50,7 @@ PING = 15.0              # un commentaire toutes les 15 s garde le flux ouvert (
 FILE_MAX = 400           # messages en attente pour un joueur ; au-delà il est déconnecté (il se reconnecte seul)
 POSITIONS_RETARD = 20    # s'il a déjà 20 messages en retard, on saute les positions (les suivantes les remplacent)
 ENVOI_MAX = 20.0         # secondes pour envoyer un message à un navigateur, sinon on coupe
+GRACE_AJOUT = 5.0        # secondes laissées au panneau pour ajouter un nouveau venu avant de vérifier
 ARRIVEES_PAR_MINUTE = 40 # au-delà, « réessaie dans un moment » (quelqu'un qui recharge en boucle)
 TAILSCALE = Path(r"C:\Program Files\Tailscale\tailscale.exe")
 
@@ -66,9 +68,11 @@ class SalonVocal:
     def __init__(self, controle, port: int = PORT_VOIX, hote: str = "127.0.0.1",
                  taille_carte: float = TAILLE_CARTE_M, distance_min: float = 2.0,
                  distance_max: float = 6.0, code: str | None = None):
-        """code : si donné, il faut le connaître pour entrer (le lien des joueurs le contient)."""
+        """code : si donné, remplace le code du salon (sinon celui retenu, géré dans le panneau).
+        Avec un code, il faut le connaître pour entrer (le lien des joueurs le contient)."""
         self.controle = controle
-        self.code = (code or "").strip() or None
+        if code:
+            controle.definir_code(code)
         self.taille_carte = taille_carte
         if (distance_min, distance_max) != (2.0, 6.0):   # --min / --max du simulateur
             controle.regler_son({"plein": distance_min, "portee": distance_max})
@@ -148,10 +152,16 @@ class SalonVocal:
 
     # --- joueurs ----------------------------------------------------------------------------
 
+    @property
+    def code(self) -> str | None:
+        """Code du salon actuel (il peut changer pendant la partie, depuis le panneau)."""
+        return self.controle.instantane()["code"]
+
     def code_bon(self, code) -> bool:
-        if self.code is None:
+        attendu = self.code
+        if attendu is None:
             return True
-        return isinstance(code, str) and secrets.compare_digest(code.strip().encode(), self.code.encode())
+        return isinstance(code, str) and secrets.compare_digest(code.strip().encode(), attendu.encode())
 
     def rejoindre(self, nom) -> tuple[int, dict]:
         nom = " ".join(str(nom or "").split())
@@ -296,10 +306,16 @@ class SalonVocal:
                    "morts": sorted(n for n, e in etat["etats"].items() if e == "mort"),
                    "reglages": dict(etat["son"], taille=self.taille_carte, mode=etat["mode"])}
         maintenant = time.monotonic()
+        dans_le_panneau = {nom_normalise(n) for n in etat["joueurs"]}
         with self.verrou:
             self.dernier = message
             for p in list(self.participants.values()):
-                if not p.flux_ouvert and maintenant - p.depuis > ATTENTE_FLUX:
+                if nom_normalise(p.nom) not in dans_le_panneau and maintenant - p.depuis >= GRACE_AJOUT:
+                    # Supprimé du panneau (✕) : il sort du salon, et sa page ne se reconnecte pas
+                    self._mettre(p, {"type": "exclu"})
+                    self._retirer_sans_verrou(p.id)
+                    print(f"Salon vocal : {p.nom} retiré (supprimé du panneau)")
+                elif not p.flux_ouvert and maintenant - p.depuis > ATTENTE_FLUX:
                     self._retirer_sans_verrou(p.id)   # a rejoint mais n'a jamais ouvert le flux
                 elif p.file.qsize() < POSITIONS_RETARD:   # en retard : les positions suivantes remplaceront
                     self._mettre(p, message)
@@ -325,6 +341,7 @@ def ouvrir_salon(salon: "SalonVocal", internet: bool) -> str:
     """Affiche comment les joueurs rejoignent le salon vocal. Renvoie le lien à leur donner."""
     local = f"http://127.0.0.1:{salon.port}/"
     lien = lien_funnel(salon.port) if internet else None
+    salon.controle.lien_salon = lien or local   # pour le bloc « Salon vocal » du panneau
     if salon.code:   # le code est dans le lien : les joueurs n'ont rien à taper
         suite = "?code=" + urllib.parse.quote(salon.code)
         local += suite
@@ -396,6 +413,7 @@ PAGE = r"""<!doctype html>
            font-size:16px; font-weight:600; cursor:pointer; margin-top:12px; }
   button.gris { background:#2c3a47; } button:disabled { opacity:.5; cursor:default; }
   .astuce { font-size:13px; color:var(--gris); margin-top:10px; }
+  .cadenas { background:#2c3a47; border-radius:10px; padding:10px 12px; font-size:14px; margin:12px 0 4px; }
   .erreur { color:var(--rouge); font-size:14px; margin-top:10px; min-height:1em; }
   .etat { display:flex; align-items:center; gap:8px; font-size:15px; }
   .pastille { width:10px; height:10px; border-radius:50%; background:var(--gris); flex:none; }
@@ -443,6 +461,8 @@ PAGE = r"""<!doctype html>
     <select id="choix"></select>
     <input id="autre" type="text" maxlength="32" placeholder="Ton nom" hidden>
     <div id="bloc-code" hidden>
+      <p class="cadenas">🔒 <b>Salon protégé</b> : ouvre le lien complet envoyé par l'organisateur
+         (il contient le code), ou tape le code ici.</p>
       <label for="code">Code du salon</label>
       <input id="code" type="text" maxlength="64" placeholder="Demande-le à l'organisateur" autocomplete="off">
     </div>
@@ -864,6 +884,10 @@ function recevoir(m) {
   else if (m.type === "arrivee") creerPair(m.id, m.nom, false);
   else if (m.type === "depart") fermerPair(m.id);
   else if (m.type === "signal") surSignal(m.de, m.donnees);
+  else if (m.type === "exclu") {
+    moi = null; flux.close(); for (const id of [...pairs.keys()]) fermerPair(id);
+    etat("ko", "L'organisateur t'a retiré du salon. Recharge la page pour revenir (s'il te le permet).");
+  }
   else if (m.type === "remplace") {
     moi = null; flux.close(); for (const id of [...pairs.keys()]) fermerPair(id);
     etat("ko", "Ce nom s'est connecté ailleurs (autre onglet ?). Recharge la page pour revenir.");

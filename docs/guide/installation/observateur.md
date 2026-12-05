@@ -114,13 +114,15 @@ Les joueurs n'ont **rien à installer** : ils ouvrent un lien, choisissent leur 
 :::
 
 ::: tip Conseillé : un code pour le salon
-Le lien est public : quelqu'un qui le trouve pourrait entrer et vous écouter. Ajoute `--code` avec un mot de ton choix :
+Le lien est public : quelqu'un qui le trouve pourrait entrer et vous écouter. Dans le panneau, bloc **Salon vocal** :
 
-```powershell
-python observateur.py --map breeze --grande-carte --internet --code banane42
-```
+- **Mettre un code** (ou **Nouveau code**) tire un code au hasard ; **Choisir…** pour le tien ;
+- **Copier le lien** : le lien copié **contient le code** (`https://…ts.net/?code=…`). Envoie-le, les joueurs n'ont rien à taper (leur page retient le code) ;
+- le bandeau dit si le salon est **🔒 protégé** ou **⚠️ ouvert à tous**.
 
-La console affiche alors un lien qui **contient le code** (`https://…ts.net/?code=banane42`) : envoie ce lien-là, les joueurs n'ont rien à taper (la page retient le code). Sans le code, la page n'affiche même pas la liste des noms.
+Le code est retenu pour les parties suivantes. Sans le code, la page n'affiche même pas la liste des noms. Quelqu'un entré sans y être invité : **✕** à côté de son nom (il est sorti du salon) puis **Nouveau code**, et envoie le nouveau lien à tes joueurs.
+
+(Avec `--code mot` au lancement, ce code remplace celui retenu.)
 :::
 
 ::: info À savoir
