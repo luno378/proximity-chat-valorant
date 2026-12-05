@@ -92,6 +92,7 @@ export default defineUserConfig({
               { text: 'Lire la minimap', link: '/guide/fonctionnement/minimap/', icon: 'noto:world-map' },
               { text: 'Son et distances', link: '/guide/fonctionnement/son/', icon: 'noto:speaker-high-volume' },
               { text: 'Réseau', link: '/guide/fonctionnement/reseau/', icon: 'noto:satellite-antenna' },
+              { text: 'Données et vie privée', link: '/guide/fonctionnement/donnees/', icon: 'noto:locked' },
             ],
           },
           {
