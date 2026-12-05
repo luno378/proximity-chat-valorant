@@ -98,8 +98,8 @@ Avec Mumble, la portée se règle dans Mumble lui-même (ces réglages ne s'appl
 
 Bloc **🎭 Rôles secrets** : tu distribues des rôles au hasard **sans savoir qui a quoi**.
 
-1. Écris (ou colle) les rôles, **un par ligne**. Pour plusieurs exemplaires : `Loup-Garou x2` (ou `2 Loup-Garou`). Au départ : *Infect Père des Loups*, *Loup-Garou*, *Voyante*, *Assassin*.
-2. **Tous les autres sont** : le rôle des joueurs restants (au départ *Villageois*).
+1. Pour chaque rôle, règle **combien** avec **−** et **+**. Au départ : 2 *Loup-Garou*, 1 *Infect Père des Loups*, 1 *Voyante*, 1 *Assassin*, 0 *Villageois*. **+ Ajouter un rôle** pour en créer un (tape son nom), **✕** pour l'enlever ; **Remettre les rôles du loup-garou** revient au départ. Tes choix sont retenus pour la prochaine fois.
+2. **S'il reste des joueurs, ils sont** : le rôle de ceux qui n'en ont pas eu (au départ *Villageois*). La ligne du dessous fait le compte : « 6 rôles choisis pour 8 joueurs : les 2 autres seront Villageois », ou « 1 de trop » en orange.
 3. Vérifie que la **liste des joueurs** du panneau contient bien ceux qui jouent (supprime les autres avec ✕), puis **🎲 Go : tirer les rôles**.
 
 Chaque joueur voit sur sa page une **roue** qui tourne et s'arrête sur **son** rôle. Le panneau n'affiche que la composition (« 1 Voyante, 3 Villageois… »), jamais qui a quoi, et la console non plus. Comme tu joues aussi, tu découvres le tien sur ta page, comme les autres.

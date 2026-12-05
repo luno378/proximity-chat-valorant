@@ -197,8 +197,14 @@ PAGE = r"""<!doctype html>
           border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
   #alertes { margin-top: 10px; font-size: 13px; color: var(--alerte); }
   #message { min-height: 1.4em; font-size: 13px; color: var(--doux); margin-top: 8px; }
-  #roles-liste { width: 100%; min-height: 96px; resize: vertical; font: inherit; padding: 8px; border-radius: 8px;
-                 border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
+  .role-ligne { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .role-ligne input.role-nom { flex: 1; }
+  .role-ligne .compteur { display: flex; align-items: center; gap: 4px; }
+  .role-ligne .compteur button { width: 30px; height: 30px; padding: 0; font-size: 16px; font-weight: 700; }
+  .role-ligne .compteur b { width: 22px; text-align: center; font-size: 15px; }
+  .role-ligne .retirer-role { background: none; border: 0; color: var(--doux); padding: 4px 6px; }
+  #roles-total { margin-top: 8px; font-size: 13px; }
+  #roles-total.trop { color: var(--alerte); }
   .roles-ligne { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
   #roles-go { width: 100%; margin-top: 10px; padding: 10px; font-weight: 700; }
   #roles-etat { margin-top: 8px; font-size: 13px; }
@@ -246,10 +252,13 @@ PAGE = r"""<!doctype html>
     </section>
     <section class="bloc" id="bloc-roles">
       <h2>🎭 Rôles secrets</h2>
-      <label for="roles-liste" class="details">Un rôle par ligne (« Loup-Garou x2 » pour plusieurs). Tirés au hasard
-        entre les joueurs de la liste : chacun voit le sien sur sa page (une roue qui tourne), <b>toi tu ne vois rien</b>.</label>
-      <textarea id="roles-liste" spellcheck="false"></textarea>
-      <div class="roles-ligne"><span>Tous les autres sont :</span><input id="roles-autres" maxlength="40"></div>
+      <div class="details">Combien de chaque rôle. Tirés au hasard entre les joueurs de la liste : chacun voit le
+        sien sur sa page (une roue qui tourne), <b>toi tu ne vois rien</b>.</div>
+      <div id="roles-lignes"></div>
+      <button id="roles-ajouter" class="petit">+ Ajouter un rôle</button>
+      <div class="roles-ligne"><span>S'il reste des joueurs, ils sont :</span><input id="roles-autres" maxlength="40"></div>
+      <div id="roles-total" class="details"></div>
+      <button id="roles-defaut" class="petit lien-bouton">Remettre les rôles du loup-garou</button>
       <button id="roles-go">🎲 Go : tirer les rôles</button>
       <div id="roles-erreur"></div>
       <div id="roles-etat" class="details"></div>
@@ -370,11 +379,53 @@ $("copier").onclick = async () => {
 };
 $("salon-lien").onfocus = () => $("salon-lien").select();
 // --- rôles secrets : le panneau ne reçoit jamais qui a quoi (sauf après « Révéler ») ---
-const ROLES_DEFAUT = "Infect Père des Loups\nLoup-Garou\nVoyante\nAssassin";
-$("roles-liste").value = localStorage.getItem("roles-liste") ?? ROLES_DEFAUT;
+// Chaque rôle avec son nombre ; « s'il reste des joueurs » complète (0 villageois = tous ceux qui restent)
+const ROLES_DEFAUT = [["Loup-Garou", 2], ["Infect Père des Loups", 1], ["Voyante", 1], ["Assassin", 1], ["Villageois", 0]];
+let rolesChoisis;
+try { rolesChoisis = JSON.parse(localStorage.getItem("roles-compteurs")) || ROLES_DEFAUT; } catch (e) { rolesChoisis = ROLES_DEFAUT; }
+rolesChoisis = rolesChoisis.map(([n, k]) => [String(n), Math.max(0, Math.min(24, k | 0))]);
 $("roles-autres").value = localStorage.getItem("roles-autres") ?? "Villageois";
-$("roles-liste").oninput = () => localStorage.setItem("roles-liste", $("roles-liste").value);
-$("roles-autres").oninput = () => localStorage.setItem("roles-autres", $("roles-autres").value);
+$("roles-autres").oninput = () => { localStorage.setItem("roles-autres", $("roles-autres").value); totalRoles(); };
+const garderRoles = () => { localStorage.setItem("roles-compteurs", JSON.stringify(rolesChoisis)); totalRoles(); };
+function lignesRoles() {
+  const zone = $("roles-lignes"); zone.replaceChildren();
+  rolesChoisis.forEach((ligne, i) => {
+    const div = document.createElement("div"); div.className = "role-ligne";
+    const nom = document.createElement("input"); nom.className = "role-nom"; nom.maxLength = 40; nom.value = ligne[0];
+    nom.placeholder = "Nom du rôle"; nom.oninput = () => { ligne[0] = nom.value; garderRoles(); };
+    const compteur = document.createElement("div"); compteur.className = "compteur";
+    const moins = document.createElement("button"), plus = document.createElement("button"), n = document.createElement("b");
+    moins.textContent = "−"; plus.textContent = "+"; n.textContent = ligne[1];
+    moins.title = "Un de moins"; plus.title = "Un de plus";
+    moins.onclick = () => { ligne[1] = Math.max(0, ligne[1] - 1); n.textContent = ligne[1]; garderRoles(); };
+    plus.onclick = () => { ligne[1] = Math.min(24, ligne[1] + 1); n.textContent = ligne[1]; garderRoles(); };
+    compteur.append(moins, n, plus);
+    const retirer = document.createElement("button"); retirer.className = "retirer-role"; retirer.textContent = "✕";
+    retirer.title = "Enlever ce rôle"; retirer.onclick = () => { rolesChoisis.splice(i, 1); garderRoles(); lignesRoles(); };
+    div.append(nom, compteur, retirer); zone.append(div);
+  });
+  totalRoles();
+}
+const nombreJoueurs = () => (dernier && (dernier.joueurs || dernier.liste) || []).length;   // liste du panneau
+function listeRoles() {   // texte envoyé à l'observateur : « Loup-Garou x2 », une ligne par rôle
+  return rolesChoisis.filter(([n, k]) => n.trim() && k > 0).map(([n, k]) => `${n.trim()} x${k}`).join("\n");
+}
+function totalRoles() {
+  const total = rolesChoisis.reduce((s, [n, k]) => s + (n.trim() ? k : 0), 0);
+  const joueurs = nombreJoueurs(), autres = $("roles-autres").value.trim();
+  let texte = `${total} rôle(s) choisi(s) pour ${joueurs} joueur(s)`, trop = false;
+  if (total > joueurs) { texte += ` : ${total - joueurs} de trop`; trop = true; }
+  else if (total < joueurs) {
+    texte += autres ? ` : les ${joueurs - total} autres seront ${autres}` : ` : il en manque ${joueurs - total}`;
+    trop = !autres;
+  } else texte += " ✓";
+  $("roles-total").textContent = texte; $("roles-total").classList.toggle("trop", trop);
+}
+$("roles-ajouter").onclick = () => { rolesChoisis.push(["", 1]); garderRoles(); lignesRoles();
+  $("roles-lignes").lastChild.querySelector("input").focus(); };
+$("roles-defaut").onclick = () => { rolesChoisis = ROLES_DEFAUT.map((l) => [...l]); $("roles-autres").value = "Villageois";
+  localStorage.setItem("roles-autres", "Villageois"); garderRoles(); lignesRoles(); };
+lignesRoles();
 async function commandeRoles(donnees) {
   try {
     const r = await fetch("/commande", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -386,6 +437,7 @@ async function commandeRoles(donnees) {
 }
 function afficherRoles(r) {
   if (!r) return;
+  totalRoles();
   $("roles-boutons").hidden = !r.tirage;
   $("roles-go").textContent = r.tirage ? "🎲 Nouveau tirage" : "🎲 Go : tirer les rôles";
   const compo = Object.entries(r.composition || {}).map(([role, n]) => `${n} ${role}`).join(", ");
@@ -400,10 +452,10 @@ function afficherRoles(r) {
   }
 }
 $("roles-go").onclick = () => {
-  const n = dernier && dernier.liste ? dernier.liste.length : 0;
+  const n = nombreJoueurs();
   if (dernier && dernier.roles && dernier.roles.tirage && !confirm("Refaire un tirage ? Chacun recevra un nouveau rôle.")) return;
   if (n && !confirm(`Tirer les rôles entre les ${n} joueurs de la liste ?`)) return;
-  commandeRoles({ valeur: "tirer", liste: $("roles-liste").value, autres: $("roles-autres").value });
+  commandeRoles({ valeur: "tirer", liste: listeRoles(), autres: $("roles-autres").value });
 };
 $("roles-reveler").onclick = () => {
   if (confirm("Révéler le rôle de chacun à tout le monde (fin de partie) ?")) commandeRoles({ valeur: "reveler" });

@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Rôles : combien de chaque
+  time="5 décembre 2026"
+
+  Dans le bloc Rôles secrets, chaque rôle a son compteur **− / +** (combien de Loups-Garous, de Villageois…), on peut ajouter ou enlever des rôles, et le panneau fait le compte avec le nombre de joueurs avant le tirage.
+
 - Valorant lancé après le programme : plus de souci
   time="5 décembre 2026"
 
