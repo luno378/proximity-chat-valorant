@@ -79,5 +79,16 @@ class TestVraiWindows(unittest.TestCase):
         self.assertEqual(image.max(), 0)
 
 
+class TestJeuPasEncoreLance(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows seulement")
+    def test_on_attend_la_fenetre_au_lieu_de_l_ecran(self):
+        import io
+        from contextlib import redirect_stdout
+        from proximite.capture import SourceFenetre, source_jeu
+        with redirect_stdout(io.StringIO()):
+            source = source_jeu()
+        self.assertIsInstance(source, SourceFenetre)   # jamais l'écran entier par défaut
+
+
 if __name__ == "__main__":
     unittest.main()

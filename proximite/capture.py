@@ -281,18 +281,24 @@ class _Win32:
 
 
 def source_jeu(ecran: int = 1, resolution=None, ecran_entier: bool = False):
-    """La fenêtre de Valorant si on la trouve (même cachée par une autre fenêtre), sinon l'écran."""
+    """La fenêtre de Valorant (même cachée par une autre fenêtre). Sous Windows, on la capture
+    TOUJOURS, même si le jeu n'est pas encore lancé : elle est retrouvée dès qu'il s'ouvre.
+    (Avant, on passait à l'écran entier pour toute la partie : le bureau, le navigateur...
+    pouvaient alors être pris pour la carte.) --ecran-entier force la capture de l'écran."""
     if not ecran_entier:
         try:
             source = SourceFenetre(resolution)
         except (AttributeError, OSError):
             source = None   # pas sous Windows
-        if source is not None and source._trouver() is not None:
-            print("Capture : la fenêtre Valorant (tu peux mettre une autre fenêtre devant, "
-                  "mais ne réduis pas le jeu).")
-            return source
         if source is not None:
-            print("Fenêtre Valorant introuvable : capture de l'écran entier.")
+            if source._trouver() is not None:
+                print("Capture : la fenêtre Valorant (tu peux mettre une autre fenêtre devant, "
+                      "mais ne réduis pas le jeu).")
+            else:
+                print("Capture : Valorant n'est pas encore lancé. Lance-le : sa fenêtre sera "
+                      "capturée dès qu'elle s'ouvre (pas besoin de relancer ce programme).")
+                source._prevenu = "Fenêtre Valorant introuvable : lance le jeu."   # déjà dit
+            return source
     return SourceEcran(ecran)
 
 

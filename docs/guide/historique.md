@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Valorant lancé après le programme : plus de souci
+  time="5 décembre 2026"
+
+  Si l'observateur démarre avant le jeu, il attend la fenêtre de Valorant et la capture dès qu'elle s'ouvre. Avant, il capturait l'écran entier pour toute la partie (bureau, navigateur…) et il fallait le relancer.
+
 - Rôles secrets avec roue, et la Voyante
   time="5 décembre 2026" type=important
 
