@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from joueur import NORD, Orientation, PositionJoueur  # noqa: E402
-from proximite.mumble_link import POSITION_LOIN, LinkedMem, MumbleLink, vers_metres  # noqa: E402
+from proximite.mumble_link import POSITION_LOIN, est_loin, position_loin, LinkedMem, MumbleLink, vers_metres  # noqa: E402
 from proximite.reseau import ClientPositions, ServeurPositions  # noqa: E402
 from proximite.suivi import Suivi  # noqa: E402
 
@@ -93,14 +93,23 @@ class TestPositionJoueur(unittest.TestCase):
 
     def test_absent_loin_de_tout(self):
         p = PositionJoueur("Alice", delai_absence=1.0)
-        self.assertEqual(p.mettre_a_jour({}, float("inf"), 0.0, 0.02)[0], POSITION_LOIN)
+        self.assertTrue(est_loin(p.mettre_a_jour({}, float("inf"), 0.0, 0.02)[0]))
         p.mettre_a_jour({"Alice": (0.5, 0.5)}, 0.0, 1.0, 0.02)
         pos, etat = p.mettre_a_jour({}, 0.1, 1.5, 0.02)       # perdu depuis peu : garde
-        self.assertNotEqual(pos, POSITION_LOIN)
+        self.assertFalse(est_loin(pos))
         self.assertIn("perdu", etat)
-        self.assertEqual(p.mettre_a_jour({}, 0.1, 2.5, 0.02)[0], POSITION_LOIN)
+        self.assertTrue(est_loin(p.mettre_a_jour({}, 0.1, 2.5, 0.02)[0]))
         # Message trop vieux (observateur figé) : loin de tout aussi
-        self.assertEqual(p.mettre_a_jour({"Alice": (0.5, 0.5)}, 5.0, 9.0, 0.02)[0], POSITION_LOIN)
+        self.assertTrue(est_loin(p.mettre_a_jour({"Alice": (0.5, 0.5)}, 5.0, 9.0, 0.02)[0]))
+
+    def test_loin_pas_au_meme_endroit(self):
+        """Morts / mode Silence : deux joueurs « loin » ne doivent pas s'entendre (Mumble : distance)."""
+        a, b = PositionJoueur("Alice"), PositionJoueur("Bob")
+        pa = a.mettre_a_jour({}, 0.0, 1.0, 0.02, loin={"alice", "bob"})[0]
+        pb = b.mettre_a_jour({}, 0.0, 1.0, 0.02, loin={"alice", "bob"})[0]
+        self.assertTrue(est_loin(pa) and est_loin(pb))
+        self.assertGreater(math.dist(pa, pb), 40)
+        self.assertEqual(position_loin(" alice "), position_loin("Alice"))   # toujours le même point
 
     def test_jamais_zero(self):
         """(0,0,0) = "pas de position" pour Mumble = entendu par tous : on ne doit jamais l'envoyer."""
@@ -179,7 +188,7 @@ class TestOrientation(unittest.TestCase):
     def test_loin_remet_au_nord(self):
         o = Orientation()
         self.marcher(o, (50, 50), (0.05, 0.0), 200)
-        self.assertEqual(o.mettre_a_jour(POSITION_LOIN, 0.02), NORD)
+        self.assertEqual(o.mettre_a_jour(position_loin('Alice'), 0.02), NORD)
         self.assertEqual(o.mettre_a_jour((10.0, 0.0, 10.0), 0.02), NORD)  # réapparition : pas de saut
 
 

@@ -238,7 +238,7 @@ def main():
                         sol_grande.ajouter(minimap)
                         if sol_grande.nombre % 20 == 0:   # la zone change peu : recalculée de temps en temps
                             zone_grande = zone_carte(sol_grande)
-                        detections = detecter_cercles(minimap, charger_couleurs()[0], zone_grande)
+                        detections = detecter_cercles(minimap, None, zone_grande)   # couleurs propres à la grande carte
                     else:
                         modele.ajouter(minimap)
                         detections = detecter_joueurs(minimap, modele, *charger_couleurs())

@@ -77,6 +77,12 @@ class Piste:
 
 
 GROUPE_MAX = 7   # au-delà, attribution « le plus proche d'abord » (trop de combinaisons)
+EQUIPES = ("rouge", "cyan")   # le jaune (spike, joueur suivi) n'est pas une équipe : neutre
+
+
+def equipe(couleur) -> str:
+    """Couleur d'équipe d'une icône ("rouge", "cyan") ou "inconnue" (jaune compris)."""
+    return couleur if couleur in EQUIPES else "inconnue"
 
 
 def ecart_portraits(a, b) -> float | None:
@@ -126,8 +132,15 @@ def meilleure_attribution(paires: list) -> dict:
                     prises.add(i)
             continue
         meilleur = [(-1, 0.0), {}]   # ((nombre retrouvés, -total), choix)
+        positifs = all(c >= 0 for nom in groupe for c, _ in voisins[nom])
 
         def essayer(k, prises, total, choix):
+            # Branche inutile : même en retrouvant tous les joueurs restants, on ne fera pas mieux
+            # (sans ça : presque 1 s par capture avec 7 joueurs collés)
+            possible = len(choix) + len(groupe) - k
+            if possible < meilleur[0][0] or (positifs and possible == meilleur[0][0]
+                                              and -total <= meilleur[0][1]):
+                return
             if k == len(groupe):
                 score = (len(choix), -total)
                 if score > meilleur[0]:
@@ -164,7 +177,7 @@ class Suivi:
         for autre in [p for p in self.pistes.values() if p.nom != nom
                       and math.hypot(p.nx - detection.nx, p.ny - detection.ny) < MEME_ICONE]:
             del self.pistes[autre.nom]
-        self.pistes[nom] = Piste(nom, detection.nx, detection.ny, detection.couleur,
+        self.pistes[nom] = Piste(nom, detection.nx, detection.ny, equipe(detection.couleur),
                                  direction=getattr(detection, "direction", None),
                                  portrait=getattr(detection, "portrait", None),
                                  vu_x=detection.nx, vu_y=detection.ny)
@@ -192,8 +205,9 @@ class Suivi:
         for piste in self.pistes.values():
             px, py = piste.prevue()
             for i, d in enumerate(detections):
-                if piste.couleur not in ("inconnue", d.couleur) and d.couleur != "inconnue":
-                    continue  # un rouge ne devient pas cyan
+                if "inconnue" not in (equipe(piste.couleur), equipe(d.couleur)) \
+                        and piste.couleur != d.couleur:
+                    continue  # un rouge ne devient pas cyan (le jaune ne compte pas)
                 portrait = ecart_portraits(piste.portrait, getattr(d, "portrait", None))
                 if portrait is not None and portrait > PORTRAIT_DIFFERENT:
                     continue  # ce n'est pas son agent
@@ -321,7 +335,7 @@ class Suivi:
             piste.vx = piste.vy = 0.0   # retrouvé : sa vitesse d'avant ne veut plus rien dire
         piste.nx, piste.ny, piste.absences, piste.cache_par = d.nx, d.ny, 0, None
         piste.vu_x, piste.vu_y = d.nx, d.ny
-        if d.couleur != "inconnue":
+        if equipe(d.couleur) != "inconnue":
             piste.couleur = d.couleur
         self._regarder(piste, getattr(d, "direction", None))
 

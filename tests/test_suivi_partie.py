@@ -207,5 +207,28 @@ class TestMelangeApresContact(unittest.TestCase):
         self.assertAlmostEqual(s.pistes["A"].nx, 0.56, places=2)
 
 
+class TestPetitsCas(unittest.TestCase):
+    def test_icone_jaune_ne_change_pas_l_equipe(self):
+        # Le jaune (spike, joueur suivi) n'est pas une équipe : le joueur rouge reste rouge
+        suivi = Suivi()
+        suivi.attribuer("Alice", D(0.5, 0.5, "rouge"))
+        self.assertIn("Alice", suivi.mettre_a_jour([D(0.505, 0.5, "jaune")]))
+        self.assertEqual(suivi.pistes["Alice"].couleur, "rouge")
+        self.assertIn("Alice", suivi.mettre_a_jour([D(0.51, 0.5, "rouge")]))
+        suivi.attribuer("Bob", D(0.2, 0.2, "jaune"))
+        self.assertEqual(suivi.pistes["Bob"].couleur, "inconnue")
+
+    def test_sept_joueurs_colles_rapide(self):
+        # 7 joueurs collés et 10 icônes qui se disputent : la recherche doit rester rapide
+        suivi = Suivi()
+        for k in range(7):
+            suivi.attribuer(f"J{k}", D(0.5 + 0.011 * k, 0.5, "rouge"))
+        icones = [D(0.5 + 0.007 * k, 0.501, "rouge") for k in range(10)]
+        debut = time.perf_counter()
+        vus = suivi.mettre_a_jour(icones)
+        self.assertLess(time.perf_counter() - debut, 0.3)
+        self.assertEqual(len(vus), 7)
+
+
 if __name__ == "__main__":
     unittest.main()

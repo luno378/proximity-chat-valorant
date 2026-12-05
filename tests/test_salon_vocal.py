@@ -23,9 +23,9 @@ def port_libre():
 class Flux:
     """Lit le flux d'événements d'un joueur, message par message."""
 
-    def __init__(self, port, id_):
+    def __init__(self, port, jeton):
         self.connexion = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
-        self.connexion.request("GET", f"/flux?id={id_}")
+        self.connexion.request("GET", f"/flux?jeton={jeton}")
         self.reponse = self.connexion.getresponse()
 
     def suivant(self, type_=None):
@@ -66,7 +66,7 @@ class TestSalonVocal(unittest.TestCase):
     def entrer(self, nom):
         code, r = self.requete("POST", "/rejoindre", {"nom": nom})
         self.assertEqual(code, 200, r)
-        flux = Flux(self.salon.port, r["id"])
+        flux = Flux(self.salon.port, r["jeton"])
         self.flux.append(flux)
         return r, flux
 
@@ -88,7 +88,7 @@ class TestSalonVocal(unittest.TestCase):
         self.assertEqual(flux_a.suivant("arrivee"), {"type": "arrivee", "id": bob["id"], "nom": "Bob"})
         # Bob appelle Alice : le message passe par le serveur
         offre = {"description": {"type": "offer", "sdp": "v=0"}}
-        self.assertEqual(self.requete("POST", "/signal", {"de": bob["id"], "a": alice["id"], "donnees": offre})[0], 200)
+        self.assertEqual(self.requete("POST", "/signal", {"jeton": bob["jeton"], "a": alice["id"], "donnees": offre})[0], 200)
         self.assertEqual(flux_a.suivant("signal"), {"type": "signal", "de": bob["id"], "donnees": offre})
         # Positions pour tout le monde
         self.salon.diffuser({"Alice": (0.5, 0.25)}, {"Bob"})
@@ -115,7 +115,7 @@ class TestSalonVocal(unittest.TestCase):
     def test_depart(self):
         alice, flux_a = self.entrer("Alice")
         bob, _ = self.entrer("Bob")
-        self.requete("POST", "/quitter", {"id": bob["id"]})
+        self.requete("POST", "/quitter", {"jeton": bob["jeton"]})
         self.assertEqual(flux_a.suivant("depart"), {"type": "depart", "id": bob["id"]})
         self.assertEqual(self.salon.noms_connectes(), ["Alice"])
 
@@ -134,8 +134,8 @@ class TestSalonVocal(unittest.TestCase):
         self.assertEqual(self.requete("POST", "/rejoindre", {"nom": "  "})[0], 400)
         self.assertEqual(self.requete("POST", "/rejoindre", {"nom": "x" * 40})[0], 400)
         self.assertEqual(self.requete("POST", "/rejoindre", {"nom": "Bob"}, "text/plain")[0], 415)
-        self.assertEqual(self.requete("POST", "/signal", {"de": "faux", "a": "faux", "donnees": {}})[0], 404)
-        self.assertEqual(self.requete("GET", "/flux?id=faux")[0], 404)
+        self.assertEqual(self.requete("POST", "/signal", {"jeton": "faux", "a": "faux", "donnees": {}})[0], 404)
+        self.assertEqual(self.requete("GET", "/flux?jeton=faux")[0], 404)
 
     def test_oublie_celui_qui_n_ouvre_jamais_le_flux(self):
         code, r = self.requete("POST", "/rejoindre", {"nom": "Alice"})
@@ -188,6 +188,36 @@ if __name__ == "__main__":
 
 class TestSecurites(TestSalonVocal):
     """Lien public : code du salon, limites, navigateur figé."""
+
+    def test_jeton_secret(self):
+        _, alice = self.requete("POST", "/rejoindre", {"nom": "Alice"})
+        _, bob = self.requete("POST", "/rejoindre", {"nom": "Bob"})
+        self.assertNotEqual(alice["jeton"], alice["id"])
+        # Avec seulement l'id d'Alice (connu des autres), Bob ne peut ni parler à sa place...
+        code, _ = self.requete("POST", "/signal", {"de": alice["id"], "a": bob["id"], "donnees": {}})
+        self.assertEqual(code, 404)
+        code, _ = self.requete("POST", "/signal", {"jeton": alice["id"], "a": bob["id"], "donnees": {}})
+        self.assertEqual(code, 404)
+        # ... ni la faire partir, ni lire ses messages
+        self.requete("POST", "/quitter", {"id": alice["id"], "jeton": alice["id"]})
+        self.assertIn(alice["id"], self.salon.participants)
+        self.assertEqual(self.requete("GET", f"/flux?id={alice['id']}")[0], 404)
+        self.requete("POST", "/quitter", {"jeton": alice["jeton"]})
+        self.assertNotIn(alice["id"], self.salon.participants)
+
+    def test_corps_refuse_ne_melange_pas_les_requetes(self):
+        connexion = http.client.HTTPConnection("127.0.0.1", self.salon.port, timeout=3)
+        connexion.request("POST", "/rejoindre", b'{"nom": "Alice"}', {"Content-Type": "text/plain"})
+        reponse = connexion.getresponse()
+        self.assertEqual(reponse.status, 415)
+        reponse.read()
+        connexion.request("GET", "/noms")
+        self.assertEqual(connexion.getresponse().status, 200)
+        connexion.close()
+        connexion = http.client.HTTPConnection("127.0.0.1", self.salon.port, timeout=3)
+        connexion.request("POST", "/rejoindre", b"[" * 70000, {"Content-Type": "application/json"})
+        self.assertEqual(connexion.getresponse().status, 413)   # trop gros
+        connexion.close()
 
     def test_code_du_salon(self):
         self.salon.fermer()

@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Chasse aux bugs : salon, panneau, suivi
+  time="5 décembre 2026"
+
+  Chaque joueur du salon a maintenant un jeton secret : impossible de parler ou de partir à la place d'un autre. Le panneau refuse les pages web piégées (faux nom de site) et les requêtes mal formées ne bloquent plus rien. Si le micro est refusé au premier essai, le deuxième essai marche. Les joueurs « loin » ne s'entendent plus entre eux dans Mumble. Le jaune (spike) ne change plus l'équipe d'un joueur, et l'attribution avec 7 joueurs collés passe de ~0,8 s à quelques millisecondes. Curseurs de portée du panneau jusqu'à 60 m. 198 tests.
+
 - Code du salon dans le panneau
   time="5 décembre 2026"
 

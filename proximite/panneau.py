@@ -16,6 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cv2
 
+from .http_outils import hote_local, lire_json
+
 PORT_PANNEAU = 8080
 
 
@@ -28,8 +30,19 @@ class Panneau:
         panneau = self
 
         class Requetes(BaseHTTPRequestHandler):
+            timeout = 30   # connexion muette 30 s : fermée
+
             def log_message(self, *args):  # pas de ligne dans la console à chaque requête
                 pass
+
+            def _adresse_ok(self) -> bool:
+                """Refuse les pages web piégées qui visent le panneau via un faux nom de site."""
+                if hote_local(self.headers.get("Host")):
+                    return True
+                self.close_connection = True
+                self._repondre(403, b"adresse refusee : ouvre le panneau avec son adresse IP ou localhost",
+                               "text/plain; charset=utf-8")
+                return False
 
             def _repondre(self, code, contenu: bytes, type_contenu: str):
                 self.send_response(code)
@@ -44,6 +57,8 @@ class Panneau:
                                "application/json; charset=utf-8")
 
             def do_GET(self):
+                if not self._adresse_ok():
+                    return
                 chemin = self.path.split("?")[0]
                 if chemin == "/":
                     self._repondre(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
@@ -63,18 +78,14 @@ class Panneau:
                     self._repondre(404, b"introuvable", "text/plain; charset=utf-8")
 
             def do_POST(self):
+                # Corps lu en entier avant tout refus (sinon deux requêtes se mélangent)
+                code, commande = lire_json(self, 10000)
+                if not self._adresse_ok():
+                    return
                 if self.path != "/commande":
                     return self._repondre(404, b"introuvable", "text/plain; charset=utf-8")
-                # Bloque les requêtes envoyées par d'autres sites web ouverts dans le navigateur
-                if "application/json" not in self.headers.get("Content-Type", ""):
-                    return self._json(415, {"erreur": "JSON attendu"})
-                try:
-                    longueur = max(0, min(int(self.headers.get("Content-Length", 0)), 10000))
-                    commande = json.loads(self.rfile.read(longueur))
-                    if not isinstance(commande, dict):
-                        raise ValueError
-                except (ValueError, TypeError):
-                    return self._json(400, {"erreur": "commande illisible"})
+                if commande is None:   # pas du JSON (formulaire d'un autre site...), trop gros...
+                    return self._json(code, {"erreur": "commande illisible"})
                 erreur = panneau.controle.envoyer(commande)
                 self._json(400 if erreur else 200, {"erreur": erreur} if erreur else {"ok": True})
 
@@ -239,11 +250,11 @@ PAGE = r"""<!doctype html>
       <h2>Son de proximité</h2>
       <div class="reglage">
         <label for="portee">Portée (plus rien au-delà) <b id="v-portee"></b></label>
-        <input id="portee" type="range" min="1" max="40" step="0.5">
+        <input id="portee" type="range" min="1" max="60" step="0.5">
       </div>
       <div class="reglage">
         <label for="plein">Plein volume jusqu'à <b id="v-plein"></b></label>
-        <input id="plein" type="range" min="0" max="39.5" step="0.5">
+        <input id="plein" type="range" min="0" max="59.5" step="0.5">
       </div>
       <div class="reglage">
         <label>Comment le son baisse</label>
@@ -378,6 +389,7 @@ function afficher(etat) {
       clearTimeout(effacement); effacement = setTimeout(() => $("message").textContent = "", 6000);
     }
   });
+  if (choisi !== null && !(etat.liste || []).some((j) => j.nom === choisi)) choisi = null;   // supprimé
   if (choisi === null && etat.liste && etat.liste.length) {
     const aPlacer = etat.liste.find((j) => !j.place); choisi = (aPlacer || etat.liste[0]).nom;
   }

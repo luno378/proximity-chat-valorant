@@ -37,6 +37,8 @@ import time
 import urllib.parse
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .http_outils import lire_json
 from pathlib import Path
 
 from proximite.mumble_link import TAILLE_CARTE_M
@@ -49,6 +51,7 @@ PING = 15.0              # un commentaire toutes les 15 s garde le flux ouvert (
 # Sécurités : le lien est public (Internet), et un navigateur peut se figer (veille, onglet gelé)
 FILE_MAX = 400           # messages en attente pour un joueur ; au-delà il est déconnecté (il se reconnecte seul)
 POSITIONS_RETARD = 20    # s'il a déjà 20 messages en retard, on saute les positions (les suivantes les remplacent)
+CORPS_MAX = 65536        # taille max d'un message (octets)
 ENVOI_MAX = 20.0         # secondes pour envoyer un message à un navigateur, sinon on coupe
 GRACE_AJOUT = 5.0        # secondes laissées au panneau pour ajouter un nouveau venu avant de vérifier
 ARRIVEES_PAR_MINUTE = 40 # au-delà, « réessaie dans un moment » (quelqu'un qui recharge en boucle)
@@ -62,6 +65,9 @@ class Participant:
     file: queue.Queue = field(default_factory=lambda: queue.Queue(FILE_MAX))
     depuis: float = field(default_factory=time.monotonic)
     flux_ouvert: bool = False
+    # Secret connu seulement de ce navigateur : sans lui, impossible de parler ou de partir
+    # à sa place (l'id, lui, est montré aux autres joueurs)
+    jeton: str = field(default_factory=lambda: secrets.token_urlsafe(18))
 
 
 class SalonVocal:
@@ -75,7 +81,9 @@ class SalonVocal:
             controle.definir_code(code)
         self.taille_carte = taille_carte
         if (distance_min, distance_max) != (2.0, 6.0):   # --min / --max du simulateur
-            controle.regler_son({"plein": distance_min, "portee": distance_max})
+            erreur = controle.regler_son({"plein": distance_min, "portee": distance_max})
+            if erreur:
+                print(f"Réglage du son refusé : {erreur}")
         self.participants: dict[str, Participant] = {}
         self.verrou = threading.Lock()
         self.dernier: dict = {"type": "positions", "positions": {}, "loin": []}
@@ -84,6 +92,7 @@ class SalonVocal:
 
         class Requetes(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            timeout = 30   # connexion muette 30 s : fermée (le flux règle son propre délai)
 
             def log_message(self, *args):
                 pass
@@ -111,20 +120,14 @@ class SalonVocal:
                     self._json(200, {"noms": salon.controle.instantane()["joueurs"]})
                 elif chemin == "/flux":
                     parametres = dict(p.partition("=")[::2] for p in requete.split("&") if p)
-                    salon._flux(self, parametres.get("id", ""))
+                    salon._flux(self, salon.id_du_jeton(urllib.parse.unquote_plus(parametres.get("jeton", ""))))
                 else:
                     self._repondre(404, b"introuvable", "text/plain; charset=utf-8")
 
             def do_POST(self):
-                if "application/json" not in self.headers.get("Content-Type", ""):
-                    return self._json(415, {"erreur": "JSON attendu"})
-                try:
-                    longueur = max(0, min(int(self.headers.get("Content-Length", 0)), 65536))
-                    message = json.loads(self.rfile.read(longueur))
-                    if not isinstance(message, dict):
-                        raise ValueError
-                except (ValueError, TypeError):
-                    return self._json(400, {"erreur": "message illisible"})
+                code, message = lire_json(self, CORPS_MAX)
+                if message is None:
+                    return self._json(code, {"erreur": "message illisible ou trop gros"})
                 if self.path == "/rejoindre":
                     if salon.code_bon(message.get("code")):
                         code, reponse = salon.rejoindre(message.get("nom"))
@@ -132,10 +135,12 @@ class SalonVocal:
                         code, reponse = 403, {"erreur": "code du salon faux ou manquant (demande le lien à l'organisateur)",
                                               "code": True}
                 elif self.path == "/signal":
-                    code, reponse = salon.relayer(message.get("de"), message.get("a"),
-                                                  message.get("donnees"))
+                    code, reponse = salon.relayer(salon.id_du_jeton(message.get("jeton")),
+                                                  message.get("a"), message.get("donnees"))
                 elif self.path == "/quitter":
-                    salon.retirer(str(message.get("id", "")))
+                    id_ = salon.id_du_jeton(message.get("jeton"))
+                    if id_:
+                        salon.retirer(id_)
                     code, reponse = 200, {"ok": True}
                 else:
                     code, reponse = 404, {"erreur": "introuvable"}
@@ -198,7 +203,18 @@ class SalonVocal:
             self.participants[nouveau.id] = nouveau
             self._mettre(nouveau, self.dernier)
         print(f"Salon vocal : {nom} arrive ({len(autres) + 1} dans le salon)")
-        return 200, {"id": nouveau.id, "nom": nom, "pairs": autres, "reglages": self.reglages()}
+        return 200, {"id": nouveau.id, "jeton": nouveau.jeton, "nom": nom, "pairs": autres,
+                     "reglages": self.reglages()}
+
+    def id_du_jeton(self, jeton) -> str | None:
+        """Id du joueur qui possède ce jeton secret (None si personne)."""
+        if not isinstance(jeton, str) or not jeton:
+            return None
+        with self.verrou:
+            for p in self.participants.values():
+                if secrets.compare_digest(p.jeton.encode(), jeton.encode()):
+                    return p.id
+        return None
 
     def relayer(self, de, a, donnees) -> tuple[int, dict]:
         if not isinstance(donnees, dict):
@@ -251,9 +267,9 @@ class SalonVocal:
                 except queue.Empty:
                     pass
 
-    def _flux(self, requete: BaseHTTPRequestHandler, id_: str) -> None:
+    def _flux(self, requete: BaseHTTPRequestHandler, id_: str | None) -> None:
         with self.verrou:
-            participant = self.participants.get(id_)
+            participant = self.participants.get(id_) if id_ else None
             if participant:
                 participant.flux_ouvert = True
         if participant is None:
@@ -586,7 +602,7 @@ async function poster(chemin, donnees) {
   return j;
 }
 function signaler(a, donnees) {   // dans l'ordre : l'offre arrive avant les candidats
-  envois = envois.then(() => poster("signal", {de: moi.id, a, donnees}).catch(() => {}));
+  envois = envois.then(() => poster("signal", {jeton: moi.jeton, a, donnees}).catch(() => {}));
 }
 
 // --- accueil ---------------------------------------------------------------------------------
@@ -669,9 +685,9 @@ $("entrer").onclick = async () => {
     }
   } catch (e) {}
   $("entrer").disabled = true; $("erreur").textContent = "";
-  if (ctx) {   // 2e essai (salon plein, erreur réseau...) : le micro est déjà prêt
+  if (micro) {   // 2e essai (salon plein, erreur réseau...) : le micro est déjà prêt
     try { await entrer(nom); } catch (e) { $("erreur").textContent = e.message; $("entrer").disabled = false; return; }
-    $("accueil").hidden = true; $("salon").hidden = false; return;
+    $("accueil").hidden = true; $("salon").hidden = false; listerAppareils(); return;
   }
   try {
     ctx = new AudioContext();
@@ -683,6 +699,8 @@ $("entrer").onclick = async () => {
       micro = await navigator.mediaDevices.getUserMedia(contraintes(cfg.micro));
     }
   } catch (e) {
+    if (ctx) { ctx.close().catch(() => {}); ctx = null; }   // on repartira de zéro au prochain essai
+    micro = null;
     $("erreur").textContent = "Micro refusé ou introuvable. Autorise le micro (icône à gauche de l'adresse), puis réessaie.";
     $("entrer").disabled = false; return;
   }
@@ -853,10 +871,10 @@ async function entrer(nom) {
     throw e;
   }
   if ($("code").value) localStorage.setItem("code-salon", $("code").value.trim());
-  moi = {id: r.id, nom: r.nom}; reglages = r.reglages;
-  flux = new EventSource("flux?id=" + encodeURIComponent(r.id));
-  flux.onmessage = (e) => recevoir(JSON.parse(e.data));
-  flux.onerror = () => reconnecter();
+  moi = {id: r.id, nom: r.nom, jeton: r.jeton}; reglages = r.reglages;
+  const f = flux = new EventSource("flux?jeton=" + encodeURIComponent(r.jeton));
+  f.onmessage = (e) => { if (f === flux) recevoir(JSON.parse(e.data)); };   // ignore un ancien flux
+  f.onerror = () => { if (f === flux) reconnecter(); };
   etat("attente", "Connecté au salon en tant que " + r.nom);
   for (const p of r.pairs) creerPair(p.id, p.nom, true);
 }
@@ -869,7 +887,13 @@ function reconnecter() {   // coupure (Wi-Fi, veille...) : on repart de zéro, m
   etat("ko", "Connexion perdue, nouvelle tentative…");
   reconnexion = setTimeout(async () => {
     reconnexion = null;
-    try { await entrer(moi.nom); } catch (e) { reconnecter(); }
+    try { await entrer(moi.nom); }
+    catch (e) {
+      if (/code du salon/.test(e.message)) {   // code changé par l'organisateur : inutile d'insister
+        moi = null; etat("ko", "Le code du salon a changé : écris le nouveau code puis clique sur Rejoindre.");
+        $("entrer").disabled = false;
+      } else reconnecter();
+    }
   }, 2000);
 }
 
@@ -886,7 +910,7 @@ function recevoir(m) {
   else if (m.type === "signal") surSignal(m.de, m.donnees);
   else if (m.type === "exclu") {
     moi = null; flux.close(); for (const id of [...pairs.keys()]) fermerPair(id);
-    etat("ko", "L'organisateur t'a retiré du salon. Recharge la page pour revenir (s'il te le permet).");
+    etat("ko", "Tu n'es plus dans la liste des joueurs (retiré par l'organisateur, ou liste pleine). Recharge la page pour revenir.");
   }
   else if (m.type === "remplace") {
     moi = null; flux.close(); for (const id of [...pairs.keys()]) fermerPair(id);
@@ -914,7 +938,7 @@ function creerPair(id, nom, initiateur, neuf = false) {
     if (p.audio) return;
     p.audio = new Audio(); p.audio.muted = true; p.audio.srcObject = flot;   // sinon Chrome reste muet
     p.audio.play().catch(() => {});
-    ctx.createMediaStreamSource(flot).connect(perso);
+    p.source = ctx.createMediaStreamSource(flot); p.source.connect(perso);
   };
   pc.onicecandidate = (e) => { if (e.candidate) signaler(id, {candidat: e.candidate}); };
   pc.onconnectionstatechange = () => {
@@ -960,7 +984,9 @@ function fermerPair(id) {
   const p = pairs.get(id);
   if (!p) return;
   p.pc.close(); p.perso.disconnect(); p.proxi.disconnect(); p.direct.disconnect();
-  if (p.audio) p.audio.srcObject = null;
+  if (p.source) p.source.disconnect();
+  if (p.audio) { p.audio.pause(); p.audio.srcObject = null; }
+  avantStats.delete(id);
   if (p.ligne) p.ligne.remove();
   pairs.delete(id); afficherListe(); reglerTousDebits();
 }
@@ -1160,7 +1186,7 @@ function dessiner() {
   requestAnimationFrame(dessiner);
 }
 
-addEventListener("pagehide", () => { if (moi) navigator.sendBeacon("quitter", new Blob([JSON.stringify({id: moi.id})], {type: "application/json"})); });
+addEventListener("pagehide", () => { if (moi) navigator.sendBeacon("quitter", new Blob([JSON.stringify({jeton: moi.jeton})], {type: "application/json"})); });
 
 chargerNoms();
 </script>

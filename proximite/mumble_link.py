@@ -26,6 +26,22 @@ TAILLE_CARTE_M = 120.0
 # On ne met PAS (0, 0, 0) : pour Mumble ça veut dire "pas de position", et le joueur
 # serait alors entendu par tout le monde à plein volume.
 POSITION_LOIN = (0.0, -10000.0, 0.0)
+# Mais pas le MÊME point pour tout le monde : deux joueurs « loin » au même endroit
+# s'entendraient à plein volume (morts entre eux, mode Silence). Chacun a son point,
+# à plus de 50 m des autres.
+ESPACEMENT_LOIN = 50.0
+
+
+def position_loin(nom: str) -> tuple[float, float, float]:
+    """Point « loin de tout » propre à ce joueur (toujours le même pour un nom donné)."""
+    import zlib
+    from proximite.reseau import nom_normalise
+    k = zlib.crc32(nom_normalise(nom).encode("utf-8")) % 10000
+    return (k * ESPACEMENT_LOIN, POSITION_LOIN[1], 0.0)
+
+
+def est_loin(position) -> bool:
+    return position is not None and position[1] <= POSITION_LOIN[1] / 2
 
 
 class LinkedMem(ctypes.Structure):

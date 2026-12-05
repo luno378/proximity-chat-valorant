@@ -372,9 +372,40 @@ class TestPanneauWeb(unittest.TestCase):
 
     def test_longueur_negative_ne_bloque_pas(self):
         with socket.create_connection(("127.0.0.1", self.panneau.port), timeout=3) as s:
-            s.sendall(b"POST /commande HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+            s.sendall(b"POST /commande HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
                       b"Content-Length: -1\r\n\r\n")   # -1 = "lire jusqu'à la fin" : bloquait
-            self.assertIn(b" 400 ", s.recv(200))   # répond tout de suite au lieu d'attendre
+            self.assertIn(b" 413 ", s.recv(200))   # répond tout de suite au lieu d'attendre
+
+    def test_faux_nom_de_site_refuse(self):
+        # Une page web piégée qui fait pointer son nom vers 127.0.0.1 (DNS rebinding)
+        for methode in ("GET", "POST"):
+            connexion = http.client.HTTPConnection("127.0.0.1", self.panneau.port, timeout=5)
+            connexion.putrequest(methode, "/etat", skip_host=True)
+            connexion.putheader("Host", "site-piege.com:8080")
+            connexion.putheader("Content-Length", "0")
+            connexion.endheaders()
+            self.assertEqual(connexion.getresponse().status, 403)
+            connexion.close()
+        self.assertEqual(self.requete("GET", "/etat")[0], 200)   # 127.0.0.1 : accepté
+
+    def test_type_exact_et_corps_toujours_lu(self):
+        # "text/plain; x=application/json" passait le contrôle ; et le corps refusé non lu
+        # était pris pour une 2e requête sur la même connexion
+        connexion = http.client.HTTPConnection("127.0.0.1", self.panneau.port, timeout=5)
+        corps = json.dumps({"action": "mode", "mode": "tous"}).encode()
+        connexion.request("POST", "/commande", corps, {"Content-Type": "text/plain; x=application/json"})
+        reponse = connexion.getresponse()
+        self.assertEqual(reponse.status, 415)
+        reponse.read()
+        connexion.request("GET", "/etat")   # même connexion : doit répondre normalement
+        self.assertEqual(connexion.getresponse().status, 200)
+        connexion.close()
+
+    def test_json_piege(self):
+        code, _, _ = self.requete("POST", "/commande", b"[" * 6000 + b"]" * 6000)
+        self.assertEqual(code, 413)   # trop gros
+        code, _, _ = self.requete("POST", "/commande", b"[" * 4000)
+        self.assertEqual(code, 400)   # illisible, sans planter le serveur
 
     def test_accessible_seulement_depuis_ce_pc(self):
         self.assertEqual(self.panneau.serveur.server_address[0], "127.0.0.1")

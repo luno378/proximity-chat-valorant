@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import proximite.config as config  # noqa: E402
 from joueur import PositionJoueur  # noqa: E402
 from proximite.detection import ModeleSol  # noqa: E402
-from proximite.mumble_link import POSITION_LOIN  # noqa: E402
+from proximite.mumble_link import POSITION_LOIN, est_loin  # noqa: E402
 from proximite.reseau import ClientPositions, ServeurPositions, nom_normalise  # noqa: E402
 from proximite.suivi import Suivi  # noqa: E402
 from proximite.voix import Lissage  # noqa: E402
@@ -167,7 +167,7 @@ class TestNomsEtSuivi(unittest.TestCase):
         p = PositionJoueur("Alice")
         p.mettre_a_jour({"Alice": (0.5, 0.5)}, 0.0, 1.0, 0.02)
         pos, etat = p.mettre_a_jour({"Alice": (0.5, 0.5)}, 0.0, 1.1, 0.02, loin={"alice"})
-        self.assertEqual(pos, POSITION_LOIN)
+        self.assertTrue(est_loin(pos))
         self.assertIn("écart", etat)
         # De retour dans la partie : position directe, sans glisser depuis "loin"
         pos, _ = p.mettre_a_jour({"Alice": (0.25, 0.5)}, 0.0, 1.2, 0.02)

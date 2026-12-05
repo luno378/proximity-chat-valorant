@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 
-from proximite.mumble_link import POSITION_LOIN, TAILLE_CARTE_M, MumbleLink, vers_metres
+from proximite.mumble_link import TAILLE_CARTE_M, MumbleLink, est_loin, position_loin, vers_metres
 from proximite.reglages_mumble import adresse_mumble, charger_joueur, trouver_mumble
 from proximite.reseau import PORT_DEFAUT, ClientPositions, nom_normalise
 
@@ -84,6 +84,7 @@ class PositionJoueur:
     def __init__(self, nom: str, taille_carte: float = TAILLE_CARTE_M,
                  delai_absence: float = DELAI_ABSENCE, vitesse: float = VITESSE_LISSAGE):
         self.nom, self.taille = nom_normalise(nom), taille_carte
+        self.loin = position_loin(nom)   # son point « loin de tout », différent des autres joueurs
         self.delai_absence, self.vitesse = delai_absence, vitesse
         self.actuelle = None        # position lissée, en mètres (None = pas encore vue)
         self.vue_a = None           # dernier instant où on a eu notre position
@@ -92,13 +93,13 @@ class PositionJoueur:
                       loin=()):
         """Renvoie la position (mètres) à donner à Mumble, et un petit état lisible."""
         if age_message < self.delai_absence and self.nom in {nom_normalise(n) for n in loin}:
-            self.actuelle, self.vue_a = POSITION_LOIN, None
-            return POSITION_LOIN, "mis à l'écart par l'observateur (mort / silence)"
+            self.actuelle, self.vue_a = self.loin, None
+            return self.loin, "mis à l'écart par l'observateur (mort / silence)"
         positions = {nom_normalise(nom): p for nom, p in positions.items()}
         if self.nom in positions and age_message < self.delai_absence:
             cible = vers_metres(*positions[self.nom], self.taille)
             self.vue_a = maintenant - age_message
-            if self.actuelle is None or self.actuelle == POSITION_LOIN:
+            if self.actuelle is None or est_loin(self.actuelle):
                 self.actuelle = cible  # première fois (ou retour) : on saute directement
             else:
                 # Rattrapage exponentiel : indépendant de la fréquence d'appel
@@ -108,8 +109,8 @@ class PositionJoueur:
         if self.vue_a is not None and maintenant - self.vue_a < self.delai_absence \
                 and self.actuelle is not None:
             return self.actuelle, "perdu (garde la dernière position)"
-        self.actuelle = POSITION_LOIN
-        return POSITION_LOIN, "absent (loin de tout)"
+        self.actuelle = self.loin
+        return self.loin, "absent (loin de tout)"
 
 
 class Orientation:
@@ -127,7 +128,7 @@ class Orientation:
         self.devant = NORD       # direction donnée à Mumble (tourne doucement vers la cible)
 
     def mettre_a_jour(self, position, dt: float):
-        if position == POSITION_LOIN:
+        if est_loin(position):
             self.repere, self.cible, self.devant = None, NORD, NORD
             return NORD
         if self.repere is None:
@@ -207,7 +208,7 @@ def main():
             etat_complet = f"{'connecté' if client.connecte else 'NON connecté'} - {etat}"
             if etat_complet != dernier_etat or maintenant - dernier_affichage > 10:
                 x, _, z = position
-                coords = "" if position == POSITION_LOIN else f" x={x:.1f} m, z={z:.1f} m"
+                coords = "" if est_loin(position) else f" x={x:.1f} m, z={z:.1f} m"
                 print(f"[{time.strftime('%H:%M:%S')}] {etat_complet}{coords}")
                 dernier_affichage, dernier_etat = maintenant, etat_complet
             time.sleep(max(0.0, periode - (time.monotonic() - maintenant)))

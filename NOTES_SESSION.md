@@ -459,3 +459,17 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   dont le nom n'est plus dans le panneau depuis GRACE_AJOUT = 5 s (le temps que l'ajout passe).
   Piège : time.monotonic() avance par ~16 ms sous Windows -> comparer avec >=.
 - Code actuel transféré dans config/salon.json ; --code retiré des scripts de lancement. **190 tests**.
+
+## Chasse aux bugs (5 décembre 2026)
+
+- Salon : Participant.jeton (secret, renvoyé seulement à /rejoindre) ; /flux?jeton=, /signal et
+  /quitter {jeton} -> id_du_jeton(). L'id reste public (arrivee/depart).
+- http_outils.lire_json : corps toujours lu (sinon désynchro keep-alive), Content-Length < 0 ou
+  > max -> 413 + fermeture, Transfer-Encoding -> 411, type exact application/json, RecursionError.
+  hote_local : le panneau refuse un Host qui n'est ni localhost ni une IP (DNS rebinding). timeout 30.
+- Page : relance micro (ctx fermé si getUserMedia refusé, 2e essai sur `micro`), vieux EventSource
+  ignoré, code changé pendant la reconnexion -> arrêt, fermerPair déconnecte la source + avantStats.
+- Controle.traiter ignore etat/attribuer d'un joueur supprimé. Mumble : position_loin(nom) unique
+  par joueur (crc32), est_loin(y <= -5000).
+- Suivi : equipe() (jaune = neutre), élagage de meilleure_attribution (7 joueurs/10 icônes : 7 ms).
+  Grande carte : detecter_cercles sans les couleurs de la petite minimap. **198 tests**.

@@ -192,6 +192,10 @@ class Controle:
                 return messages
             action = commande["action"]
             with self.verrou:
+                if action in ("etat", "attribuer") and self._vrai_nom(commande.get("nom")) is None:
+                    # Supprimé entre le clic et maintenant (✕, autre onglet) : on ignore
+                    messages.append(f"{commande.get('nom')} : joueur supprimé entre-temps, commande ignorée")
+                    continue
                 if action == "mode":
                     self.mode = commande["valeur"]
                     messages.append(f"Mode : {self.mode}")
