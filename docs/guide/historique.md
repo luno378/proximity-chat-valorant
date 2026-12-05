@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Rôles secrets avec roue, et la Voyante
+  time="5 décembre 2026" type=important
+
+  Dans le panneau, bloc **Rôles secrets** : colle la liste des rôles (Infect Père des Loups, Loup-Garou, Voyante, Assassin, les autres Villageois), appuie sur **Go**. Chaque joueur voit une roue qui s'arrête sur son rôle ; l'organisateur ne voit pas qui a quoi. La **Voyante** peut découvrir le rôle d'un joueur toutes les 5 minutes. Révéler à tous en fin de partie. 219 tests.
+
 - Relais pour la 4G, objets posés ignorés
   time="5 décembre 2026" type=important
 

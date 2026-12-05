@@ -45,6 +45,45 @@ SON_DEFAUT = {
 CODE_FORME = re.compile(r"[A-Za-z0-9_-]{4,32}")   # code du salon : lettres, chiffres, - et _
 JOUEURS_MAX = 24             # sécurité : le lien du salon est public, on ne laisse pas remplir la liste
 PORTEE_MAX = 60.0            # la carte fait ~120 m : au-delà, autant passer en mode "tous"
+ROLE_LONGUEUR = 40           # rôles secrets : nom d'un rôle, 40 caractères au plus
+ROLES_TEXTE_MAX = 2000
+_ROLE_FOIS_APRES = re.compile(r"^(.*?)\s*[x×*]\s*(\d+)$", re.IGNORECASE)   # « Imposteur x2 »
+_ROLE_FOIS_AVANT = re.compile(r"^(\d+)\s*[x×*]?\s+(.+)$", re.IGNORECASE)   # « 2 Imposteur »
+
+
+def lire_roles(texte, autres, nombre: int) -> tuple[list | None, str | None]:
+    """Texte collé dans le panneau -> liste de rôles (un par joueur), ou (None, erreur).
+
+    Un rôle par ligne, « Imposteur x2 » ou « 2 Imposteur » pour plusieurs. Les joueurs en trop
+    reçoivent le rôle « autres » (par exemple Innocent).
+    """
+    if not isinstance(texte, str) or not isinstance(autres, str) or len(texte) > ROLES_TEXTE_MAX:
+        return None, "liste de rôles illisible"
+    autres = " ".join(autres.split())
+    if nombre <= 0:
+        return None, "aucun joueur dans la liste du panneau"
+    roles = []
+    for ligne in texte.splitlines():
+        ligne = " ".join(ligne.split())
+        if not ligne:
+            continue
+        fois = 1
+        if m := _ROLE_FOIS_APRES.match(ligne):
+            ligne, fois = m.group(1).strip(), int(m.group(2))
+        elif m := _ROLE_FOIS_AVANT.match(ligne):
+            fois, ligne = int(m.group(1)), m.group(2).strip()
+        if not ligne or len(ligne) > ROLE_LONGUEUR or not 1 <= fois <= JOUEURS_MAX:
+            return None, f"rôle « {ligne[:20]} » : 1 à {ROLE_LONGUEUR} caractères, 1 à {JOUEURS_MAX} fois"
+        roles += [ligne] * fois
+    if len(autres) > ROLE_LONGUEUR:
+        return None, f"rôle des autres : {ROLE_LONGUEUR} caractères au plus"
+    if len(roles) > nombre:
+        return None, f"{len(roles)} rôles pour {nombre} joueur(s) : enlève des rôles ou ajoute des joueurs"
+    if len(roles) < nombre:
+        if not autres:
+            return None, f"il manque {nombre - len(roles)} rôle(s) : remplis « les autres sont »"
+        roles += [autres] * (nombre - len(roles))
+    return roles, None
 
 
 def verifier_son(changements: dict, actuel: dict) -> tuple[dict | None, str | None]:
@@ -98,6 +137,12 @@ class Controle:
         self.lien_salon: str | None = None # lien du salon, sans le code (donné par ouvrir_salon)
         self.fichier_salon = fichier_salon
         self._charger_salon()
+        # Rôles secrets : tirés au hasard, jamais montrés dans le panneau (sauf si on les révèle)
+        self._roles: dict[str, str] = {}
+        self._tirage = None            # identifiant du dernier tirage (None = pas de rôles)
+        self._composition: dict = {}   # {rôle: combien} : public (pas qui a quoi)
+        self._reveles = False
+        self._ecouteurs_roles: list = []
         for nom in joueurs:
             self._ajouter(nom)
 
@@ -140,6 +185,8 @@ class Controle:
                 _, erreur = verifier_son(commande, self.son)
             if erreur:
                 return erreur
+        elif action == "roles":
+            return self._roles_maintenant(commande)   # tout de suite : pas besoin de la carte
         else:
             return "action inconnue"
         self.commandes.put(dict(commande))
@@ -148,7 +195,58 @@ class Controle:
     def instantane(self) -> dict:
         with self.verrou:
             return {"mode": self.mode, "joueurs": list(self.joueurs), "etats": dict(self.etats),
-                    "son": dict(self.son), "code": self.code, "lien_salon": self.lien_salon}
+                    "son": dict(self.son), "code": self.code, "lien_salon": self.lien_salon,
+                    "roles": self._roles_public()}
+
+    # --- rôles secrets ------------------------------------------------------------------
+
+    def _roles_public(self) -> dict:
+        """Ce que tout le monde peut savoir (verrou pris) : la composition, pas qui a quoi."""
+        return {"tirage": self._tirage, "nombre": len(self._roles), "composition": dict(self._composition),
+                "joueurs": list(self._roles), "reveles": dict(self._roles) if self._reveles else None}
+
+    def role_de(self, nom) -> str | None:
+        """Le rôle secret d'un joueur (pour SA page seulement)."""
+        with self.verrou:
+            vrai = self._vrai_nom(nom)
+            return self._roles.get(vrai) if vrai else None
+
+    def roles_public(self) -> dict:
+        with self.verrou:
+            return self._roles_public()
+
+    def ecouter_roles(self, fonction) -> None:
+        """fonction() est appelée après chaque tirage, révélation ou effacement (salon vocal)."""
+        self._ecouteurs_roles.append(fonction)
+
+    def _roles_maintenant(self, commande: dict) -> str | None:
+        valeur = commande.get("valeur")
+        with self.verrou:
+            if valeur == "tirer":
+                roles, erreur = lire_roles(commande.get("liste", ""), commande.get("autres", ""),
+                                           len(self.joueurs))
+                if erreur:
+                    return erreur
+                secrets.SystemRandom().shuffle(roles)
+                self._roles = dict(zip(self.joueurs, roles))
+                # Composition dans l'ordre alphabétique : l'ordre du tirage dirait qui a quoi
+                self._composition = {role: roles.count(role) for role in sorted(set(roles))}
+                self._tirage = secrets.token_hex(4)
+                self._reveles = False
+            elif valeur == "reveler":
+                if not self._roles:
+                    return "pas de rôles à révéler"
+                self._reveles = True
+            elif valeur == "effacer":
+                self._roles, self._composition, self._tirage, self._reveles = {}, {}, None, False
+            else:
+                return "valeur inconnue (tirer, reveler ou effacer)"
+        for fonction in list(self._ecouteurs_roles):
+            try:
+                fonction()
+            except Exception as erreur:   # le salon ne doit pas casser le panneau
+                print(f"Rôles : erreur d'envoi ({erreur})")
+        return None
 
     def definir_code(self, code: str | None) -> None:
         """Change le code du salon tout de suite (--code au démarrage). None = ouvert à tous."""
@@ -234,6 +332,7 @@ class Controle:
                         continue   # déjà supprimé (double clic)
                     self.joueurs.remove(nom)
                     self.etats.pop(nom, None)
+                    self._roles.pop(nom, None)
                     if suivi is not None:
                         suivi.retirer(nom)
                     if supprimer_libre:

@@ -25,6 +25,8 @@ Ta voix va **directement** de ton navigateur à celui des autres joueurs, chiffr
 | **Position sur la carte** (x, y), vivant / mort | lue sur l'écran de l'observateur | régler le volume selon la distance | navigateurs des joueurs du salon | mémoire vive, rien d'écrit |
 | **Adresse IP** | ta connexion | indispensable pour que les voix passent | voir [Adresse IP](#adresse-ip) | pas enregistrée par le programme |
 
+| **Rôle secret** (si l'organisateur en distribue) | tiré au hasard par le programme | jeux à rôles (loup-garou…) | **ta page seulement** ; personne d'autre, ni le panneau ni la console de l'organisateur (sauf « Révéler à tous » en fin de partie) | mémoire vive, effacé à l'arrêt |
+
 **Rien d'autre** : pas de compte, pas d'e-mail, pas de mot de passe, pas de compte Riot, pas de publicité, pas de statistiques, pas de traceur, pas de cookies publicitaires.
 
 ## Ce qui n'est jamais fait

@@ -39,6 +39,12 @@ permalink: /guide/installation/joueur/
 - dans **Joueurs**, chaque nom a une pastille **verte**.
 :::
 
+## Ton rôle secret
+
+Si l'organisateur distribue des rôles (loup-garou…), une **roue** apparaît en haut de ta page et s'arrête sur **ton** rôle. Personne d'autre ne le voit, pas même l'organisateur. **🙈 Cacher mon rôle** le floute (pratique si tu partages ton écran ou si tu streames).
+
+Si tu es **Voyante** : clique sur le nom d'un joueur pour découvrir son rôle, une fois toutes les 5 minutes. Tes découvertes restent affichées sous les boutons.
+
 ## Tes réglages
 
 Tout se règle sur la page, et ton navigateur s'en souvient pour la prochaine fois.

@@ -197,6 +197,12 @@ PAGE = r"""<!doctype html>
           border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
   #alertes { margin-top: 10px; font-size: 13px; color: var(--alerte); }
   #message { min-height: 1.4em; font-size: 13px; color: var(--doux); margin-top: 8px; }
+  #roles-liste { width: 100%; min-height: 96px; resize: vertical; font: inherit; padding: 8px; border-radius: 8px;
+                 border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
+  .roles-ligne { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
+  #roles-go { width: 100%; margin-top: 10px; padding: 10px; font-weight: 700; }
+  #roles-etat { margin-top: 8px; font-size: 13px; }
+  #roles-erreur { color: var(--alerte); font-size: 13px; min-height: 1em; margin-top: 6px; }
   .colonne { display: flex; flex-direction: column; gap: 16px; }
   .mumble-absent { color: var(--alerte); font-weight: 600; }
   .reglage { margin-top: 10px; }
@@ -237,6 +243,20 @@ PAGE = r"""<!doctype html>
         <button id="code-choisir" title="Choisir toi-même le code">Choisir…</button>
       </div>
       <button id="code-retirer" class="petit lien-bouton">Enlever le code (salon ouvert à tous)</button>
+    </section>
+    <section class="bloc" id="bloc-roles">
+      <h2>🎭 Rôles secrets</h2>
+      <label for="roles-liste" class="details">Un rôle par ligne (« Loup-Garou x2 » pour plusieurs). Tirés au hasard
+        entre les joueurs de la liste : chacun voit le sien sur sa page (une roue qui tourne), <b>toi tu ne vois rien</b>.</label>
+      <textarea id="roles-liste" spellcheck="false"></textarea>
+      <div class="roles-ligne"><span>Tous les autres sont :</span><input id="roles-autres" maxlength="40"></div>
+      <button id="roles-go">🎲 Go : tirer les rôles</button>
+      <div id="roles-erreur"></div>
+      <div id="roles-etat" class="details"></div>
+      <div class="modes deux" id="roles-boutons" hidden>
+        <button id="roles-reveler" title="Montre le rôle de chacun sur toutes les pages (fin de partie)">Révéler à tous</button>
+        <button id="roles-effacer">Effacer</button>
+      </div>
     </section>
     <section class="bloc">
       <h2>Joueurs <span id="compte" class="details"></span></h2>
@@ -349,6 +369,49 @@ $("copier").onclick = async () => {
   setTimeout(() => { $("copier").textContent = "Copier le lien"; }, 1500);
 };
 $("salon-lien").onfocus = () => $("salon-lien").select();
+// --- rôles secrets : le panneau ne reçoit jamais qui a quoi (sauf après « Révéler ») ---
+const ROLES_DEFAUT = "Infect Père des Loups\nLoup-Garou\nVoyante\nAssassin";
+$("roles-liste").value = localStorage.getItem("roles-liste") ?? ROLES_DEFAUT;
+$("roles-autres").value = localStorage.getItem("roles-autres") ?? "Villageois";
+$("roles-liste").oninput = () => localStorage.setItem("roles-liste", $("roles-liste").value);
+$("roles-autres").oninput = () => localStorage.setItem("roles-autres", $("roles-autres").value);
+async function commandeRoles(donnees) {
+  try {
+    const r = await fetch("/commande", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify(Object.assign({ action: "roles" }, donnees)) });
+    const j = await r.json();
+    $("roles-erreur").textContent = j.erreur ? "Erreur : " + j.erreur : "";
+  } catch (e) { $("roles-erreur").textContent = "Observateur injoignable."; }
+  rafraichir();
+}
+function afficherRoles(r) {
+  if (!r) return;
+  $("roles-boutons").hidden = !r.tirage;
+  $("roles-go").textContent = r.tirage ? "🎲 Nouveau tirage" : "🎲 Go : tirer les rôles";
+  const compo = Object.entries(r.composition || {}).map(([role, n]) => `${n} ${role}`).join(", ");
+  if (!r.tirage) { $("roles-etat").textContent = "Pas de rôles en cours."; return; }
+  if (r.reveles) {
+    $("roles-etat").innerHTML = "<b>Rôles révélés :</b><br>";
+    for (const [nom, role] of Object.entries(r.reveles)) {
+      const ligne = document.createElement("div"); ligne.textContent = `${nom} : ${role}`; $("roles-etat").append(ligne);
+    }
+  } else {
+    $("roles-etat").textContent = `✅ Tirés pour ${r.nombre} joueur(s) : ${compo}. Chacun a reçu le sien ; tu ne sais pas qui a quoi.`;
+  }
+}
+$("roles-go").onclick = () => {
+  const n = dernier && dernier.liste ? dernier.liste.length : 0;
+  if (dernier && dernier.roles && dernier.roles.tirage && !confirm("Refaire un tirage ? Chacun recevra un nouveau rôle.")) return;
+  if (n && !confirm(`Tirer les rôles entre les ${n} joueurs de la liste ?`)) return;
+  commandeRoles({ valeur: "tirer", liste: $("roles-liste").value, autres: $("roles-autres").value });
+};
+$("roles-reveler").onclick = () => {
+  if (confirm("Révéler le rôle de chacun à tout le monde (fin de partie) ?")) commandeRoles({ valeur: "reveler" });
+};
+$("roles-effacer").onclick = () => {
+  if (confirm("Effacer les rôles ?")) commandeRoles({ valeur: "effacer" });
+};
+
 $("code-nouveau").onclick = () => {
   if (dernier && dernier.code && !confirm("Nouveau code : l'ancien lien ne marchera plus pour ceux qui reviennent. "
                                           + "Tu devras envoyer le nouveau lien. Continuer ?")) return;
@@ -365,6 +428,7 @@ $("code-retirer").onclick = () => {
 function afficher(etat) {
   if (!etat) return;
   afficherSalon(etat);
+  afficherRoles(etat.roles);
   $("info").textContent = etat.info || "";
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("actif", b.dataset.mode === etat.mode));
   const liste = $("joueurs"); liste.replaceChildren();

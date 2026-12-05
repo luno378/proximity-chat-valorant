@@ -487,3 +487,14 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
 - Suivi.objets : icône sans nom immobile (OBJET_PRES 0,012) 8 captures = objet ; un joueur perdu
   (absences > 1) ne la prend que si reconnu (< PORTRAIT_SUR). attribuer() efface l'objet ; 50 max,
   oubli 8 captures. Panneau : pas de « ? » sur les objets. **209 tests**.
+
+## Rôles secrets (5 décembre 2026)
+
+- Controle : lire_roles(texte, autres, nombre) (« X x2 » / « 2 X »), action "roles" traitée tout de
+  suite dans envoyer (tirer / reveler / effacer), _roles privé, instantane()["roles"] = tirage,
+  nombre, composition (TRIÉE : l'ordre du tirage trahissait le rôle du 1er joueur), joueurs,
+  reveles. role_de(nom), ecouter_roles(fn) -> SalonVocal._envoyer_roles (message "roles" par joueur).
+- Salon : rejoindre renvoie le rôle si tirage ; /voir {jeton, cible} : rôle « voyante »
+  (nom_normalise), DELAI_VOYANTE 300 s par (tirage, voyante), compté côté serveur.
+- Page : roue canvas (rôles distincts répétés >= 8 segments), s'arrête sur le rôle donné par le
+  serveur ; localStorage roue-vue / visions-<tirage> ; bouton flouter. **219 tests**.

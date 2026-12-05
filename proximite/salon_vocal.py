@@ -52,6 +52,8 @@ PING = 15.0              # un commentaire toutes les 15 s garde le flux ouvert (
 FILE_MAX = 400           # messages en attente pour un joueur ; au-delà il est déconnecté (il se reconnecte seul)
 POSITIONS_RETARD = 20    # s'il a déjà 20 messages en retard, on saute les positions (les suivantes les remplacent)
 CORPS_MAX = 65536        # taille max d'un message (octets)
+VOYANTE = "voyante"      # rôle qui peut voir le rôle d'un autre joueur (nom sans majuscule ni accent)
+DELAI_VOYANTE = 300.0    # ... une fois toutes les 5 minutes
 ENVOI_MAX = 20.0         # secondes pour envoyer un message à un navigateur, sinon on coupe
 GRACE_AJOUT = 5.0        # secondes laissées au panneau pour ajouter un nouveau venu avant de vérifier
 ARRIVEES_PAR_MINUTE = 40 # au-delà, « réessaie dans un moment » (quelqu'un qui recharge en boucle)
@@ -78,6 +80,8 @@ class SalonVocal:
         Avec un code, il faut le connaître pour entrer (le lien des joueurs le contient)."""
         self.controle = controle
         self.relais = relais   # serveur relais (TURN) facultatif, voir relais.py
+        controle.ecouter_roles(self._envoyer_roles)
+        self._visions: dict = {}   # {(tirage, nom de la voyante): heure de sa dernière vision}
         if code:
             controle.definir_code(code)
         self.taille_carte = taille_carte
@@ -139,6 +143,8 @@ class SalonVocal:
                 elif self.path == "/signal":
                     code, reponse = salon.relayer(salon.id_du_jeton(message.get("jeton")),
                                                   message.get("a"), message.get("donnees"))
+                elif self.path == "/voir":
+                    code, reponse = salon.voir(message.get("jeton"), message.get("cible"))
                 elif self.path == "/quitter":
                     id_ = salon.id_du_jeton(message.get("jeton"))
                     if id_:
@@ -204,10 +210,70 @@ class SalonVocal:
                 self._mettre(p, {"type": "arrivee", "id": nouveau.id, "nom": nom})
             self.participants[nouveau.id] = nouveau
             self._mettre(nouveau, self.dernier)
+            if self.controle.roles_public()["tirage"]:   # rôles déjà tirés : il reçoit le sien
+                self._mettre(nouveau, self._message_roles(nom))
         print(f"Salon vocal : {nom} arrive ({len(autres) + 1} dans le salon)")
         ice = self.relais.serveurs() if self.relais else []   # hors verrou : peut demander à Cloudflare
         return 200, {"id": nouveau.id, "jeton": nouveau.jeton, "nom": nom, "pairs": autres,
                      "reglages": self.reglages(), "ice": ice}
+
+    def _message_roles(self, nom: str) -> dict:
+        """Message pour UN joueur : son rôle à lui, et ce que tout le monde sait."""
+        public = self.controle.roles_public()
+        role = self.controle.role_de(nom)
+        message = {"type": "roles", "tirage": public["tirage"], "role": role,
+                   "composition": public["composition"], "reveles": public["reveles"],
+                   "joueurs": public["joueurs"]}
+        if role and nom_normalise(role) == VOYANTE:
+            message["pouvoir"] = {"delai": DELAI_VOYANTE, "pret_dans": self._attente_voyante(public["tirage"], nom)}
+        return message
+
+    def _attente_voyante(self, tirage, nom) -> float:
+        derniere = self._visions.get((tirage, nom_normalise(nom)))
+        return 0.0 if derniere is None else max(0.0, DELAI_VOYANTE - (time.monotonic() - derniere))
+
+    def voir(self, jeton, cible) -> tuple[int, dict]:
+        """La voyante clique sur un joueur : elle seule reçoit son rôle (une fois toutes les 5 min)."""
+        id_ = self.id_du_jeton(jeton)
+        with self.verrou:
+            moi = self.participants.get(id_) if id_ else None
+        if moi is None:
+            return 404, {"erreur": "inconnu (reconnecte-toi)"}
+        role = self.controle.role_de(moi.nom)
+        if not role or nom_normalise(role) != VOYANTE:
+            return 403, {"erreur": "seule la voyante a ce pouvoir"}
+        public = self.controle.roles_public()
+        if not isinstance(cible, str) or nom_normalise(cible) == nom_normalise(moi.nom):
+            return 400, {"erreur": "choisis un autre joueur"}
+        vrai = next((n for n in public["joueurs"] if nom_normalise(n) == nom_normalise(cible)), None)
+        role_cible = self.controle.role_de(vrai) if vrai else None
+        if role_cible is None:
+            return 400, {"erreur": "ce joueur n'a pas de rôle"}
+        with self.verrou:
+            attente = self._attente_voyante(public["tirage"], moi.nom)
+            if attente > 0:
+                return 429, {"erreur": f"pouvoir pas encore rechargé (encore {attente / 60:.0f} min)",
+                             "pret_dans": attente}
+            self._visions[(public["tirage"], nom_normalise(moi.nom))] = time.monotonic()
+        return 200, {"nom": vrai, "role": role_cible, "pret_dans": DELAI_VOYANTE}
+
+    def _envoyer_roles(self) -> None:
+        """Après un tirage (bouton Go du panneau) : chacun reçoit son rôle, et seulement le sien."""
+        with self.verrou:
+            participants = list(self.participants.values())
+        messages = [(p, self._message_roles(p.nom)) for p in participants]
+        with self.verrou:
+            for p, message in messages:
+                if self.participants.get(p.id) is p:
+                    self._mettre(p, message)
+        public = self.controle.roles_public()
+        if public["tirage"] and public["reveles"] is None:
+            print(f"Rôles tirés en secret pour {public['nombre']} joueur(s) "
+                  f"({', '.join(f'{n} {r}' for r, n in public['composition'].items())})")
+        elif public["reveles"]:
+            print("Rôles révélés à tous")
+        else:
+            print("Rôles effacés")
 
     def id_du_jeton(self, jeton) -> str | None:
         """Id du joueur qui possède ce jeton secret (None si personne)."""
@@ -470,6 +536,15 @@ PAGE = r"""<!doctype html>
   input[type=range] { width:100%; }
   canvas { width:100%; max-width:240px; aspect-ratio:1; background:#0f1923; border-radius:6px; display:block; margin:0 auto; }
   [hidden] { display:none !important; }
+  #roue { max-width:260px; background:none; margin-top:4px; }
+  .role-texte { text-align:center; font-size:22px; font-weight:700; margin-top:10px; min-height:1.3em; }
+  .role-texte small { display:block; font-size:12px; font-weight:400; color:var(--gris); }
+  .flou { filter:blur(14px); }
+  .choix-joueurs { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .choix-joueurs button { width:auto; margin:0; padding:8px 12px; font-size:14px; background:#2c3a47; }
+  .choix-joueurs button:not(:disabled):hover { background:#6a4fb3; }
+  .vision { font-size:14px; margin-top:6px; } .vision b { color:var(--jaune); }
+  .pouvoir { border-top:1px solid #2c3a47; margin-top:14px; padding-top:12px; }
 </style>
 </head>
 <body>
@@ -499,6 +574,20 @@ PAGE = r"""<!doctype html>
     <div class="bloc">
       <div class="etat"><span class="pastille" id="p-etat"></span><span id="t-etat">Connexion…</span></div>
       <p class="detail" id="t-carte" style="margin:8px 0 0"></p>
+    </div>
+
+    <div class="bloc" id="bloc-role" hidden>
+      <h2>🎭 Ton rôle</h2>
+      <canvas id="roue" width="520" height="520"></canvas>
+      <div id="role-texte" class="role-texte"></div>
+      <button class="gris petit" id="role-cacher">🙈 Cacher mon rôle</button>
+      <div id="pouvoir" class="pouvoir" hidden>
+        <h2>🔮 Pouvoir de la voyante</h2>
+        <p class="detail" id="pouvoir-etat"></p>
+        <div id="pouvoir-joueurs" class="choix-joueurs"></div>
+        <div id="visions"></div>
+      </div>
+      <div id="role-reveles" class="pouvoir" hidden></div>
     </div>
 
     <div class="bloc">
@@ -922,6 +1011,7 @@ function recevoir(m) {
   else if (m.type === "arrivee") creerPair(m.id, m.nom, false);
   else if (m.type === "depart") fermerPair(m.id);
   else if (m.type === "signal") surSignal(m.de, m.donnees);
+  else if (m.type === "roles") surRoles(m);
   else if (m.type === "exclu") {
     moi = null; flux.close(); for (const id of [...pairs.keys()]) fermerPair(id);
     etat("ko", "Tu n'es plus dans la liste des joueurs (retiré par l'organisateur, ou liste pleine). Recharge la page pour revenir.");
@@ -931,6 +1021,123 @@ function recevoir(m) {
     etat("ko", "Ce nom s'est connecté ailleurs (autre onglet ?). Recharge la page pour revenir.");
   }
 }
+
+// --- rôles secrets : une roue qui tourne et s'arrête sur MON rôle (choisi par le serveur) ---
+const COULEURS_ROUE = ["#ff4655", "#3d8bfd", "#3ddc97", "#f5c542", "#a46bff", "#ff8a3d", "#2ec4c4", "#e05fa8"];
+let tirageRoles = null, monRole = null, segmentsRoue = [], angleRoue = 0, roueFinie = false;
+let pouvoirPret = 0, joueursRoles = [], roleCache = false;
+
+function dessinerRoue() {
+  const c = $("roue"), g = c.getContext("2d"), w = c.width, r = w / 2 - 12;
+  g.clearRect(0, 0, w, w);
+  const n = segmentsRoue.length, pas = 2 * Math.PI / n;
+  for (let i = 0; i < n; i++) {
+    const a0 = angleRoue + i * pas - Math.PI / 2;
+    g.beginPath(); g.moveTo(w / 2, w / 2); g.arc(w / 2, w / 2, r, a0, a0 + pas); g.closePath();
+    g.fillStyle = COULEURS_ROUE[segmentsRoue[i].couleur % COULEURS_ROUE.length]; g.fill();
+    g.strokeStyle = "#0f1923"; g.lineWidth = 3; g.stroke();
+    g.save(); g.translate(w / 2, w / 2); g.rotate(a0 + pas / 2);
+    g.fillStyle = "#fff"; g.font = "bold 22px system-ui, sans-serif"; g.textAlign = "right"; g.textBaseline = "middle";
+    const texte = segmentsRoue[i].role.length > 18 ? segmentsRoue[i].role.slice(0, 17) + "…" : segmentsRoue[i].role;
+    g.fillText(texte, r - 16, 0); g.restore();
+  }
+  g.beginPath(); g.arc(w / 2, w / 2, 26, 0, 2 * Math.PI); g.fillStyle = "#0f1923"; g.fill();
+  g.beginPath(); g.moveTo(w / 2 - 18, 2); g.lineTo(w / 2 + 18, 2); g.lineTo(w / 2, 40); g.closePath();   // flèche
+  g.fillStyle = "#ece8e1"; g.fill();
+}
+
+function afficherMonRole() {
+  $("role-texte").innerHTML = "";
+  if (!roueFinie) { $("role-texte").textContent = "…"; return; }
+  if (monRole) {
+    $("role-texte").textContent = monRole;
+    const s = document.createElement("small"); s.textContent = "ne le dis à personne 🤫"; $("role-texte").append(s);
+  } else $("role-texte").textContent = "Pas de rôle pour toi cette fois";
+}
+const estVoyante = () => !!monRole && norm(monRole) === "voyante";
+
+function tournerRoue() {
+  const n = segmentsRoue.length, pas = 2 * Math.PI / n;
+  const cibles = segmentsRoue.map((s, i) => s.role === monRole ? i : -1).filter((i) => i >= 0);
+  const k = cibles.length ? cibles[Math.floor(Math.random() * cibles.length)] : 0;
+  const fin = -(k + 0.5) * pas - 2 * Math.PI * 6 + (Math.random() - 0.5) * pas * 0.6, debut = angleRoue % (2 * Math.PI);
+  const t0 = performance.now(), duree = 5000;
+  roueFinie = false; afficherMonRole();
+  const etape = (t) => {
+    const x = Math.min(1, (t - t0) / duree), e = 1 - Math.pow(1 - x, 4);   // ralentit à la fin
+    angleRoue = debut + (fin - debut) * e; dessinerRoue();
+    if (x < 1) requestAnimationFrame(etape);
+    else { roueFinie = true; localStorage.setItem("roue-vue", tirageRoles); afficherMonRole(); afficherPouvoir(); }
+  };
+  requestAnimationFrame(etape);
+}
+
+function surRoles(m) {
+  if (!m.tirage) { $("bloc-role").hidden = true; tirageRoles = null; return; }
+  $("bloc-role").hidden = false;
+  joueursRoles = (m.joueurs || []).filter((n) => !moi || norm(n) !== norm(moi.nom));
+  pouvoirPret = m.pouvoir ? Date.now() + m.pouvoir.pret_dans * 1000 : 0;
+  if (m.tirage !== tirageRoles) {   // nouveau tirage : la roue tourne (une seule fois)
+    tirageRoles = m.tirage; monRole = m.role;
+    const roles = Object.keys(m.composition || {}).sort();
+    segmentsRoue = [];
+    while (segmentsRoue.length < 8 && roles.length) roles.forEach((role, i) => segmentsRoue.push({role, couleur: i}));
+    if (localStorage.getItem("roue-vue") === m.tirage) {   // déjà vue (page rechargée) : directement
+      const k = Math.max(0, segmentsRoue.findIndex((s) => s.role === monRole));
+      angleRoue = -(k + 0.5) * 2 * Math.PI / segmentsRoue.length; roueFinie = true; dessinerRoue(); afficherMonRole();
+    } else tournerRoue();
+  }
+  afficherPouvoir();
+  const rev = $("role-reveles"); rev.hidden = !m.reveles; rev.innerHTML = "";
+  if (m.reveles) {
+    const h = document.createElement("h2"); h.textContent = "Rôles de tout le monde"; rev.append(h);
+    for (const [nom, role] of Object.entries(m.reveles)) {
+      const d = document.createElement("div"); d.className = "vision"; d.textContent = `${nom} : ${role}`; rev.append(d);
+    }
+  }
+}
+
+function visionsGardees() {
+  try { return JSON.parse(localStorage.getItem("visions-" + tirageRoles) || "[]"); } catch (e) { return []; }
+}
+function afficherPouvoir() {
+  $("pouvoir").hidden = !(roueFinie && estVoyante());
+  if ($("pouvoir").hidden) return;
+  const attente = Math.max(0, pouvoirPret - Date.now());
+  $("pouvoir-etat").textContent = attente > 0
+    ? `Rechargement : encore ${Math.floor(attente / 60000)}:${String(Math.floor(attente / 1000) % 60).padStart(2, "0")}`
+    : "Prêt ! Clique sur un joueur pour découvrir son rôle (une fois toutes les 5 minutes).";
+  const zone = $("pouvoir-joueurs");
+  if (zone.childElementCount !== joueursRoles.length || zone.dataset.tirage !== tirageRoles) {
+    zone.replaceChildren(); zone.dataset.tirage = tirageRoles;
+    for (const nom of joueursRoles) {
+      const b = document.createElement("button"); b.textContent = nom; b.onclick = () => utiliserPouvoir(nom); zone.append(b);
+    }
+  }
+  for (const b of zone.children) b.disabled = attente > 0;
+  const v = $("visions"); v.replaceChildren();
+  for (const vu of visionsGardees()) {
+    const d = document.createElement("div"); d.className = "vision";
+    d.append("🔮 " + vu.nom + " est ");
+    const b = document.createElement("b"); b.textContent = vu.role; d.append(b); v.append(d);
+  }
+}
+async function utiliserPouvoir(nom) {
+  if (!confirm(`Utiliser ton pouvoir sur ${nom} ? (prochain dans 5 minutes)`)) return;
+  try {
+    const r = await poster("voir", {jeton: moi.jeton, cible: nom});
+    const liste = visionsGardees(); liste.unshift({nom: r.nom, role: r.role});
+    localStorage.setItem("visions-" + tirageRoles, JSON.stringify(liste));
+    pouvoirPret = Date.now() + r.pret_dans * 1000;
+  } catch (e) { $("pouvoir-etat").textContent = e.message; return; }
+  afficherPouvoir();
+}
+setInterval(() => { if (tirageRoles) afficherPouvoir(); }, 1000);
+$("role-cacher").onclick = () => {
+  roleCache = !roleCache;
+  for (const id of ["roue", "role-texte", "pouvoir"]) $(id).classList.toggle("flou", roleCache);
+  $("role-cacher").textContent = roleCache ? "👁 Voir mon rôle" : "🙈 Cacher mon rôle";
+};
 
 // --- connexions avec les autres joueurs ------------------------------------------------------
 // Chaque voix (mono) : volume choisi pour ce joueur -> (proximité : volume selon la distance)

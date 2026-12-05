@@ -94,6 +94,21 @@ Ces réglages sont **retenus** d'une partie à l'autre (fichier `config/reglages
 
 Avec Mumble, la portée se règle dans Mumble lui-même (ces réglages ne s'appliquent qu'au salon vocal).
 
+## Rôles secrets (loup-garou…)
+
+Bloc **🎭 Rôles secrets** : tu distribues des rôles au hasard **sans savoir qui a quoi**.
+
+1. Écris (ou colle) les rôles, **un par ligne**. Pour plusieurs exemplaires : `Loup-Garou x2` (ou `2 Loup-Garou`). Au départ : *Infect Père des Loups*, *Loup-Garou*, *Voyante*, *Assassin*.
+2. **Tous les autres sont** : le rôle des joueurs restants (au départ *Villageois*).
+3. Vérifie que la **liste des joueurs** du panneau contient bien ceux qui jouent (supprime les autres avec ✕), puis **🎲 Go : tirer les rôles**.
+
+Chaque joueur voit sur sa page une **roue** qui tourne et s'arrête sur **son** rôle. Le panneau n'affiche que la composition (« 1 Voyante, 3 Villageois… »), jamais qui a quoi, et la console non plus. Comme tu joues aussi, tu découvres le tien sur ta page, comme les autres.
+
+- **Voyante** : sur sa page, elle peut cliquer sur un joueur pour voir son rôle, **une fois toutes les 5 minutes** (le délai est compté par le serveur : recharger la page n'aide pas). Elle seule voit la réponse.
+- **Nouveau tirage** : chacun reçoit un nouveau rôle (la roue retourne). **Révéler à tous** (fin de partie) : le rôle de chacun s'affiche sur toutes les pages et dans le panneau. **Effacer** : plus de rôles.
+- Un joueur qui arrive ou recharge sa page après le tirage retrouve son rôle (sans refaire tourner la roue). Un joueur ajouté **après** le tirage n'a pas de rôle : refais un tirage.
+- Seuls les joueurs du **salon vocal** (le lien) voient leur rôle ; ceux qui passent par Mumble n'ont pas la page.
+
 ## Accès depuis un téléphone
 
 Par sécurité, le panneau n'est accessible **que depuis le PC observateur**. Pour le piloter depuis un téléphone ou un autre PC du réseau :
