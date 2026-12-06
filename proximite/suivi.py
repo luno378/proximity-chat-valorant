@@ -39,6 +39,8 @@ SOUS_UNE_AUTRE = 0.035   # un joueur perdu à moins de ça d'une icône vue = ca
 CONFIRMATION = 0.03      # une icône « confirmée » était déjà là (à ça près) à la capture d'avant
 ELAN = 4                 # captures pendant lesquelles un joueur perdu continue sur sa lancée
 OUBLI = 40               # captures sans le voir avant d'oublier sa position (~10 s)
+GARDER_VOIX = 240        # ... mais pour la voix, un joueur perdu (pas mort) reste entendu à sa
+                         # dernière position pendant ~1 min, au lieu de devenir muet au bout de 10 s
 # Portrait de l'agent : chaque joueur a sa tête (un seul exemplaire de chaque agent par équipe)
 PORTRAIT_DIFFERENT = 0.6  # plus que ça : sûrement pas le même agent (mesuré : même 0,21-0,47, autre 0,66+)
 PORTRAIT_SUR = 0.45       # moins que ça : sûrement le même agent
@@ -71,6 +73,7 @@ PREUVES_RETROUVE = 3           # ... 3 captures de suite au même endroit (~0,75
 RETROUVE_AGENT = 0.45          # pour placer tout seul (ou remettre) un joueur, si en plus...
 TOLERANCE_AGENT = 0.03         # ... l'icône ressemble à son agent autant qu'aux 29 autres (à ça près)
 MARGE_AGENT = 0.08             # icône nettement plus proche de l'agent d'un autre joueur : pas la sienne
+AUTRE_AGENT = 0.12             # agent connu : l'icône ressemble NETTEMENT plus à un des 30 agents (un ennemi…)
 MEME_AGENT = 0.05              # deux joueurs avec le même agent (un par équipe) : pas comparés entre eux
 # Couleur d'équipe : sur un cône de vision turquoise, l'anneau d'une icône cyan est parfois lu
 # rouge (vu en vraie partie : la Clove immobile au spawn, une capture sur deux). Le joueur ne
@@ -433,9 +436,13 @@ class Suivi:
             self._meilleur_agent.append(min(ecarts) if ecarts else None)
 
     def _a_un_autre(self, piste: Piste, i: int, portrait) -> bool:
-        """Agent connu : cette icône ressemble nettement plus à l'agent d'un AUTRE joueur."""
+        """Agent connu : cette icône ressemble nettement plus à l'agent d'un AUTRE joueur du salon,
+        ou à un autre des 30 agents (un joueur hors salon, un ennemi)."""
         if not piste.fixe or portrait is None or i >= len(self._ecarts_fixes):
             return False
+        meilleur = self._meilleur_agent[i]
+        if meilleur is not None and portrait > meilleur + AUTRE_AGENT:
+            return True   # ex. vu en vraie partie : Luno (Skye) pris sur le Sova jaune d'en face
         return any(n != piste.nom and e is not None and e < portrait - MARGE_AGENT
                    and ecart_portraits(self.agents[n], piste.portrait) > MEME_AGENT   # (pas le même agent)
                    for n, e in self._ecarts_fixes[i].items())
@@ -636,6 +643,15 @@ class Suivi:
     def positions_estimees(self) -> dict:
         """{nom: (nx, ny)} : vus, cachés sous un autre ou perdus depuis peu (« pas loin »)."""
         return {p.nom: (p.nx, p.ny) for p in self.pistes.values() if p.absences <= self.oubli or p.cache_par}
+
+    def positions_voix(self) -> dict:
+        """Comme positions_estimees(), plus les joueurs perdus depuis moins de GARDER_VOIX captures,
+        figés là où on les a vus en dernier : mieux vaut l'entendre « à peu près là » que plus du
+        tout. (Les morts sont retirés ensuite par le contrôle ; un nom déplacé à la main sur une
+        autre icône n'a plus de position connue : vu_x effacé.)"""
+        return {p.nom: (p.nx, p.ny) for p in self.pistes.values()
+                if p.absences <= self.oubli or p.cache_par
+                or (p.absences <= GARDER_VOIX and p.vu_x is not None)}
 
     def positions_connues(self) -> dict:
         """Ancien nom de positions_estimees()."""

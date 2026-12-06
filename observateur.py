@@ -282,7 +282,7 @@ def main():
                 if enregistreur and score >= SCORE_MINIMUM:
                     enregistreur.ajouter(minimap, detections, vus, suivi.positions_estimees(),
                                          controle.instantane(), evenements)
-                positions, loin = controle.appliquer(lissage.mettre_a_jour(suivi.positions_estimees()))
+                positions, loin = controle.appliquer(lissage.mettre_a_jour(suivi.positions_voix()))   # perdus : entendus ~1 min
                 serveur.diffuser(positions, loin)
                 salon.diffuser(positions, loin, suivi.directions())
                 etat = controle.instantane()

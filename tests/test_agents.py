@@ -169,6 +169,17 @@ class TestSuiviAvecAgents(unittest.TestCase):
             self.assertNotIn("Mael", vus)
         self.assertIn("Nagisa", vus)
 
+    def test_pas_sur_l_icone_d_un_joueur_hors_salon(self):
+        # Vu en vraie partie : Luno (Skye) disparaît, un Gekko (pas dans le salon, même couleur)
+        # passe là où on l'a vu. Avant, Luno le prenait (0,49 < 0,6) ; plus maintenant
+        self.suivi.attribuer("Luno", self.icone("skye", 0.50, 0.50))
+        self.suivi.mettre_a_jour([])
+        for k in range(10):
+            vus = self.suivi.mettre_a_jour([self.icone("gekko", 0.51 + 0.002 * k, 0.50)])
+            self.assertNotIn("Luno", vus)
+        vus = self.suivi.mettre_a_jour([self.icone("gekko", 0.53, 0.50), self.icone("skye", 0.50, 0.52)])
+        self.assertEqual(vus.get("Luno"), (0.50, 0.52))   # sa vraie icône revient : retrouvé
+
     def test_oublier_l_agent(self):
         self.suivi.definir_agent("Star", None)
         for _ in range(5):

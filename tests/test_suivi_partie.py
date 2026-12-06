@@ -167,6 +167,29 @@ def colles_puis_separes(graine, ressemblance=0.5, s=None):
     return bons / total
 
 
+class TestPerduEntenduPlusLongtemps(unittest.TestCase):
+    """Un joueur perdu (pas mort) ne devient plus muet au bout de 10 s : sa voix reste à sa
+    dernière position pendant ~1 min."""
+
+    def test_perdu_garde_sa_voix(self):
+        from proximite.suivi import GARDER_VOIX
+        suivi = Suivi()
+        suivi.attribuer("Luno", D(0.30, 0.50, "cyan"))
+        for _ in range(suivi.oubli + 10):
+            suivi.mettre_a_jour([D(0.80, 0.20, "rouge")])
+        self.assertNotIn("Luno", suivi.positions_estimees())   # plus affiché « pas loin »...
+        self.assertEqual(suivi.positions_voix()["Luno"], (0.30, 0.50))   # ... mais toujours entendu là
+        for _ in range(GARDER_VOIX):
+            suivi.mettre_a_jour([D(0.80, 0.20, "rouge")])
+        self.assertNotIn("Luno", suivi.positions_voix())   # au bout d'une minute : plus de position
+
+    def test_nom_deplace_n_a_plus_de_voix_ici(self):
+        suivi = Suivi()
+        suivi.attribuer("Alice", D(0.5, 0.5, "cyan"))
+        suivi.attribuer("Bob", D(0.5, 0.5, "cyan"))   # l'organisateur corrige : c'était Bob
+        self.assertNotIn("Alice", suivi.positions_voix())
+
+
 class TestMelangeApresContact(unittest.TestCase):
     """« Clove devient Skye » : deux coéquipiers trop collés, puis séparés."""
 

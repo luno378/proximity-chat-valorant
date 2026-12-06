@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Plus de nom sur l'icône d'un inconnu, joueur perdu toujours entendu
+  time="7 décembre 2026" type=important
+
+  **Nom sur l'icône d'un joueur hors salon** : avec les agents choisis, Luno (Skye) pouvait se retrouver une seconde sur le Sova d'en face. Maintenant un joueur ne prend jamais une icône qui ressemble nettement plus à un autre des 30 agents. Rejoué sur une vraie partie : mauvais nom sur une icône de 20 images à **0**, bon nom 99 %. **Joueur perdu** (pas mort) : avant, au bout de 10 s sans le revoir, on ne l'entendait plus du tout ; maintenant sa voix reste à sa dernière position pendant environ 1 minute, le temps qu'il soit retrouvé. 251 tests.
+
 - Moins de fausses morts, agents qui se ressemblent, enregistrement
   time="6 décembre 2026" type=important
 
