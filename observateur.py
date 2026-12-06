@@ -244,6 +244,10 @@ def main():
                         detections = detecter_joueurs(minimap, modele, *charger_couleurs())
                     morts = [n for n, e in controle.instantane()["etats"].items() if e == "mort"]
                     vus = suivi.mettre_a_jour(detections, morts)
+                    for nom in suivi.corriges:   # son agent était vu sur une autre icône
+                        message = f"{nom} remis sur la bonne icône (reconnu à son agent)"
+                        print(message)
+                        evenements.append({"t": time.time(), "texte": message})
                     for nom in suivi.places_seuls:   # reconnu à son agent, sans clic
                         agent = controle.instantane()["agents"].get(nom, "")
                         message = f"{nom} placé tout seul (reconnu : {agent})"

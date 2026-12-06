@@ -195,6 +195,8 @@ class Suivi:
         self.retrouvailles: dict = {} # {nom: (nx, ny, captures de suite)} : en train d'être retrouvé
         self.agents: dict = {}        # {nom: empreinte de l'icône de son agent} (choisi dans le panneau)
         self.places_seuls: list = []  # joueurs placés tout seuls (grâce à leur agent) à la dernière capture
+        self.corrections: dict = {}   # {nom: (nx, ny, captures de suite)} : son agent est vu ailleurs
+        self.corriges: list = []      # joueurs remis sur la bonne icône (agent) à la dernière capture
 
     def definir_agent(self, nom: str, empreinte) -> None:
         """L'organisateur dit quel agent joue `nom` (empreinte de l'icône), ou None pour oublier."""
@@ -232,6 +234,7 @@ class Suivi:
     def retirer(self, nom: str) -> None:
         self.pistes.pop(nom, None)
         self.retrouvailles.pop(nom, None)
+        self.corrections.pop(nom, None)
         for dico in (self.contacts, self.preuves):
             for cle in [c for c in dico if nom in c]:
                 del dico[cle]
@@ -301,6 +304,7 @@ class Suivi:
             vus[nom] = (detections[i].nx, detections[i].ny)
         prises = set(attribution.values())
         self._retrouver(detections, prises, confirmees, vus, est_mort, objets)
+        self._corriger_agents(detections, attribution, prises, confirmees, vus)
         for nom, piste in self.pistes.items():   # portrait d'une icône nette (pas collée à une autre)
             i = attribution.get(nom, next((j for j, d in enumerate(detections)
                                            if vus.get(nom) == (d.nx, d.ny)), None))
@@ -394,6 +398,46 @@ class Suivi:
             vus[nom] = (d.nx, d.ny)
             prises.add(i)
         self.retrouvailles = encore
+
+    def _corriger_agents(self, detections, attribution: dict, prises: set, confirmees: set, vus: dict) -> None:
+        """Agent connu, mais sur une icône qui n'a pas sa tête (le spike posé par terre, un
+        coéquipier), alors qu'une icône libre a nettement sa tête : on l'y remet.
+
+        Vu en vraie partie : Luno (Skye) restait collé au spike posé par terre, maxwellcat (Clove)
+        sur l'icône d'un coéquipier ; « vus » à chaque capture, ils n'étaient jamais cherchés ailleurs.
+        """
+        self.corriges, encore = [], {}
+        libres = [j for j, d in enumerate(detections) if j not in prises and j in confirmees
+                  and getattr(d, "portrait", None) is not None]
+        for nom, i in list(attribution.items()):
+            piste = self.pistes[nom]
+            if not piste.fixe or vus.get(nom) != (detections[i].nx, detections[i].ny):
+                continue
+            actuel = ecart_portraits(piste.portrait, getattr(detections[i], "portrait", None))
+            if actuel is not None and actuel < PORTRAIT_SUR:
+                continue   # c'est bien sa tête
+            ecarts = sorted((e, j) for j in libres
+                            if (e := ecart_portraits(piste.portrait, detections[j].portrait)) is not None
+                            and ("inconnue" in (equipe(piste.couleur), equipe(detections[j].couleur))
+                                 or piste.couleur == detections[j].couleur))
+            if not ecarts or ecarts[0][0] >= RETROUVE_AGENT                     or (len(ecarts) > 1 and ecarts[1][0] - ecarts[0][0] < MARGE_RETROUVE)                     or (actuel is not None and actuel - ecarts[0][0] < MARGE_RETROUVE):
+                continue   # rien de net ailleurs
+            j = ecarts[0][1]
+            d = detections[j]
+            avant = self.corrections.get(nom)
+            fois = avant[2] + 1 if avant and math.hypot(avant[0] - d.nx, avant[1] - d.ny) < CONFIRMATION else 1
+            if fois < PREUVES_RETROUVE:
+                encore[nom] = (d.nx, d.ny, fois)
+                continue
+            piste.absences = 1   # pas de vitesse calculée sur ce saut
+            self._vu(piste, d)
+            vus[nom] = (d.nx, d.ny)
+            attribution[nom] = j
+            prises.discard(i)
+            prises.add(j)
+            libres.remove(j)
+            self.corriges.append(nom)
+        self.corrections = encore
 
     def est_objet(self, d) -> bool:
         """Icône prise pour un objet posé (immobile et sans nom depuis un moment) ?"""

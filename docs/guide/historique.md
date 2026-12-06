@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Porteur du spike reconnu, noms remis sur la bonne icône
+  time="6 décembre 2026" type=important
+
+  Mesuré sur 2000 images d'une vraie partie. **Le spike** est dessiné sur le portrait de celui qui le porte : son agent n'était plus reconnu ; le spike est maintenant ignoré dans le portrait. **Noms collés à la mauvaise icône** (le spike posé par terre, un coéquipier) alors que la vraie est visible : avec les agents choisis dans le panneau, le nom est remis sur la bonne icône en moins d'une seconde (« X remis sur la bonne icône »). Bon nom sur la bonne icône : de 89 % à 98 % des images. 244 tests.
+
 - Grande carte : les joueurs ne disparaissent plus
   time="5 décembre 2026" type=important
 

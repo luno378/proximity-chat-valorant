@@ -66,6 +66,7 @@ POINTE_CONCENTRATION_VOISIN = 0.85   # plus exigeant quand une autre icône est 
 # Autour d'elle, on cherche un cercle avec une exigence plus faible.
 SEUIL_PRES_DU_SPIKE = 1.0
 SPIKE_TAILLE = (0.012, 0.035)   # largeur de l'icône / largeur de la carte
+PORTRAIT_VISIBLE_MIN = 0.35     # moins d'un tiers du portrait visible (spike dessus) : on ne juge pas
 
 # Zone de la carte apprise sur les captures (voir zone_carte). Tailles en fraction de largeur.
 ZONE_CAPTURES_MIN = 20      # avant ça, on ne filtre pas
@@ -157,10 +158,11 @@ def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None,
     r_max = max(r_min + 1, round(RAYON_MAX * largeur))
     gris = cv2.GaussianBlur(cv2.cvtColor(carte, cv2.COLOR_BGR2GRAY), (3, 3), 0)
     hsv = cv2.cvtColor(carte, cv2.COLOR_BGR2HSV)
+    spike = masque_spike(hsv)   # le spike est dessiné sur le portrait de celui qui le porte
 
     detections = []
     for x, y, r in _cercles(gris, r_min, r_max, SEUIL_CERCLE):
-        icone = _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur)
+        icone = _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur, spike)
         if icone:
             detections.append(icone)
 
@@ -174,7 +176,7 @@ def detecter_cercles(carte: np.ndarray, couleurs: dict | None = None,
             x, y = x + x0, y + y0
             if any(np.hypot(x - d.x, y - d.y) < 2 * r_min for d in detections):
                 continue  # déjà trouvé
-            icone = _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur)
+            icone = _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur, spike)
             if icone and icone.couleur not in ("jaune", "inconnue"):
                 trouves.append((np.hypot(x - sx, y - sy), icone))
         if trouves:
@@ -201,7 +203,7 @@ def _cercles(gris: np.ndarray, r_min: int, r_max: int, seuil: float):
     return [] if cercles is None else cercles[0]
 
 
-def _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur) -> Detection | None:
+def _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur, exclu=None) -> Detection | None:
     """Le cercle est-il une icône de joueur ? (sinon None)"""
     teintes, part_vive = _contour_vif(hsv, x, y, r)
     if part_vive < PART_VIVE_MIN:
@@ -214,11 +216,16 @@ def _verifier(hsv, gris, x, y, r, couleurs, largeur, hauteur) -> Detection | Non
         return None  # hors de la carte (le jeu vu à travers : mains, arme, décor)
     return Detection(x=float(x), y=float(y), nx=float(x) / largeur, ny=float(y) / hauteur,
                      aire=round(np.pi * r * r), couleur=couleur_equipe(teintes, couleurs), indices="cercle",
-                     portrait=empreinte_portrait(hsv, x, y, r))
+                     portrait=empreinte_portrait(hsv, x, y, r, exclu))
 
 
-def empreinte_portrait(hsv: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
+def empreinte_portrait(hsv: np.ndarray, x: float, y: float, r: float, exclu=None) -> np.ndarray | None:
     """Les couleurs du portrait de l'agent (dans le cercle), en petit histogramme normalisé.
+
+    exclu : masque (0/1, taille de la carte) des pixels à ignorer : l'icône du spike, dessinée
+    par-dessus le portrait de celui qui le porte (vu en vraie partie : la Clove qui portait le
+    spike passait de 0,25 à 0,62 et n'était plus reconnue ; sans le spike, 0,25 à 0,31). None si
+    le portrait est presque entièrement caché (on ne juge pas).
 
     Mesuré sur les captures : même agent d'une capture à l'autre, écart 0,21 à 0,47 ;
     agents différents, 0,66 à 0,84 (voir suivi.ecart_portraits).
@@ -228,6 +235,11 @@ def empreinte_portrait(hsv: np.ndarray, x: float, y: float, r: float) -> np.ndar
     morceau = hsv[y0:int(y + rayon) + 1, x0:int(x + rayon) + 1]
     yy, xx = np.mgrid[:morceau.shape[0], :morceau.shape[1]]
     masque = (np.hypot(xx + x0 - x, yy + y0 - y) < rayon).astype(np.uint8)
+    if exclu is not None:
+        visible = masque & (1 - exclu[y0:y0 + masque.shape[0], x0:x0 + masque.shape[1]])
+        if visible.sum() < PORTRAIT_VISIBLE_MIN * masque.sum():
+            return None
+        masque = visible
     histo = cv2.calcHist([morceau], [0, 1, 2], masque, [12, 3, 3], [0, 180, 0, 256, 0, 256]).flatten()
     total = histo.sum()
     return histo / total if total else histo
@@ -271,6 +283,19 @@ def direction_regard(hsv: np.ndarray, x: float, y: float, r: float, couleur: str
     if np.hypot(vx, vy) / n < exigence:
         return None   # pixels de tous les côtés : pas une pointe
     return float(np.degrees(np.arctan2(vx, -vy)) % 360)
+
+
+def masque_spike(hsv: np.ndarray) -> np.ndarray:
+    """Pixels des icônes du spike (le losange jaune ET le dessin sombre dedans), en 0/1."""
+    jaune = ((hsv[..., 0] >= 18) & (hsv[..., 0] <= 35) & (hsv[..., 1] > 120)
+             & (hsv[..., 2] > 150)).astype(np.uint8)
+    t_min, t_max = (round(f * hsv.shape[1]) for f in SPIKE_TAILLE)
+    n, etiquettes, stats, _ = cv2.connectedComponentsWithStats(jaune, connectivity=8)
+    masque = np.zeros_like(jaune)
+    for i in range(1, n):
+        if t_min <= stats[i][2] <= t_max and t_min <= stats[i][3] <= t_max:
+            cv2.fillConvexPoly(masque, cv2.convexHull(cv2.findNonZero((etiquettes == i).astype(np.uint8))), 1)
+    return cv2.dilate(masque, np.ones((3, 3), np.uint8))
 
 
 def _icones_spike(hsv: np.ndarray, largeur: int) -> list[tuple[float, float]]:
