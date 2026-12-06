@@ -56,3 +56,11 @@ def empreinte_agent(agent: str) -> np.ndarray | None:
         image = image[..., :3] * alpha + FOND * (1 - alpha)
     hsv = cv2.cvtColor(image.astype(np.uint8), cv2.COLOR_BGR2HSV)
     return empreinte_portrait(hsv, TAILLE / 2, TAILLE / 2, TAILLE / 2)
+
+
+@lru_cache(maxsize=1)
+def toutes_les_empreintes() -> dict:
+    """{agent: empreinte} pour les 30 agents : pour savoir si une icône ressemble PLUS à un
+    autre agent (même un qui n'est pas dans le salon : ennemis, coéquipiers hors salon)."""
+    empreintes = {a: empreinte_agent(a) for a in liste_agents()}
+    return {a: e for a, e in empreintes.items() if e is not None}

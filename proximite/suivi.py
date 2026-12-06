@@ -25,6 +25,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+
+def toutes_les_empreintes() -> dict:
+    from .agents import toutes_les_empreintes as empreintes   # (OpenCV chargé seulement si besoin)
+    return empreintes()
+
+
 DEPLACEMENT_MAX = 0.04   # écart toléré avec la position prévue, à chaque capture (~5 m)
 CROISSANCE = 0.02        # + ça par capture sans le voir (~2,5 m : il marche quelque part)
 LIMITE_MAX = 0.25        # jamais plus loin que ça (~30 m) : pas de saut au bout de la carte
@@ -62,7 +68,10 @@ MARGE_RETROUVE = 0.08          # et nettement mieux que les autres possibilités
 PREUVES_RETROUVE = 3           # ... 3 captures de suite au même endroit (~0,75 s)
 # Agent choisi dans le panneau (« Luno joue Skye ») : l'icône officielle de l'agent sert de
 # portrait de référence, fixe. Mesuré : bon agent 0,26-0,32, agent suivant 0,41-0,50.
-RETROUVE_AGENT = 0.40          # pour placer tout seul un joueur pas encore placé
+RETROUVE_AGENT = 0.45          # pour placer tout seul (ou remettre) un joueur, si en plus...
+TOLERANCE_AGENT = 0.03         # ... l'icône ressemble à son agent autant qu'aux 29 autres (à ça près)
+MARGE_AGENT = 0.08             # icône nettement plus proche de l'agent d'un autre joueur : pas la sienne
+MEME_AGENT = 0.05              # deux joueurs avec le même agent (un par équipe) : pas comparés entre eux
 # Couleur d'équipe : sur un cône de vision turquoise, l'anneau d'une icône cyan est parfois lu
 # rouge (vu en vraie partie : la Clove immobile au spawn, une capture sur deux). Le joueur ne
 # change d'équipe qu'après l'avoir vu dans l'autre couleur plusieurs fois de suite.
@@ -197,6 +206,8 @@ class Suivi:
         self.places_seuls: list = []  # joueurs placés tout seuls (grâce à leur agent) à la dernière capture
         self.corrections: dict = {}   # {nom: (nx, ny, captures de suite)} : son agent est vu ailleurs
         self.corriges: list = []      # joueurs remis sur la bonne icône (agent) à la dernière capture
+        self._ecarts_fixes: list = []   # par icône : {joueur: écart à son agent} (voir _identites)
+        self._meilleur_agent: list = [] # par icône : écart au plus ressemblant des 30 agents
 
     def definir_agent(self, nom: str, empreinte) -> None:
         """L'organisateur dit quel agent joue `nom` (empreinte de l'icône), ou None pour oublier."""
@@ -256,6 +267,8 @@ class Suivi:
         objets = {i for i, d in enumerate(detections)
                   if (o := self._objet_ici(d)) is not None and o[2] >= OBJET_CAPTURES}
 
+        self._identites(detections)
+
         # Toutes les paires (joueur, détection) possibles, de la plus proche de la position
         # prévue à la plus lointaine
         paires = []
@@ -267,7 +280,9 @@ class Suivi:
                 portrait = ecart_portraits(piste.portrait, getattr(d, "portrait", None))
                 if portrait is not None and portrait > PORTRAIT_DIFFERENT:
                     continue  # ce n'est pas son agent
-                reconnu = portrait is not None and portrait < PORTRAIT_SUR
+                if self._a_un_autre(piste, i, portrait):
+                    continue  # agents connus : cette icône est nettement celle d'un autre joueur
+                reconnu = portrait is not None and portrait < PORTRAIT_SUR and self._le_sien(piste, i, portrait)
                 if "inconnue" not in (equipe(piste.couleur), equipe(d.couleur)) \
                         and piste.couleur != d.couleur \
                         and not (reconnu and math.hypot(d.nx - px, d.ny - py) < self.deplacement_max):
@@ -375,6 +390,8 @@ class Suivi:
                     seuil = min(seuil, RETROUVE_OBJET)
                 if p.nom in absents:
                     seuil = min(seuil, RETROUVE_AGENT)
+                if p.fixe and (not self._le_sien(p, i, ecart) or self._a_un_autre(p, i, ecart)):
+                    continue   # l'icône ressemble plus à un autre agent
                 if ecart < seuil:
                     paires.append((ecart, p.nom, i))
         encore = {}
@@ -399,6 +416,37 @@ class Suivi:
             prises.add(i)
         self.retrouvailles = encore
 
+    def _identites(self, detections) -> None:
+        """Pour chaque icône : son écart à l'agent de chaque joueur (agents choisis dans le
+        panneau) et au plus ressemblant des 30 agents. Les couleurs des agents se ressemblent
+        parfois (Jett et Clove à 0,46, Sova et Chamber à 0,31) : on juge donc en relatif."""
+        tous = toutes_les_empreintes() if self.agents else {}
+        self._ecarts_fixes, self._meilleur_agent = [], []
+        for d in detections:
+            p = getattr(d, "portrait", None)
+            if p is None or not self.agents:
+                self._ecarts_fixes.append({})
+                self._meilleur_agent.append(None)
+                continue
+            self._ecarts_fixes.append({n: ecart_portraits(ref, p) for n, ref in self.agents.items()})
+            ecarts = [e for e in (ecart_portraits(ref, p) for ref in tous.values()) if e is not None]
+            self._meilleur_agent.append(min(ecarts) if ecarts else None)
+
+    def _a_un_autre(self, piste: Piste, i: int, portrait) -> bool:
+        """Agent connu : cette icône ressemble nettement plus à l'agent d'un AUTRE joueur."""
+        if not piste.fixe or portrait is None or i >= len(self._ecarts_fixes):
+            return False
+        return any(n != piste.nom and e is not None and e < portrait - MARGE_AGENT
+                   and ecart_portraits(self.agents[n], piste.portrait) > MEME_AGENT   # (pas le même agent)
+                   for n, e in self._ecarts_fixes[i].items())
+
+    def _le_sien(self, piste: Piste, i: int, portrait) -> bool:
+        """Agent connu : l'icône ressemble à SON agent au moins autant qu'aux 29 autres."""
+        if not piste.fixe or portrait is None or i >= len(self._meilleur_agent):
+            return True
+        meilleur = self._meilleur_agent[i]
+        return meilleur is None or portrait <= meilleur + TOLERANCE_AGENT
+
     def _corriger_agents(self, detections, attribution: dict, prises: set, confirmees: set, vus: dict) -> None:
         """Agent connu, mais sur une icône qui n'a pas sa tête (le spike posé par terre, un
         coéquipier), alors qu'une icône libre a nettement sa tête : on l'y remet.
@@ -414,13 +462,17 @@ class Suivi:
             if not piste.fixe or vus.get(nom) != (detections[i].nx, detections[i].ny):
                 continue
             actuel = ecart_portraits(piste.portrait, getattr(detections[i], "portrait", None))
-            if actuel is not None and actuel < PORTRAIT_SUR:
+            if actuel is not None and actuel < PORTRAIT_SUR and self._le_sien(piste, i, actuel):
                 continue   # c'est bien sa tête
             ecarts = sorted((e, j) for j in libres
                             if (e := ecart_portraits(piste.portrait, detections[j].portrait)) is not None
+                            and self._le_sien(piste, j, e) and not self._a_un_autre(piste, j, e)
                             and ("inconnue" in (equipe(piste.couleur), equipe(detections[j].couleur))
                                  or piste.couleur == detections[j].couleur))
-            if not ecarts or ecarts[0][0] >= RETROUVE_AGENT                     or (len(ecarts) > 1 and ecarts[1][0] - ecarts[0][0] < MARGE_RETROUVE)                     or (actuel is not None and actuel - ecarts[0][0] < MARGE_RETROUVE):
+            net = ecarts and ecarts[0][0] < RETROUVE_AGENT \
+                and (len(ecarts) == 1 or ecarts[1][0] - ecarts[0][0] >= MARGE_RETROUVE) \
+                and (actuel is None or actuel - ecarts[0][0] >= MARGE_RETROUVE)
+            if not net:
                 continue   # rien de net ailleurs
             j = ecarts[0][1]
             d = detections[j]

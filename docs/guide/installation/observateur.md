@@ -201,10 +201,14 @@ Au lieu de la petite minimap, l'observateur peut laisser la **grande carte ouver
 
 ::: warning À savoir
 - La carte doit faire **au moins 600 pixels de large** à l'écran (plus petite, les icônes et les croix sont trop petites).
-- **Morts automatiques** : quand une croix apparaît là où un joueur vient de disparaître, il passe **mort** tout seul (message dans le panneau). Tu peux toujours le **ranimer** à la main : la même croix ne le retuera pas. À la manche suivante, les croix disparaissent et tout repart.
+- **Morts automatiques** : quand une croix apparaît là où un joueur vient de disparaître, et qu'il ne réapparaît pas dans la seconde, il passe **mort** tout seul (message dans le panneau). S'il réapparaît, c'était la croix de quelqu'un d'autre (un joueur hors salon). Tu peux toujours le **ranimer** à la main : la même croix ne le retuera pas. À la manche suivante, les croix disparaissent et tout repart.
 - Le porteur du **spike** est trouvé même si l'icône du spike cache une partie de son cercle.
 - Si M doit être **maintenue** dans tes réglages, passe-la en mode « bascule » (appuyer une fois pour ouvrir).
 - Réglé sur de vraies captures en mode observateur (Breeze). Sur une autre map, vérifie d'abord avec `tester_detection.py`.
+:::
+
+::: tip Un bug de repérage ? Enregistre la partie
+Ajoute `--enregistrer` : la carte (telle que capturée) et ce que le programme en a fait sont gardés dans `data/enregistrements/<date-heure>/`, seulement quand la carte est ouverte. Ça permet de rejouer la partie pour trouver et corriger le bug. Rien n'est envoyé nulle part ; les 3 dernières parties sont gardées (environ 1 Go par heure de carte ouverte), les plus anciennes sont effacées.
 :::
 
 ::: info La minimap tourne ?

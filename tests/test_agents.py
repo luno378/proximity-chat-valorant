@@ -156,6 +156,19 @@ class TestSuiviAvecAgents(unittest.TestCase):
             vus = self.suivi.mettre_a_jour([self.icone("skye", 0.30, 0.30), self.icone("skye", 0.70, 0.70, "rouge")])
         self.assertEqual(vus.get("Luno"), (0.30, 0.30))
 
+    def test_agents_qui_se_ressemblent(self):
+        # Jett et Clove ont des couleurs proches (0,46). Star (Jett) a disparu une seconde ;
+        # l'icône de Nagisa (Clove) passe là où on l'a vue : Star ne la prend pas
+        self.suivi.definir_agent("Nagisa", empreinte_agent("clove"))
+        self.suivi.attribuer("Mael", self.icone("jett", 0.50, 0.50))
+        self.suivi.attribuer("Nagisa", self.icone("clove", 0.80, 0.80))
+        for _ in range(3):
+            self.suivi.mettre_a_jour([self.icone("clove", 0.80, 0.80)])   # Mael caché quelque part
+        for k in range(10):
+            vus = self.suivi.mettre_a_jour([self.icone("clove", 0.52 + 0.001 * k, 0.50)])
+            self.assertNotIn("Mael", vus)
+        self.assertIn("Nagisa", vus)
+
     def test_oublier_l_agent(self):
         self.suivi.definir_agent("Star", None)
         for _ in range(5):

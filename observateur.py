@@ -28,6 +28,7 @@ from proximite.config import (FICHIER_SALON, FICHIER_SON, FICHIER_TURN, charger_
                               fichier_reference, zone_pour_map)
 from proximite.controle import Controle
 from proximite.detection import ModeleSol, dessiner, detecter_joueurs
+from proximite.enregistreur import Enregistreur
 from proximite.grande_carte import detecter_cercles, detecter_morts, zone_depuis_reference
 from proximite.localisation import ECHELLE_DIRECT, SCORE_MINIMUM, LocalisateurMinimap
 from proximite.panneau import PORT_PANNEAU, Panneau, resumer_partie
@@ -171,6 +172,9 @@ def main():
                              "« Salon vocal » du panneau (Nouveau code, Copier le lien)")
     parser.add_argument("--ecran-entier", action="store_true",
                         help="capturer tout l'écran au lieu de la seule fenêtre Valorant")
+    parser.add_argument("--enregistrer", action="store_true",
+                        help="enregistrer la carte et le suivi dans data/enregistrements (pour corriger "
+                             "les bugs de repérage ; les 3 dernières parties sont gardées)")
     args = parser.parse_args()
 
     controle = Controle((nom.strip() for nom in args.joueurs.split(",") if nom.strip()), FICHIER_SON, FICHIER_SALON)
@@ -204,6 +208,9 @@ def main():
           f"Avec Mumble, les joueurs lancent :\n"
           f"  python joueur.py --observateur {adresse} --port {serveur.port} --nom <leur nom>")
     ouvrir_salon(salon, args.internet)
+    enregistreur = Enregistreur() if args.enregistrer and args.grande_carte and not args.image else None
+    if enregistreur:
+        print(f"Enregistrement de la partie : {enregistreur.dossier}")
     print("Ctrl+C pour arrêter.")
 
     periode = 1.0 / args.frequence
@@ -272,6 +279,9 @@ def main():
                     texte = f"carte introuvable (ressemblance {score:.2f})"
 
                 # Vus + cachés sous un autre + perdus depuis peu (« pas loin ») : tous gardent une position
+                if enregistreur and score >= SCORE_MINIMUM:
+                    enregistreur.ajouter(minimap, detections, vus, suivi.positions_estimees(),
+                                         controle.instantane(), evenements)
                 positions, loin = controle.appliquer(lissage.mettre_a_jour(suivi.positions_estimees()))
                 serveur.diffuser(positions, loin)
                 salon.diffuser(positions, loin, suivi.directions())
@@ -303,6 +313,8 @@ def main():
     except KeyboardInterrupt:
         print("Arrêt.")
     finally:
+        if enregistreur:
+            enregistreur.fermer()
         if not args.image:
             try:
                 if not args.grande_carte:

@@ -11,6 +11,7 @@ config/turn.json
 # Appris pendant les parties (propre à chaque PC)
 data/maps/*/modele_sol.npz
 data/maps/*/zone_grande_carte*.npz
+data/enregistrements/
 
 # Script de lancement perso (contient le code du salon)
 lancer_partie.ps1

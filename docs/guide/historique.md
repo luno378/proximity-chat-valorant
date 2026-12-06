@@ -5,6 +5,11 @@ permalink: /guide/historique/
 
 ::: timeline card
 
+- Moins de fausses morts, agents qui se ressemblent, enregistrement
+  time="6 décembre 2026" type=important
+
+  **Fausses morts** : quand un joueur hors salon mourait là où l'un des vôtres venait de clignoter, c'est le vôtre qui passait mort. Maintenant il faut qu'il ne réapparaisse pas dans la seconde. **Agents qui se ressemblent** (Jett et Clove, Sova et Chamber…) : avec les agents choisis, une icône va au joueur dont l'agent lui ressemble le plus, jamais à un autre ; et un joueur n'est placé tout seul que si l'icône ressemble plus à son agent qu'aux 29 autres (ce qui permet d'être moins strict : Jett devrait être placé tout seul). **Option `--enregistrer`** pour rejouer une partie et corriger les bugs. 248 tests.
+
 - Porteur du spike reconnu, noms remis sur la bonne icône
   time="6 décembre 2026" type=important
 

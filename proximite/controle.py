@@ -45,6 +45,8 @@ RAYON_CROIX = 0.04           # une croix (mort) à moins de 4 % de la dernière 
 OUBLI_CROIX = 30             # captures sans voir une croix avant de l'oublier (nouvelle manche)
 CROIX_RECENTE = 12           # la croix est à celui qui vient de disparaître (moins de 3 s)
 REVIVRE_CROIX = 40           # sa croix a disparu depuis 10 s : nouvelle manche, il est vivant
+CONFIRMER_MORT = 4           # mort seulement s'il n'est pas revu pendant 4 captures (~1 s) ; sinon
+                             # c'était la croix d'un autre (joueur hors salon) et lui avait clignoté
 
 # Réglages du son de proximité (salon vocal du navigateur), modifiables depuis le panneau
 COURBES = ("douce", "lineaire", "forte")
@@ -142,6 +144,7 @@ class Controle:
         self.mode = "proximite"
         self.etats: dict[str, str] = {}
         self.agents: dict[str, str] = {}   # {joueur: agent}, choisi dans le panneau
+        self.morts_attente: dict = {}       # {joueur: [croix, captures]} : mort s'il ne réapparaît pas
         self.commandes: queue.Queue = queue.Queue()
         self.croix: list[list] = []   # croix déjà utilisées : [nx, ny, captures sans la voir, joueur]
         self.son: dict = dict(SON_DEFAUT)
@@ -318,6 +321,7 @@ class Controle:
                 elif action == "etat":
                     nom = self._vrai_nom(commande["nom"])
                     self.etats[nom] = commande["valeur"]
+                    self.morts_attente.pop(nom, None)   # l'organisateur a décidé
                     messages.append(f"{nom} : {commande['valeur']}")
                 elif action == "ajouter":
                     nom = self._ajouter(commande["nom"])
@@ -420,19 +424,31 @@ class Controle:
                 # avoir dérivé), et seulement ceux disparus depuis peu
                 candidats = []
                 for p in pistes.values():
+                    vrai = self._vrai_nom(p.nom) or p.nom
                     if p.nom in vus or p.couleur not in (c.couleur, "inconnue") or p.absences > CROIX_RECENTE \
-                            or self.etats.get(self._vrai_nom(p.nom) or p.nom) == "mort":
+                            or self.etats.get(vrai) == "mort" or vrai in self.morts_attente:
                         continue
                     x, y = (p.vu_x, p.vu_y) if p.vu_x is not None else (p.nx, p.ny)
                     distance = math.hypot(x - c.nx, y - c.ny)
                     if distance <= RAYON_CROIX:
                         candidats.append((distance + 0.002 * p.absences, p.nom))
-                if candidats:
+                if candidats:   # mort... s'il ne réapparaît pas dans la seconde
                     nom = self._vrai_nom(min(candidats)[1]) or min(candidats)[1]
+                    self.morts_attente[nom] = [nouvelle, 0]
+        with self.verrou:
+            revus = {self._vrai_nom(n) or n for n in vus}
+            for nom, attente in list(self.morts_attente.items()):
+                croix_du_mort = attente[0]
+                if nom in revus or self.etats.get(nom) in (None, "mort"):
+                    del self.morts_attente[nom]   # revu vivant : cette croix était celle d'un autre
+                    continue
+                attente[1] += 1
+                if attente[1] >= CONFIRMER_MORT:
+                    del self.morts_attente[nom]
                     self.etats[nom] = "mort"
-                    nouvelle[3] = nom
+                    croix_du_mort[3] = nom
                     for vieille in self.croix:   # ses anciennes croix ne le ressusciteront pas
-                        if vieille is not nouvelle and vieille[3] == nom:
+                        if vieille is not croix_du_mort and vieille[3] == nom:
                             vieille[3] = None
                     messages.append(f"{nom} : mort (croix sur la carte)")
         with self.verrou:

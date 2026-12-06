@@ -149,7 +149,8 @@ class TestMortsEtManches(unittest.TestCase):
         # Elle meurt : plus d'icône, et la croix n'apparaît qu'un peu après, là où elle est tombée
         for _ in range(3):
             self.capture([self.icone("Bob", 0.60, 0.40, "cyan")])
-        _, messages = self.capture([self.icone("Bob", 0.60, 0.40, "cyan")], croix=[(x, 0.40, "cyan")])
+        for _ in range(4):   # mort confirmée si on ne la revoit pas pendant ~1 s
+            self.capture([self.icone("Bob", 0.60, 0.40, "cyan")], croix=[(x, 0.40, "cyan")])
         self.assertEqual(self.controle.etats, {"Alice": "mort", "Bob": "vivant"})
         # La croix reste ; Bob se promène dessus : il ne devient pas Alice, Alice ne revient pas
         for k in range(20):
