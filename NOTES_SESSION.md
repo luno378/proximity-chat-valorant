@@ -498,3 +498,38 @@ l'autre (WebRTC) ; chaque navigateur règle le volume (2 m -> 6 m) et la gauche/
   (nom_normalise), DELAI_VOYANTE 300 s par (tirage, voyante), compté côté serveur.
 - Page : roue canvas (rôles distincts répétés >= 8 segments), s'arrête sur le rôle donné par le
   serveur ; localStorage roue-vue / visions-<tirage> ; bouton flouter. **219 tests**.
+
+## Version publique (9 décembre 2026)
+
+Objectif : n'importe qui télécharge le logiciel, ouvre le site, et le chat marche (plus
+d'observateur, plus de commandes). Réglage minimap retenu d'après les captures de l'utilisateur :
+**rotation fixe, joueur NON centré, carte entière visible** (son icône bouge, la carte non).
+
+- `logiciel/minimap.py` : coin de l'écran (zone_coin, bandes noires 16:10 gérées), normalisé à un
+  jeu de 1080 px de haut ; calage de la minimap entière sur `logiciel/cartes/<carte>/sol.png`
+  (moyenne de 3-6 captures, échelles 0,20-0,95, pas de rotation) ; contrôle « minimap affichée »
+  (visibilite ≥ 0,55) ; icône = anneau jaune (gabarit signé, tous rayons 6-12 puis rayon verrouillé),
+  centre cherché seulement sur le sol de la carte. 19/19 captures réelles, ~13 ms.
+- `logiciel/position.py` MoteurIcone : ok / douteux / fige (3 s) / loin / cherche, saut > 7 m/s
+  confirmé sur 2 captures, recalage si la minimap n'est plus à sa place 6 s.
+- `logiciel/liaison.py` : WebSocket vers /api/salons/CODE/app?liaison=CODE6+CLE4, 4 positions/s.
+- `logiciel/app.py` : fenêtre = page locale http://127.0.0.1:47811 dans Edge --app (fermer = quitter) ;
+  /lier accepté seulement depuis ORIGINES_SITE (CORS + Private-Network), /api/* seulement avec
+  l'en-tête X-Proximity-Chat et Host local. Config dans %APPDATA%\ProximityChat.
+- `serveur/` : Cloudflare Worker + Durable Object Salon (hibernation WebSocket). Positions gardées
+  dans le salon ; chaque navigateur reçoit seulement ses volumes + les états (absent / cherche / ok /
+  douteux / fige / perdu / loin). Modes « tous » / « proximite » (créateur seulement). `npm test`.
+- `site/public/` : design par une IA designer (sous-agent) ; `js/salon.js` = voix WebRTC portée de
+  salon_vocal.py (signaux par le WebSocket du salon), liaison auto avec le logiciel toutes les 5 s.
+- `installateur/construire.ps1` : PyInstaller (onedir, sans UPX) + Inno Setup 6 (sans admin) ->
+  dist\ProximityChat-Setup.exe.
+- À vérifier en vrai : couleur de l'anneau des coéquipiers (≠ jaune ?), mort / spectateur, menus,
+  références des autres cartes (seule Breeze), touche « parler » inutilisable quand le jeu a le focus.
+- Antivirus : `installateur/antivirus.py` (lancé par construire.ps1) : SHA-256, Microsoft Defender
+  (MpCmdRun -ScanType 3, code 2 = menace), VirusTotal (recherche par empreinte, sinon envoi puis
+  attente ; clé = VT_API_KEY ou installateur/.virustotal.key chiffré DPAPI par cle_virustotal.ps1,
+  ignoré par git) -> site/public/securite.json. Page /verifier (js/verifier.js) : résultats + empreinte
+  du fichier calculée dans le navigateur (crypto.subtle). Ligne #confiance-vt sur l'accueil.
+- Liaison auto : le site envoie `auto: true` ; le logiciel répond 409 s'il sert un autre joueur dont
+  la page est ouverte, ou si sa liaison a moins de 10 s (DELAI_PROTECTION). Le bouton « Relier
+  automatiquement » force. Même code redonné = rien (pas de reconnexion).

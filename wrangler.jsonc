@@ -1,0 +1,20 @@
+﻿{
+  // Serveur et site du Proximity Chat, sur Cloudflare (déployé à chaque envoi sur la branche main)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "proximity-chat-valorant",
+  "main": "serveur/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "site/public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SALONS", "class_name": "Salon" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salon"] }]
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="titre-logo">
+  <title id="titre-logo">Proximity Chat</title>
+  <defs>
+    <linearGradient id="pc-degrade" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a27bff"/>
+      <stop offset="0.5" stop-color="#5a7cff"/>
+      <stop offset="1" stop-color="#2fd8f0"/>
+    </linearGradient>
+    <radialGradient id="pc-reflet" cx="24" cy="12" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- repère de carte -->
+  <path d="M32 4C19.8 4 10 13.6 10 25.6 10 41 28.2 56.6 30.4 58.5a2.5 2.5 0 0 0 3.2 0C35.8 56.6 54 41 54 25.6 54 13.6 44.2 4 32 4Z" fill="url(#pc-degrade)"/>
+  <path d="M32 4C19.8 4 10 13.6 10 25.6 10 41 28.2 56.6 30.4 58.5a2.5 2.5 0 0 0 3.2 0C35.8 56.6 54 41 54 25.6 54 13.6 44.2 4 32 4Z" fill="url(#pc-reflet)"/>
+  <!-- ondes sonores -->
+  <g fill="none" stroke="#fff" stroke-linecap="round">
+    <path d="M25.6 19.2A9 9 0 0 0 25.6 32" stroke-width="3.2" opacity="0.92"/>
+    <path d="M38.4 19.2A9 9 0 0 1 38.4 32" stroke-width="3.2" opacity="0.92"/>
+    <path d="M21 14.6A15.5 15.5 0 0 0 21 36.6" stroke-width="3" opacity="0.5"/>
+    <path d="M43 14.6A15.5 15.5 0 0 1 43 36.6" stroke-width="3" opacity="0.5"/>
+  </g>
+  <circle cx="32" cy="25.6" r="4.4" fill="#fff"/>
+</svg>

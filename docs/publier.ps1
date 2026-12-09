@@ -1,7 +1,7 @@
 # Met la doc en ligne (GitHub Pages) : https://rooky378.github.io/proximity-chat-valorant/
 # A lancer depuis le dossier docs :   .\publier.ps1
 # Il faut "gh" connecte a ton compte GitHub (gh auth status).
-# Seule la doc compilee part en ligne : ni ton code, ni tes captures, ni tes notes.
+# Seule la doc compilee part, sur la branche gh-pages du depot (le code est sur la branche main).
 
 $depot = "https://github.com/rooky378/proximity-chat-valorant.git"
 $dossier = Join-Path $env:TEMP "doc-proximity-pages"
@@ -23,7 +23,7 @@ if ($code -ne 0) { Stop-Publication "la compilation de la doc a echoue." }
 
 # 2. Recuperer le depot en ligne et remplacer son contenu par la nouvelle doc
 if (Test-Path $dossier) { Remove-Item $dossier -Recurse -Force }
-git clone --quiet --depth 1 $depot $dossier
+git clone --quiet --depth 1 --branch gh-pages $depot $dossier
 if ($LASTEXITCODE -ne 0) { Stop-Publication "impossible de recuperer $depot (gh auth status ?)." }
 Get-ChildItem $dossier -Force | Where-Object Name -notin ".git", "README.md" | Remove-Item -Recurse -Force
 Copy-Item ".vuepress\dist\*" $dossier -Recurse

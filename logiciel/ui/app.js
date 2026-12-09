@@ -1,0 +1,157 @@
+// Fenêtre du logiciel : assistant de premier lancement, puis écran d'état.
+"use strict";
+const $ = (id) => document.getElementById(id);
+const ENTETES = {"Content-Type": "application/json", "X-Proximity-Chat": "1"};
+
+async function api(chemin, donnees) {
+  const r = await fetch(chemin, donnees === undefined ? {headers: ENTETES} : {method: "POST", headers: ENTETES, body: JSON.stringify(donnees)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || "Erreur " + r.status);
+  return j;
+}
+
+function badge(el, classe, texte) {
+  if (!el) return;
+  [...el.classList].filter((c) => c.startsWith("badge--")).forEach((c) => el.classList.remove(c));
+  el.classList.add("badge", "badge--" + classe);
+  el.textContent = texte;
+}
+const texte = (id, t) => { if ($(id)) $(id).textContent = t; };
+
+// --- assistant -------------------------------------------------------------------------------
+let etape = 1, etat = null, finEnCours = false;
+const etapes = () => [...document.querySelectorAll("#assistant .etape")];
+
+function montrerEtape(n) {
+  etape = Math.max(1, Math.min(etapes().length, n));
+  for (const s of etapes()) s.classList.toggle("cache", +s.dataset.etape !== etape);
+  const indicateurs = $("indicateur-etapes") ? [...$("indicateur-etapes").children] : [];
+  indicateurs.forEach((el, i) => {
+    el.classList.toggle("actif", i === etape - 1);
+    el.classList.toggle("fait", i < etape - 1);
+    if (i === etape - 1) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
+  });
+  rafraichirApercu();
+}
+
+function montrerEcran(principal) {
+  $("assistant").classList.toggle("cache", principal);
+  $("ecran-principal").classList.toggle("cache", !principal);
+  if (!principal) { finEnCours = false; montrerEtape(etape); }
+}
+
+document.addEventListener("click", async (e) => {
+  const suivant = e.target.closest(".btn-suivant"), precedent = e.target.closest(".btn-precedent");
+  if (precedent) montrerEtape(etape - 1);
+  if (suivant) {
+    if (etape < etapes().length) montrerEtape(etape + 1);
+    else await terminerAssistant();
+  }
+});
+
+async function terminerAssistant() {
+  await api("/api/assistant", {fini: true}).catch(() => {});
+  montrerEcran(true);
+}
+
+$("btn-verifier")?.addEventListener("click", async () => {
+  await api("/api/recaler", {}).catch(() => {});
+  texte("message-minimap", "Nouvelle recherche de la carte… Garde Valorant affiché quelques secondes.");
+});
+
+$("btn-lier")?.addEventListener("click", async () => {
+  const code = $("champ-code-liaison").value;
+  try {
+    await api("/api/lier", {code});
+    texte("message-liaison", "Connexion au salon…");
+  } catch (err) { texte("message-liaison", err.message); }
+});
+$("champ-code-liaison")?.addEventListener("input", (e) => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 11);
+});
+$("champ-code-liaison")?.addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-lier").click(); });
+
+// --- écran principal -----------------------------------------------------------------------------
+$("btn-pause")?.addEventListener("click", async () => { await api("/api/pause", {pause: !(etat && etat.pause)}).catch(() => {}); });
+$("btn-assistant")?.addEventListener("click", () => { montrerEtape(1); montrerEcran(false); });
+$("btn-delier")?.addEventListener("click", async () => { await api("/api/delier", {}).catch(() => {}); });
+
+const POSITION = {
+  ok: ["ok", "Position OK", "Ta position est envoyée à ton salon. Garde ce logiciel ouvert pendant la partie."],
+  douteux: ["attention", "Position incertaine", "Ton icône n'est pas visible sur la minimap pour l'instant."],
+  fige: ["attention", "Minimap non visible", "Reviens en jeu : menu, carte M ou autre fenêtre devant la minimap."],
+  loin: ["neutre", "Hors de la partie", "Les autres ne t'entendent plus en mode proximité. Reviens en jeu."],
+  cherche: ["attention", "Recherche de la minimap…", "Lance une partie : la carte est reconnue en quelques secondes."],
+};
+
+function afficher(e) {
+  etat = e;
+  const pos = e.position, li = e.liaison;
+  let [classe, titre, explication] = POSITION[pos.etat] || POSITION.cherche;
+  if (e.pause) [classe, titre, explication] = ["neutre", "En pause", "Ta position n'est plus envoyée. Clique sur « Reprendre » pour revenir."];
+  else if (e.capture) [classe, titre, explication] = ["neutre", "En attente de Valorant", e.capture];
+  else if (pos.message === "carte non reconnue")
+    explication = `Carte pas encore reconnue. Cartes disponibles : ${e.cartes_connues.join(", ")}. Vérifie les réglages de la minimap.`;
+
+  // Écran principal
+  badge($("statut-principal"), classe, titre);
+  texte("statut-texte", explication);
+  const salon = li.etat === "relie" ? `${li.salon} · ${li.joueurs} joueur${li.joueurs > 1 ? "s" : ""}${li.navigateur ? "" : " · ouvre aussi le site !"}`
+    : li.etat === "connexion" ? "Connexion…" : li.etat === "coupe" ? li.message
+    : li.etat === "refuse" ? li.message : "Aucun : ouvre le site, rejoins un salon";
+  texte("salon-actuel", salon);
+  texte("pseudo-actuel", li.pseudo || "—");
+  texte("map-actuelle", e.carte ? e.carte.charAt(0).toUpperCase() + e.carte.slice(1) : "Pas encore reconnue");
+  texte("etat-position", pos.x === null ? titre : `${titre} · x ${pos.x} m, y ${pos.y} m`);
+  if ($("btn-pause")) {
+    $("btn-pause").textContent = e.pause ? "Reprendre" : "Mettre en pause";
+    $("btn-pause").setAttribute("aria-pressed", String(e.pause));
+  }
+  $("btn-delier")?.classList.toggle("cache", !li.liaison);
+  texte("version", e.version);
+
+  // Assistant, étape 3 : vérification de la minimap
+  const minimapOk = pos.etat === "ok";
+  badge($("etat-minimap"), minimapOk ? "ok" : e.capture ? "neutre" : "attention",
+        minimapOk ? "Minimap détectée · position OK" : e.capture ? "Valorant non détecté" : titre);
+  texte("message-minimap", minimapOk ? "Parfait ! Ton icône est entourée en vert sur l'aperçu." : explication);
+  texte("map-detectee", e.carte ? e.carte.charAt(0).toUpperCase() + e.carte.slice(1) : "pas encore reconnue");
+
+  // Assistant, étape 4 : liaison
+  if (li.etat === "relie") texte("message-liaison", `Relié au salon ${li.salon} en tant que ${li.pseudo} ✔`);
+  else if (li.etat === "refuse" || li.etat === "coupe") texte("message-liaison", li.message);
+  const relie = li.etat === "relie";
+  const attente = document.querySelector(".attente");
+  if (attente) {
+    attente.lastChild.textContent = relie ? `Relié au salon ${li.salon} : c'est prêt !` : "Le logiciel attend ton salon…";
+    attente.classList.toggle("attente--ok", relie);
+  }
+  // Relié pendant la dernière étape (ou en y arrivant) : l'assistant se termine tout seul
+  if (relie && !finEnCours && !$("assistant").classList.contains("cache") && etape === etapes().length) {
+    finEnCours = true;
+    setTimeout(terminerAssistant, 1500);
+  }
+}
+
+function rafraichirApercu() {
+  const img = $("apercu-minimap");
+  if (!img || $("assistant").classList.contains("cache") || etape !== 3) return;
+  const nouvelle = new Image();
+  nouvelle.onload = () => { img.src = nouvelle.src; img.classList.add("charge"); };
+  nouvelle.src = "/api/apercu.png?t=" + Date.now();
+}
+
+let premier = true;
+async function boucle() {
+  try {
+    const e = await api("/api/etat");
+    if (premier) { premier = false; montrerEcran(e.assistant_fini); }
+    afficher(e);
+  } catch (err) {
+    badge($("statut-principal"), "erreur", "Logiciel arrêté");
+    texte("statut-texte", "Le logiciel ne répond plus. Relance-le depuis le menu Démarrer.");
+  }
+}
+setInterval(boucle, 500);
+setInterval(rafraichirApercu, 1000);
+boucle();

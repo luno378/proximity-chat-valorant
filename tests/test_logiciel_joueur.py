@@ -1,0 +1,214 @@
+"""Logiciel joueur : calage de la minimap, icône, moteur de position, fenêtre locale (sécurité)."""
+
+import json
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import cv2
+import numpy as np
+
+from logiciel import app as appli
+from logiciel import minimap
+from logiciel.position import CONFIRMER_SAUT, FIGE, MoteurIcone
+
+GRIS = (128, 128, 128)
+JAUNE = tuple(int(c) for c in cv2.cvtColor(np.uint8([[[30, 91, 225]]]), cv2.COLOR_HSV2BGR)[0, 0])
+
+
+def fausse_reference(graine=4, taille=(300, 280)):
+    """Sol (1) en couloirs et salles sur fond vide (0), sans symétrie."""
+    rng = np.random.default_rng(graine)
+    h, l = taille[1], taille[0]
+    freq = np.zeros((h, l), np.float32)
+    for _ in range(18):
+        x, y = rng.integers(10, l - 70), rng.integers(10, h - 70)
+        freq[y:y + rng.integers(15, 60), x:x + rng.integers(15, 60)] = 1.0
+    return minimap.Carte("test", freq, 120.0)
+
+
+def fausse_minimap(carte, echelle=0.8, decalage=(40, 30), icone_ref=None, taille=(420, 380), rayon=8, graine=1):
+    """Image normalisée : décor sombre et bruité, carte posée à (décalage, échelle), icône jaune."""
+    rng = np.random.default_rng(graine)
+    image = rng.integers(10, 60, (taille[1], taille[0], 3)).astype(np.uint8)
+    sol = cv2.resize(carte.frequence, None, fx=echelle, fy=echelle, interpolation=cv2.INTER_NEAREST) > 0.5
+    x0, y0 = decalage
+    zone = image[y0:y0 + sol.shape[0], x0:x0 + sol.shape[1]]
+    zone[sol] = GRIS
+    if icone_ref is not None:
+        cx, cy = int(round(x0 + icone_ref[0] * echelle)), int(round(y0 + icone_ref[1] * echelle))
+        cv2.circle(image, (cx, cy), rayon, JAUNE, 2)
+        cv2.circle(image, (cx, cy), rayon - 2, (40, 60, 150), -1)
+    return image
+
+
+def point_de_sol(carte, n=0):
+    ys, xs = np.nonzero(cv2.erode((carte.frequence > 0.5).astype(np.uint8), np.ones((9, 9), np.uint8)))
+    i = (n * 7919) % len(xs)
+    return float(xs[i]), float(ys[i])
+
+
+class TestMinimap(unittest.TestCase):
+    def test_coin_de_l_ecran(self):
+        self.assertEqual(minimap.zone_coin(1920, 1200), (0, 60, 653, 605))   # bandes noires 16:10
+        self.assertEqual(minimap.zone_coin(1920, 1080), (0, 0, 653, 605))
+        self.assertEqual(minimap.zone_coin(2560, 1440)[2:], (870, 806))
+
+    def test_calage_retrouve_echelle_et_decalage(self):
+        carte = fausse_reference()
+        image = fausse_minimap(carte)
+        calage = minimap.caler([minimap.signer(image)], [carte])
+        self.assertGreater(calage.score, minimap.SCORE_CALAGE)
+        self.assertAlmostEqual(calage.echelle, 0.8, delta=0.01)
+        mx, my = calage.en_metres(40 + 100 * 0.8, 30 + 50 * 0.8)
+        self.assertAlmostEqual(mx, 100 * carte.metres_par_px, delta=0.8)
+        self.assertAlmostEqual(my, 50 * carte.metres_par_px, delta=0.8)
+        self.assertGreater(calage.visibilite(minimap.signer(image)), minimap.SCORE_VISIBLE)
+        self.assertLess(calage.visibilite(minimap.signer(np.zeros_like(image))), minimap.SCORE_VISIBLE)
+
+    def test_icone_toutes_tailles(self):
+        image = np.full((120, 120, 3), GRIS, np.uint8)
+        cv2.circle(image, (60, 50), 10, JAUNE, 2)
+        cv2.circle(image, (60, 50), 8, (40, 60, 150), -1)
+        x, y, score, second, rayon = minimap.trouver_icone_tous_rayons(image)
+        self.assertLess(np.hypot(x - 60, y - 50), 1.0)
+        self.assertIn(rayon, (9, 10, 11))
+        self.assertGreater(score, minimap.SCORE_ICONE)
+
+
+class TestMoteurIcone(unittest.TestCase):
+    def setUp(self):
+        self.carte = fausse_reference()
+        self.moteur = MoteurIcone([self.carte])
+
+    def image(self, n, **k):
+        return fausse_minimap(self.carte, icone_ref=point_de_sol(self.carte, n), graine=n, **k)
+
+    def caler(self, t=0.0):
+        for i in range(3):
+            r = self.moteur.traiter(self.image(0), t + 0.25 * i)
+        return r
+
+    def test_position_en_metres(self):
+        r = self.caler()
+        self.assertEqual(r.etat, "ok", r)
+        px, py = point_de_sol(self.carte, 0)
+        self.assertLess(np.hypot(r.x - px * self.carte.metres_par_px, r.y - py * self.carte.metres_par_px), 1.0)
+
+    def test_minimap_perdue_puis_loin(self):
+        self.caler()
+        r = self.moteur.traiter(np.zeros((380, 420, 3), np.uint8), 1.0)
+        self.assertEqual(r.etat, "fige")
+        self.assertIsNotNone(r.x)
+        r = self.moteur.traiter(np.zeros((380, 420, 3), np.uint8), 1.0 + FIGE + 0.5)
+        self.assertEqual(r.etat, "loin")
+        self.assertIsNone(r.x)
+
+    def test_saut_a_confirmer(self):
+        self.caler()
+        loin_n = next(n for n in range(1, 50) if np.hypot(*np.subtract(point_de_sol(self.carte, n), point_de_sol(self.carte, 0))) * self.carte.metres_par_px > 20)
+        etats = [self.moteur.traiter(self.image(loin_n), 1.0 + 0.25 * k).etat for k in range(CONFIRMER_SAUT)]
+        self.assertEqual(etats[0], "douteux")
+        self.assertEqual(etats[-1], "ok")
+
+    def test_pause(self):
+        self.caler()
+        r = self.moteur.absent(1.0, "en pause", etat="loin")
+        self.assertEqual(r.etat, "loin")
+
+
+class CaptureFixe:
+    def coin(self):
+        return None, "Valorant n'est pas lancé (ou est réduit)."
+
+
+class TestFenetreLocale(unittest.TestCase):
+    """La petite page du logiciel n'écoute que ce PC, et seuls notre fenêtre et notre site
+    peuvent la commander (un autre site ouvert dans le navigateur ne doit rien pouvoir faire)."""
+
+    def setUp(self):
+        self.dossier = TemporaryDirectory()
+        self.app = appli.Application(CaptureFixe(), Path(self.dossier.name), "http://127.0.0.1:8787")
+        self.app.liaison.arreter()     # pas de vraie connexion au serveur : les états sont posés par les tests
+        self.serveur = ThreadingHTTPServer(("127.0.0.1", 0), appli.creer_gestionnaire(self.app))
+        self.port = self.serveur.server_address[1]
+        self.anciens_hotes = appli.HOTES_LOCAUX
+        appli.HOTES_LOCAUX = {f"127.0.0.1:{self.port}"}
+        threading.Thread(target=self.serveur.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.serveur.shutdown()
+        self.serveur.server_close()
+        self.app.liaison.arreter()
+        appli.HOTES_LOCAUX = self.anciens_hotes
+        self.dossier.cleanup()
+
+    def requete(self, chemin, donnees=None, entetes=None, methode=None):
+        corps = None if donnees is None else json.dumps(donnees).encode()
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{chemin}", corps, entetes or {}, method=methode)
+        if corps is not None:
+            r.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(r, timeout=5) as rep:
+                return rep.status, dict(rep.headers), rep.read()
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read()
+
+    def test_etat_seulement_pour_la_fenetre(self):
+        self.assertEqual(self.requete("/api/etat")[0], 403)
+        statut, _, corps = self.requete("/api/etat", entetes={"X-Proximity-Chat": "1"})
+        self.assertEqual(statut, 200)
+        self.assertIn("position", json.loads(corps))
+        autre = {"X-Proximity-Chat": "1", "Origin": "https://mechant.example"}
+        self.assertEqual(self.requete("/api/pause", {"pause": True}, autre)[0], 403)
+        self.assertFalse(self.app.pause)
+
+    def test_liaison_par_notre_site_seulement(self):
+        statut, _, _ = self.requete("/lier", {"liaison": "ABCDEF1234"}, {"Origin": "https://mechant.example"})
+        self.assertEqual(statut, 403)
+        self.assertEqual(self.app.config["liaison"], "")
+        statut, entetes, _ = self.requete("/lier", {"liaison": "abcdef-1234"}, {"Origin": "http://127.0.0.1:8787"})
+        self.assertEqual(statut, 200)
+        self.assertEqual(entetes.get("Access-Control-Allow-Origin"), "http://127.0.0.1:8787")
+        self.assertEqual(self.app.config["liaison"], "ABCDEF1234")
+        self.assertEqual(json.loads((Path(self.dossier.name) / "config.json").read_text(encoding="utf-8"))["liaison"], "ABCDEF1234")
+        statut, entetes, _ = self.requete("/lier", entetes={"Origin": "http://127.0.0.1:8787",
+                                                            "Access-Control-Request-Private-Network": "true"}, methode="OPTIONS")
+        self.assertEqual(statut, 204)
+        self.assertEqual(entetes.get("Access-Control-Allow-Private-Network"), "true")
+
+    def test_autre_onglet_ne_vole_pas_le_logiciel(self):
+        site = {"Origin": "http://127.0.0.1:8787"}
+        li = self.app.liaison
+        self.assertEqual(self.requete("/lier", {"liaison": "AAAAAA1111", "auto": True}, site)[0], 200)
+        generation = li._generation
+        # Juste après une liaison : protégée, le temps de savoir si la page du salon est ouverte
+        self.assertEqual(self.requete("/lier", {"liaison": "BBBBBB2222", "auto": True}, site)[0], 409)
+        li.change_a -= 60
+        li.etat, li.navigateur = "relie", True              # salon ouvert dans un onglet
+        statut, _, corps = self.requete("/lier", {"liaison": "BBBBBB2222", "auto": True}, site)
+        self.assertEqual(statut, 409)
+        self.assertTrue(json.loads(corps)["occupe"])
+        self.assertEqual(self.app.config["liaison"], "AAAAAA1111")
+        # Le même code redonné : accepté, et surtout pas de reconnexion
+        self.assertEqual(self.requete("/lier", {"liaison": "AAAAAA1111", "auto": True}, site)[0], 200)
+        self.assertEqual(li._generation, generation)
+        # Clic sur « Relier automatiquement » (pas auto) : toujours accepté
+        self.assertEqual(self.requete("/lier", {"liaison": "BBBBBB2222"}, site)[0], 200)
+        self.assertEqual(self.app.config["liaison"], "BBBBBB2222")
+        li.change_a -= 60
+        li.etat, li.navigateur = "relie", False             # onglet fermé : on peut changer
+        self.assertEqual(self.requete("/lier", {"liaison": "CCCCCC3333", "auto": True}, site)[0], 200)
+        self.assertEqual(self.app.config["liaison"], "CCCCCC3333")
+
+    def test_pas_de_fichier_hors_de_l_interface(self):
+        self.assertEqual(self.requete("/../app.py")[0], 404)
+        self.assertEqual(self.requete("/%2e%2e/liaison.py")[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

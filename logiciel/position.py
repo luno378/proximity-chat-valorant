@@ -1,0 +1,141 @@
+"""Moteur de position du logiciel joueur (minimap « carte entière fixe »).
+
+À chaque capture du coin de l'écran (4 par seconde), il rend un état et une position en mètres.
+
+États :
+  "cherche"  pas encore de position (carte pas encore reconnue, ou après « loin »)
+  "ok"       position fiable (son icône trouvée sur la minimap)
+  "douteux"  minimap vue mais icône pas trouvée, ou saut à confirmer : on garde l'ancienne position
+  "fige"     minimap plus visible (menu, carte M, alt-tab) : ancienne position gardée FIGE secondes
+  "loin"     rien de fiable depuis trop longtemps : le joueur est mis « loin de tout »
+"""
+
+import threading
+from collections import deque
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from logiciel import minimap
+
+VITESSE_MAX = 7.0            # m/s : course (~6,75 m/s) avec un peu de marge
+SAUT_TOLERE = 3.0            # m : en plus du déplacement possible
+CONFIRMER_SAUT = 2           # captures concordantes pour accepter un saut (téléportation, manche)
+FIGE = 3.0                   # s : position gardée quand la minimap disparaît
+CAPTURES_CALAGE = 6          # captures moyennées pour caler la carte
+RECALER_APRES = 6.0          # s de minimap « pas à sa place » avant de recaler (autre carte...)
+RAYON_VERROUILLE_APRES = 4   # détections au même rayon avant de ne plus chercher que celui-là
+
+
+@dataclass
+class Resultat:
+    etat: str
+    x: float | None = None
+    y: float | None = None
+    carte: str = ""
+    message: str = ""
+    score_icone: float = 0.0
+    visibilite: float = 0.0
+    icone_ecran: tuple | None = None     # (x, y, rayon) dans l'image normalisée, pour l'aperçu
+
+
+@dataclass
+class MoteurIcone:
+    cartes: list
+    calage: minimap.Calage | None = None
+    position: tuple | None = None        # dernière position fiable (m)
+    t_ok: float | None = None
+    candidat: tuple | None = None        # (x, y, n) saut en attente
+    rayon: float | None = None
+    rayons_vus: list = field(default_factory=list)
+    recentes: deque = field(default_factory=lambda: deque(maxlen=CAPTURES_CALAGE))
+    pas_a_sa_place_depuis: float | None = None
+    _verrou: threading.Lock = field(default_factory=threading.Lock)
+
+    def oublier_calage(self):
+        self.calage = None
+        self.recentes.clear()
+        self.rayon = None
+        self.rayons_vus.clear()
+
+    def traiter(self, coin_normalise: np.ndarray, t: float) -> Resultat:
+        with self._verrou:
+            return self._traiter(coin_normalise, t)
+
+    def absent(self, t: float, message: str, etat: str = "fige") -> Resultat:
+        """Rien à capturer (jeu fermé, réduit...) ou logiciel en pause."""
+        with self._verrou:
+            if etat == "loin":
+                self.position = None
+            return self._sans_position(t, etat, message, 0.0)
+
+    def _traiter(self, coin, t):
+        signee = minimap.signer(coin)
+
+        # 1. Carte pas encore calée : on accumule quelques captures puis on cale
+        if self.calage is None or self.calage.taille != (coin.shape[1], coin.shape[0]):
+            if (signee > 0).mean() < 0.03:       # pas de sol gris du tout : menu, bureau...
+                self.recentes.clear()
+                return self._sans_position(t, "fige", "minimap non détectée", 0.0)
+            self.recentes.append(signee)
+            if len(self.recentes) < min(3, CAPTURES_CALAGE):
+                return self._sans_position(t, "cherche", "recherche de la carte…", 0.0)
+            calage = minimap.caler(list(self.recentes), self.cartes)
+            if calage is None or calage.score < minimap.SCORE_CALAGE:
+                self.recentes.popleft()
+                return self._sans_position(t, "cherche", "carte non reconnue", calage.score if calage else 0.0)
+            self.calage = calage
+            self.pas_a_sa_place_depuis = None
+
+        # 2. La minimap est-elle affichée, à sa place ?
+        vis = self.calage.visibilite(signee)
+        if vis < minimap.SCORE_VISIBLE:
+            if self.pas_a_sa_place_depuis is None:
+                self.pas_a_sa_place_depuis = t
+            elif t - self.pas_a_sa_place_depuis > RECALER_APRES and (signee > 0).mean() > 0.05:
+                self.oublier_calage()             # du sol, mais pas à la bonne place : autre carte ?
+            return self._sans_position(t, "fige", "minimap non détectée", vis)
+        self.pas_a_sa_place_depuis = None
+
+        # 3. Son icône
+        sol = self.calage.sol_ecran
+        if self.rayon is None:
+            x, y, score, second, rayon = minimap.trouver_icone_tous_rayons(coin, sol)
+        else:
+            x, y, score, second = minimap.trouver_icone(coin, self.rayon, sol)
+            rayon = self.rayon
+        if score < minimap.SCORE_ICONE:
+            return self._sans_position(t, "douteux", "icône introuvable (mort ? caché ?)", vis, score)
+        if self.rayon is None:
+            self.rayons_vus.append(rayon)
+            if len(self.rayons_vus) >= RAYON_VERROUILLE_APRES and len(set(self.rayons_vus[-RAYON_VERROUILLE_APRES:])) == 1:
+                self.rayon = rayon
+        mx, my = self.calage.en_metres(x, y)
+        icone = (x, y, rayon)
+
+        # 4. Saut trop grand par rapport au temps écoulé ? Il faut le confirmer
+        if self.position is not None:
+            d = float(np.hypot(mx - self.position[0], my - self.position[1]))
+            if d > VITESSE_MAX * (t - self.t_ok) + SAUT_TOLERE:
+                if self.candidat and np.hypot(mx - self.candidat[0], my - self.candidat[1]) <= SAUT_TOLERE:
+                    n = self.candidat[2] + 1
+                else:
+                    n = 1
+                self.candidat = (mx, my, n)
+                if n < CONFIRMER_SAUT:
+                    r = self._sans_position(t, "douteux", "saut à confirmer", vis, score, garder_candidat=True)
+                    r.icone_ecran = icone
+                    return r
+        self.position, self.t_ok, self.candidat = (mx, my), t, None
+        return Resultat("ok", mx, my, self.calage.carte.nom, "", score, vis, icone)
+
+    def _sans_position(self, t, etat, message, vis, score=0.0, garder_candidat=False):
+        if not garder_candidat:
+            self.candidat = None
+        nom = self.calage.carte.nom if self.calage else ""
+        if self.position is None:
+            return Resultat(etat if etat in ("fige", "loin") else "cherche", None, None, nom, message, score, vis)
+        if t - self.t_ok > FIGE:
+            self.position = None
+            return Resultat("loin", None, None, nom, message, score, vis)
+        return Resultat(etat, self.position[0], self.position[1], nom, message, score, vis)

@@ -2,6 +2,8 @@
 mss              # capture d'écran rapide
 opencv-python    # traitement d'image (et fenêtres de test)
 numpy            # calculs sur les images
+websockets       # logiciel joueur : liaison avec le salon
+pyinstaller      # fabrication de l'exe (installateur\construire.ps1)
 
 # --- Plus tard (on les installera le moment venu) ---
 # discord.py     # étape 4 : bot Discord

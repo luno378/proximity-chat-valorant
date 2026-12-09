@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transparence · Ce que fait le logiciel · Proximity Chat</title>
+  <meta name="description" content="Ce que fait le logiciel Proximity Chat, et ce qu'il ne fait jamais : captures de la minimap uniquement, pas de lecture de la mémoire du jeu, pas d'injection, code open source.">
+  <meta name="theme-color" content="#05060c">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+
+  <header class="nav">
+    <div class="conteneur nav__inner">
+      <a class="logo" href="/" aria-label="Proximity Chat, accueil">
+        <img src="/img/logo.svg" alt="" width="34" height="34">
+        <span>Proximity <b>Chat</b></span>
+      </a>
+      <nav aria-label="Navigation principale">
+        <ul class="nav__liens">
+          <li><a href="/#comment">Comment ça marche</a></li>
+          <li><a href="/transparence" aria-current="page">Transparence</a></li>
+          <li><a href="/verifier">Sécurité</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="btn btn--primaire btn--petit nav__cta" href="/salon">Ouvrir l'app web</a>
+      <details class="nav__mobile">
+        <summary class="btn btn--secondaire btn--icone btn--petit" aria-label="Ouvrir le menu">
+          <svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="icone-fermer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </summary>
+        <nav class="nav__panneau" aria-label="Navigation mobile">
+          <a href="/#comment">Comment ça marche</a>
+          <a href="/transparence" aria-current="page">Transparence</a>
+          <a href="/verifier">Sécurité</a>
+          <a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a>
+          <a class="btn btn--primaire" href="/salon">Ouvrir l'app web</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <header class="page-tete">
+      <div class="conteneur">
+        <p class="surtitre apparait">Transparence</p>
+        <h1 class="apparait" style="--delai: 80ms">Ce que fait le logiciel, <span class="texte-degrade">et ce qu'il ne fait pas.</span></h1>
+        <p class="chapeau apparait" style="--delai: 160ms">Tu installes un programme sur ton PC&nbsp;: tu as le droit de savoir exactement ce qu'il fait. Voici tout, expliqué simplement.</p>
+      </div>
+    </header>
+
+    <!-- Fait / ne fait jamais -->
+    <section class="section section--serree section--lueur-gauche" aria-label="Ce que fait le logiciel et ce qu'il ne fait jamais" style="padding-top: 8px">
+      <div class="conteneur comparatif">
+        <article class="carte carte--ok revele">
+          <div class="carte__titre">
+            <span class="pastille-icone pastille-icone--grande" style="background: linear-gradient(140deg, rgba(62,224,161,.4), rgba(47,216,240,.18)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 8px 22px -8px rgba(62,224,161,.7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+            <h2>Ce qu'il fait</h2>
+          </div>
+          <ul class="liste-icones">
+            <li><span><strong>Il regarde seulement le coin de la minimap.</strong>Environ 4 captures par seconde de cette petite zone de l'écran. Rien d'autre.</span></li>
+            <li><span><strong>Il analyse les images sur ton PC.</strong>Les captures ne quittent jamais ton ordinateur.</span></li>
+            <li><span><strong>Il envoie ta position et un état au salon.</strong>Ta position sur la carte (en mètres) et un état&nbsp;: minimap détectée, position OK ou perdue.</span></li>
+          </ul>
+        </article>
+
+        <article class="carte carte--non revele">
+          <div class="carte__titre">
+            <span class="pastille-icone pastille-icone--grande" style="background: linear-gradient(140deg, rgba(255,111,134,.38), rgba(255,143,94,.16)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 8px 22px -8px rgba(255,111,134,.65)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></span>
+            <h2>Ce qu'il ne fait jamais</h2>
+          </div>
+          <ul class="liste-icones liste-icones--non">
+            <li><span><strong>Lire ou modifier la mémoire du jeu.</strong>Il n'ouvre jamais le processus du jeu.</span></li>
+            <li><span><strong>Injecter du code.</strong>Rien n'est ajouté, modifié ou chargé dans le jeu.</span></li>
+            <li><span><strong>Lire le trafic réseau du jeu.</strong>Les échanges entre le jeu et ses serveurs ne sont pas regardés.</span></li>
+            <li><span><strong>Simuler le clavier ou la souris.</strong>Il ne joue jamais à ta place.</span></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Trajet des données -->
+    <section class="section section--serree section--lueur-droite" aria-labelledby="titre-trajet">
+      <div class="conteneur">
+        <header class="section__tete revele">
+          <p class="surtitre">Tes données</p>
+          <h2 id="titre-trajet">Le trajet de tes données</h2>
+          <p>Ta position sert uniquement à calculer les volumes. Les autres joueurs ne la voient jamais.</p>
+        </header>
+
+        <div class="carte revele" style="padding-block: clamp(32px, 5vw, 48px)">
+          <ol class="flux-donnees">
+            <li>
+              <span class="flux-donnees__icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><rect x="7.5" y="7.5" width="5" height="5" rx="1"/></svg></span>
+              <h3>Ton écran</h3>
+              <p>Le logiciel capture le coin de la minimap.</p>
+              <span class="flux-donnees__donnee">~4 images/s</span>
+            </li>
+            <li>
+              <span class="flux-donnees__icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+              <h3>Ton PC</h3>
+              <p>Il trouve ta position. Les images restent ici.</p>
+              <span class="flux-donnees__donnee">position + état</span>
+            </li>
+            <li>
+              <span class="flux-donnees__icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <h3>Serveur du salon</h3>
+              <p>Il calcule qui entend qui, et à quel volume.</p>
+              <span class="flux-donnees__donnee">volumes seulement</span>
+            </li>
+            <li>
+              <span class="flux-donnees__icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg></span>
+              <h3>Les autres joueurs</h3>
+              <p>Ils reçoivent des volumes, jamais ta position.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="carte revele" style="margin-top: 22px">
+          <h3 style="margin-bottom: 16px">Les 3 états envoyés au salon</h3>
+          <ul class="etats-liste">
+            <li><span class="badge badge--attention">Minimap détectée</span><span>Le logiciel voit ta minimap et cherche ta position.</span></li>
+            <li><span class="badge badge--ok">Position OK</span><span>Ta position est trouvée et utilisée pour les volumes.</span></li>
+            <li><span class="badge badge--erreur">Position perdue</span><span>Le logiciel ne te trouve plus sur la minimap pour l'instant.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compte et code -->
+    <section class="section section--serree" aria-label="Ton compte et le code du logiciel">
+      <div class="conteneur deux-colonnes">
+        <article class="carte bloc-texte revele">
+          <div class="carte__titre">
+            <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg></span>
+            <h2>Vanguard et ton compte</h2>
+          </div>
+          <p>Le logiciel est conçu pour cohabiter avec Vanguard, l'anti-triche de Riot : il fait seulement des captures d'écran, comme un logiciel de stream ou d'enregistrement vidéo, et ne touche jamais au jeu.</p>
+          <p class="alerte alerte--attention">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+            <span><strong>Riot Games n'a pas validé officiellement ce logiciel&nbsp;:</strong> tu l'utilises sous ta responsabilité.</span>
+          </p>
+        </article>
+
+        <article class="carte bloc-texte revele">
+          <div class="carte__titre">
+            <span class="pastille-icone pastille-icone--grande pastille-icone--chaud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span>
+            <h2>Un code ouvert et vérifiable</h2>
+          </div>
+          <ul class="liste-icones">
+            <li><span>Tout le code est public sur <a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a>, sous licence MIT. Chacun peut le lire et le vérifier.</span></li>
+            <li><span>Chaque version est fabriquée à partir de ce code public, avec le script <code>installateur/construire.ps1</code> inclus dans le dépôt : tu peux la refaire toi-même.</span></li>
+            <li><span>Chaque version est analysée sur VirusTotal. Le résultat et le lien vers le rapport complet sont sur la page <a href="/verifier">Sécurité</a>.</span></li>
+            <li><span>Tu peux aussi contrôler le fichier toi-même&nbsp;: tout est expliqué sur la page <a href="/verifier">Vérifier le logiciel</a>.</span></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Désinstaller -->
+    <section class="section section--serree" aria-labelledby="titre-desinstaller" style="padding-top: 0">
+      <div class="conteneur conteneur--etroit">
+        <article class="carte bloc-texte revele">
+          <div class="carte__titre">
+            <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></span>
+            <h2 id="titre-desinstaller">Désinstaller, c'est simple</h2>
+          </div>
+          <ol class="liste-numerotee">
+            <li><span>Ouvre les <strong>Paramètres Windows</strong> (touches <kbd>Windows</kbd> + <kbd>I</kbd>).</span></li>
+            <li><span class="chemin"><span>Applications</span><i aria-hidden="true">→</i><span>Applications installées</span></span></li>
+            <li><span>Cherche <strong>Proximity Chat</strong>, clique sur les trois points, puis sur <strong>Désinstaller</strong>.</span></li>
+          </ol>
+          <p class="texte-pale">Rien ne reste dans le jeu, puisque rien n'y a jamais été installé.</p>
+        </article>
+        <p class="texte-centre texte-pale petit" style="margin-top: 28px">Une question ou un doute&nbsp;? <a href="https://github.com/rooky378/proximity-chat-valorant/issues" rel="noopener">Ouvre une discussion sur GitHub</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div class="pied__haut">
+        <div class="pied__marque">
+          <a class="logo" href="/"><img src="/img/logo.svg" alt="" width="34" height="34"><span>Proximity <b>Chat</b></span></a>
+          <p>Le chat vocal de proximité pour tes parties personnalisées.</p>
+        </div>
+        <ul class="pied__liens">
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>GitHub</a></li>
+          <li><a href="/transparence" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/></svg>Transparence</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant/blob/main/LICENSE" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Licence MIT</a></li>
+        </ul>
+      </div>
+      <p class="pied__mention">Projet de fans open source, non affilié à Riot Games. VALORANT est une marque de Riot Games, Inc.</p>
+    </div>
+  </footer>
+</body>
+</html>

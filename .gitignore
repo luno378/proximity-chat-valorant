@@ -15,3 +15,13 @@ data/enregistrements/
 
 # Script de lancement perso (contient le code du salon)
 lancer_partie.ps1
+
+# Serveur Cloudflare et logiciel joueur
+node_modules/
+.wrangler/
+.dev.vars
+/build/
+/dist/
+*.spec.bak
+
+installateur/.virustotal.key

@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Démo du salon (aperçu sans JS) · Proximity Chat</title>
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Crée ou rejoins un salon vocal de proximité pour ta partie personnalisée.">
+  <meta name="theme-color" content="#05060c">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="page-app">
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+
+  <header class="nav">
+    <div class="conteneur nav__inner">
+      <a class="logo" href="/" aria-label="Proximity Chat, accueil">
+        <img src="/img/logo.svg" alt="" width="34" height="34">
+        <span>Proximity <b>Chat</b></span>
+      </a>
+      <nav aria-label="Navigation principale">
+        <ul class="nav__liens">
+          <li><a href="/#comment">Comment ça marche</a></li>
+          <li><a href="/transparence">Transparence</a></li>
+          <li><a href="/verifier">Sécurité</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="btn btn--secondaire btn--petit nav__cta" href="/telecharger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        Télécharger
+      </a>
+      <details class="nav__mobile">
+        <summary class="btn btn--secondaire btn--icone btn--petit" aria-label="Ouvrir le menu">
+          <svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="icone-fermer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </summary>
+        <nav class="nav__panneau" aria-label="Navigation mobile">
+          <a href="/#comment">Comment ça marche</a>
+          <a href="/transparence">Transparence</a>
+          <a href="/verifier">Sécurité</a>
+          <a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a>
+          <a class="btn btn--secondaire" href="/telecharger">Télécharger pour Windows</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <div class="conteneur">
+
+      <!-- ===================== Écran d'accueil ===================== -->
+      <section id="ecran-accueil" class="ecran cache" aria-labelledby="titre-accueil">
+        <header class="ecran__tete">
+          <p class="surtitre">Salon vocal</p>
+          <h1 id="titre-accueil">Retrouve tes potes <span class="texte-degrade">en vocal de proximité</span></h1>
+          <p class="chapeau">Crée un salon pour ta partie, ou entre le code qu'un ami t'a envoyé.</p>
+        </header>
+
+        <div class="accueil-grille">
+          <section class="carte carte--brillante carte-action" aria-labelledby="titre-creer">
+            <div class="carte__titre">
+              <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+              <h2 id="titre-creer">Créer un salon</h2>
+            </div>
+            <p>Tu deviens l'hôte&nbsp;: c'est toi qui règles les distances du son.</p>
+            <ul class="liste-icones liste-icones--petite">
+              <li>Tu choisis jusqu'où on s'entend dans la partie.</li>
+              <li>Tu peux passer en «&nbsp;tout le monde s'entend&nbsp;» à tout moment.</li>
+            </ul>
+            <div class="champ">
+              <label for="pseudo-creer">Ton pseudo</label>
+              <input id="pseudo-creer" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Ex. Nova">
+            </div>
+            <button id="btn-creer" type="button" class="btn btn--primaire btn--grand btn--bloc">
+              Créer le salon
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </section>
+
+          <section class="carte carte-action" aria-labelledby="titre-rejoindre">
+            <div class="carte__titre">
+              <span class="pastille-icone pastille-icone--grande pastille-icone--chaud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l4 4-4 4M14 12H4"/></svg></span>
+              <h2 id="titre-rejoindre">Rejoindre un salon</h2>
+            </div>
+            <p>Un ami t'a envoyé un code à 6 caractères&nbsp;? Entre-le ici.</p>
+            <div class="champ champ--code">
+              <label for="code-rejoindre">Code du salon</label>
+              <input id="code-rejoindre" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7P2QX" aria-describedby="aide-code">
+              <p id="aide-code" class="champ__aide">6 lettres ou chiffres, sans espace.</p>
+            </div>
+            <div class="champ">
+              <label for="pseudo-rejoindre">Ton pseudo</label>
+              <input id="pseudo-rejoindre" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Ex. Kaï">
+            </div>
+            <button id="btn-rejoindre" type="button" class="btn btn--secondaire btn--grand btn--bloc">Rejoindre le salon</button>
+          </section>
+        </div>
+
+        <p id="erreur-accueil" class="alerte alerte--erreur accueil-erreur cache" role="alert"></p>
+
+        <ul class="conseils">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Lance le logiciel sur ton PC pour que ta position soit connue. <a href="/telecharger">Le télécharger</a></span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Ton navigateur va te demander l'accès au micro&nbsp;: accepte-le.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>Utilise un casque pour éviter l'écho chez les autres.</span></li>
+        </ul>
+      </section>
+
+      <!-- ===================== Écran du salon ===================== -->
+      <section id="ecran-salon" class="ecran" aria-labelledby="titre-salon">
+        <h1 id="titre-salon" class="visuellement-cache">Salon vocal</h1>
+
+        <header class="carte salon-tete">
+          <div class="salon-tete__code">
+            <p class="surtitre">Code du salon</p>
+            <p id="code-salon" class="code-geant">M4R9TZ</p>
+            <p id="mode-actuel" class="mode-actuel">Proximité&nbsp;: plein volume jusqu'à 6&nbsp;m, plus rien après 24&nbsp;m</p>
+          </div>
+          <div class="salon-tete__actions">
+            <button id="btn-copier-lien" type="button" class="btn btn--secondaire">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              Copier le lien
+            </button>
+            <button id="btn-quitter" type="button" class="btn btn--danger">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M14 8l4 4-4 4M18 12H9"/></svg>
+              Quitter
+            </button>
+          </div>
+        </header>
+
+        <div class="salon-grille">
+          <div class="salon-cote">
+            <!-- Mon logiciel -->
+            <section class="carte" aria-labelledby="titre-logiciel">
+              <div class="carte__tete">
+                <div class="carte__titre">
+                  <span class="pastille-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+                  <h2 id="titre-logiciel">Mon logiciel</h2>
+                </div>
+                <span id="etat-logiciel" class="badge badge--ok">Relié</span>
+              </div>
+              <div class="code-boite logiciel-code">
+                <span class="code-boite__label" id="lbl-code-liaison">Code de liaison</span>
+                <p id="code-liaison" class="code-geant code-geant--moyen" aria-labelledby="lbl-code-liaison">K7P2QX</p>
+              </div>
+              <button id="btn-lier-auto" type="button" class="btn btn--primaire btn--bloc">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                Relier automatiquement
+              </button>
+              <p class="aide">Lance le logiciel Proximity Chat sur ce PC&nbsp;: il se relie tout seul. Sinon, tape ce code dans le logiciel.</p>
+            </section>
+
+            <!-- Mon micro -->
+            <section class="carte" aria-labelledby="titre-micro">
+              <div class="carte__tete">
+                <div class="carte__titre">
+                  <span class="pastille-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></span>
+                  <h2 id="titre-micro">Mon micro</h2>
+                </div>
+              </div>
+
+              <div class="champ">
+                <label for="choix-micro">Micro utilisé</label>
+                <select id="choix-micro">
+                  <option value="">Micro par défaut</option>
+                  <option value="casque" selected>Casque gamer (USB)</option>
+                </select>
+              </div>
+
+              <div class="micro-ligne">
+                <div class="micro-ligne__tete"><span id="lbl-niveau-micro">Niveau du micro</span><span>Parle pour tester</span></div>
+                <div id="niveau-micro" class="jauge jauge--voix jauge--epaisse jauge--segments" role="meter" aria-labelledby="lbl-niveau-micro" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.62" style="--niveau: 0.62"></div>
+              </div>
+
+              <div class="champ" style="margin-top: 16px">
+                <label for="mode-micro">Comment parler</label>
+                <select id="mode-micro">
+                  <option value="voix">Détection de la voix</option>
+                  <option value="touche" selected>Appuyer pour parler</option>
+                </select>
+              </div>
+
+              <div class="ligne-ptt">
+                <span id="lbl-touche-ptt">Touche pour parler</span>
+                <button id="touche-ptt" type="button" class="btn btn--secondaire btn--petit touche" aria-describedby="lbl-touche-ptt">V</button>
+              </div>
+              <p id="aide-ptt" class="alerte alerte--attention aide-ptt">La touche ne marche que si cette page est au premier plan. En jeu, utilise la détection de la voix.</p>
+
+              <div class="micro-actions">
+                <button id="btn-muet" type="button" class="btn btn--secondaire btn--bascule btn--bloc" aria-pressed="false">
+                  <span class="si-inactif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>Couper mon micro</span>
+                  <span class="si-actif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 10V6a3 3 0 0 0-5.7-1.3"/><path d="M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3M9 21h6"/></svg>Micro coupé · réactiver</span>
+                </button>
+              </div>
+
+              <div class="champ" style="margin-top: 18px">
+                <label for="volume-general">Volume général</label>
+                <input id="volume-general" type="range" min="0" max="100" step="1" value="80" style="--remplissage: 0.8">
+              </div>
+            </section>
+
+            <!-- Réglages du salon (hôte uniquement) -->
+            <section id="reglages-createur" class="carte carte--brillante reglages" aria-labelledby="titre-reglages">
+              <div class="carte__tete">
+                <div class="carte__titre">
+                  <span class="pastille-icone pastille-icone--chaud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>
+                  <h2 id="titre-reglages">Réglages du salon</h2>
+                </div>
+                <span class="etiquette">Hôte</span>
+              </div>
+              <p class="aide" style="margin: -6px 0 16px">Toi seul vois ces réglages. Ils s'appliquent à tout le salon.</p>
+
+              <div id="mode-salon" class="segmente" role="group" aria-label="Mode du salon">
+                <button type="button" data-mode="tous" aria-pressed="false">Tout le monde s'entend</button>
+                <button type="button" data-mode="proximite" class="actif" aria-pressed="true">Proximité</button>
+              </div>
+
+              <div class="champ">
+                <div class="champ__ligne">
+                  <label for="distance-pleine">Plein volume jusqu'à</label>
+                  <output id="val-distance-pleine" for="distance-pleine">6 m</output>
+                </div>
+                <input id="distance-pleine" type="range" min="2" max="30" step="1" value="6" style="--remplissage: 0.143">
+              </div>
+              <div class="champ">
+                <div class="champ__ligne">
+                  <label for="distance-silence">Plus rien à partir de</label>
+                  <output id="val-distance-silence" for="distance-silence">24 m</output>
+                </div>
+                <input id="distance-silence" type="range" min="10" max="80" step="1" value="24" style="--remplissage: 0.2">
+              </div>
+
+              <div class="schema-distance" aria-hidden="true">
+                <div class="schema-distance__barre"></div>
+                <div class="schema-distance__legende"><span>Plein volume</span><span>De moins en moins fort</span><span>Silence</span></div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Joueurs -->
+          <section class="salon-principal" aria-labelledby="titre-joueurs">
+            <div class="salon-principal__tete">
+              <h2 id="titre-joueurs">Joueurs</h2>
+              <p class="texte-pale petit" style="margin: 0">Le volume suit la distance dans la partie.</p>
+            </div>
+            <div id="liste-joueurs" class="joueurs-grille">
+              <!-- Exemple 1 : ma propre carte (.moi-carte) -->
+              <article class="joueur moi-carte">
+                <div class="joueur__tete">
+                  <span class="avatar" aria-hidden="true" style="--teinte: 40">N</span>
+                  <div class="joueur__identite">
+                    <p class="joueur__nom"><span class="nom">Nova</span><span class="moi etiquette">toi</span><span class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span></p>
+                    <p class="etat-voix" data-etat="ok">Micro actif</p>
+                  </div>
+                </div>
+                <span class="badge badge--ok etat-carte">Position OK</span>
+                <div class="joueur__volumes">
+                  <div>
+                    <div class="joueur__libelle"><span>Tu l'entends</span></div>
+                    <div class="jauge volume-entendu" style="--niveau: 0"></div>
+                  </div>
+                  <label class="joueur__curseur"><span class="joueur__libelle"><span>Volume pour moi</span></span><input type="range" class="curseur-volume" min="0" max="150" step="1" value="100" style="--remplissage: 0.6667"></label>
+                </div>
+              </article>
+
+              <!-- Exemple 2 : un joueur qui parle (.parle) -->
+              <article class="joueur parle">
+                <div class="joueur__tete">
+                  <span class="avatar" aria-hidden="true" style="--teinte: 196">K</span>
+                  <div class="joueur__identite">
+                    <p class="joueur__nom"><span class="nom">Kaï</span><span class="moi etiquette">toi</span><span class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span></p>
+                    <p class="etat-voix" data-etat="ok">Connecté</p>
+                  </div>
+                </div>
+                <span class="badge badge--ok etat-carte">Position OK</span>
+                <div class="joueur__volumes">
+                  <div>
+                    <div class="joueur__libelle"><span>Tu l'entends</span></div>
+                    <div class="jauge volume-entendu" style="--niveau: 0.92"></div>
+                  </div>
+                  <label class="joueur__curseur"><span class="joueur__libelle"><span>Volume pour moi</span></span><input type="range" class="curseur-volume" min="0" max="150" step="1" value="100" style="--remplissage: 0.6667" aria-label="Volume de Kaï pour moi"></label>
+                </div>
+              </article>
+
+              <!-- Exemple 3 : minimap détectée, position pas encore sûre -->
+              <article class="joueur">
+                <div class="joueur__tete">
+                  <span class="avatar" aria-hidden="true" style="--teinte: 268">M</span>
+                  <div class="joueur__identite">
+                    <p class="joueur__nom"><span class="nom">Mila</span><span class="moi etiquette">toi</span><span class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span></p>
+                    <p class="etat-voix" data-etat="ok">Connectée</p>
+                  </div>
+                </div>
+                <span class="badge badge--attention etat-carte">Minimap détectée</span>
+                <div class="joueur__volumes">
+                  <div>
+                    <div class="joueur__libelle"><span>Tu l'entends</span></div>
+                    <div class="jauge volume-entendu" style="--niveau: 0.41"></div>
+                  </div>
+                  <label class="joueur__curseur"><span class="joueur__libelle"><span>Volume pour moi</span></span><input type="range" class="curseur-volume" min="0" max="150" step="1" value="125" style="--remplissage: 0.8333" aria-label="Volume de Mila pour moi"></label>
+                </div>
+              </article>
+
+              <!-- Exemple 4 : trop loin / position perdue (.inaudible) -->
+              <article class="joueur inaudible">
+                <div class="joueur__tete">
+                  <span class="avatar" aria-hidden="true" style="--teinte: 32">T</span>
+                  <div class="joueur__identite">
+                    <p class="joueur__nom"><span class="nom">Tom</span><span class="moi etiquette">toi</span><span class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span></p>
+                    <p class="etat-voix" data-etat="attention">Reconnexion…</p>
+                  </div>
+                </div>
+                <span class="badge badge--erreur etat-carte">Position perdue</span>
+                <div class="joueur__volumes">
+                  <div>
+                    <div class="joueur__libelle"><span>Tu l'entends</span></div>
+                    <div class="jauge volume-entendu" style="--niveau: 0"></div>
+                  </div>
+                  <label class="joueur__curseur"><span class="joueur__libelle"><span>Volume pour moi</span></span><input type="range" class="curseur-volume" min="0" max="150" step="1" value="100" style="--remplissage: 0.6667" aria-label="Volume de Tom pour moi"></label>
+                </div>
+              </article>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modèle d'une carte joueur (cloné par le JS) -->
+  <template id="modele-joueur">
+    <article class="joueur">
+      <div class="joueur__tete">
+        <span class="avatar" aria-hidden="true">?</span>
+        <div class="joueur__identite">
+          <p class="joueur__nom">
+            <span class="nom">Pseudo</span>
+            <span class="moi etiquette">toi</span>
+            <span class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          </p>
+          <p class="etat-voix">Connexion…</p>
+        </div>
+      </div>
+      <span class="badge badge--neutre etat-carte">Logiciel non relié</span>
+      <div class="joueur__volumes">
+        <div>
+          <div class="joueur__libelle"><span>Tu l'entends</span></div>
+          <div class="jauge volume-entendu" style="--niveau: 0"></div>
+        </div>
+        <label class="joueur__curseur">
+          <span class="joueur__libelle"><span>Volume pour moi</span></span>
+          <input type="range" class="curseur-volume" min="0" max="150" step="1" value="100" style="--remplissage: 0.6667">
+        </label>
+      </div>
+    </article>
+  </template>
+
+  <div id="notifications" class="notifications" aria-live="polite">
+    <div class="toast toast--ok">Lien du salon copié. Envoie-le à tes potes&nbsp;!</div>
+    <div class="toast toast--attention">Tom a perdu sa minimap. Il doit vérifier ses réglages.</div>
+  </div>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div class="pied__haut">
+        <div class="pied__marque">
+          <a class="logo" href="/"><img src="/img/logo.svg" alt="" width="34" height="34"><span>Proximity <b>Chat</b></span></a>
+          <p>Le chat vocal de proximité pour tes parties personnalisées.</p>
+        </div>
+        <ul class="pied__liens">
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>GitHub</a></li>
+          <li><a href="/transparence"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/></svg>Transparence</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant/blob/main/LICENSE" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Licence MIT</a></li>
+        </ul>
+      </div>
+      <p class="pied__mention">Projet de fans open source, non affilié à Riot Games. VALORANT est une marque de Riot Games, Inc.</p>
+    </div>
+  </footer>
+
+  <!-- Page de démonstration : aucun script, tout est figé pour relire le design. -->
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proximity Chat · Le chat vocal de proximité pour tes parties personnalisées</title>
+  <meta name="description" content="Entends tes potes plus ou moins fort selon leur distance sur la carte. Chat vocal de proximité gratuit et open source pour les parties personnalisées VALORANT : Loup-Garou, cache-cache, roleplay.">
+  <meta name="theme-color" content="#05060c">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Proximity Chat · Plus ils sont près, plus tu les entends">
+  <meta property="og:description" content="Chat vocal de proximité gratuit et open source pour tes parties personnalisées.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+
+  <header class="nav">
+    <div class="conteneur nav__inner">
+      <a class="logo" href="/" aria-label="Proximity Chat, accueil">
+        <img src="/img/logo.svg" alt="" width="34" height="34">
+        <span>Proximity <b>Chat</b></span>
+      </a>
+      <nav aria-label="Navigation principale">
+        <ul class="nav__liens">
+          <li><a href="#comment">Comment ça marche</a></li>
+          <li><a href="/transparence">Transparence</a></li>
+          <li><a href="/verifier">Sécurité</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="btn btn--primaire btn--petit nav__cta" href="/salon">Ouvrir l'app web</a>
+      <details class="nav__mobile">
+        <summary class="btn btn--secondaire btn--icone btn--petit" aria-label="Ouvrir le menu">
+          <svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="icone-fermer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </summary>
+        <nav class="nav__panneau" aria-label="Navigation mobile">
+          <a href="#comment">Comment ça marche</a>
+          <a href="/transparence">Transparence</a>
+          <a href="/verifier">Sécurité</a>
+          <a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a>
+          <a class="btn btn--primaire" href="/salon">Ouvrir l'app web</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <!-- Héros -->
+    <section class="hero" aria-labelledby="titre-hero">
+      <div class="conteneur hero__grille">
+        <div class="hero__texte">
+          <p class="annonce apparait"><span class="annonce__tag">Nouveau</span> Pour tes parties personnalisées</p>
+          <h1 id="titre-hero" class="apparait" style="--delai: 80ms">Plus ils sont près, <span class="texte-degrade">plus tu les entends.</span></h1>
+          <p class="hero__sous-titre apparait" style="--delai: 160ms">Le chat vocal de proximité pour tes parties VALORANT entre potes&nbsp;: Loup-Garou, cache-cache, roleplay… Le volume de chaque joueur suit sa distance sur la carte, comme dans la vraie vie.</p>
+          <div class="hero__actions apparait" style="--delai: 240ms">
+            <div class="hero__cta">
+              <a class="btn btn--primaire btn--grand" href="/telecharger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+                Télécharger pour Windows
+              </a>
+              <p class="hero__note">Gratuit · Open source · Windows 10/11</p>
+              <a class="confiance" href="/verifier">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+                <span id="confiance-vt">Analysé par VirusTotal</span> · <span class="confiance__lien">Vérifier</span>
+              </a>
+            </div>
+            <a class="btn btn--secondaire btn--grand" href="/salon">
+              Créer un salon
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+          <ul class="hero__preuves apparait" style="--delai: 320ms">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Rien à installer dans le jeu</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Positions privées</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Jusqu'à 10+ joueurs</li>
+          </ul>
+        </div>
+
+        <div class="hero__visuel apparait" style="--delai: 200ms">
+          <figure class="radar" role="img" aria-label="Illustration : un radar montre ta position au centre. Kaï, tout près, parle et tu l'entends fort. Mila, plus loin, est moins forte. Tom, trop loin, n'est plus entendu.">
+            <div class="radar__ecran">
+              <svg viewBox="0 0 480 480" aria-hidden="true" focusable="false">
+                <defs>
+                  <pattern id="r-grille" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <path d="M24 0H0V24" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
+                  </pattern>
+                  <radialGradient id="r-halo-ambre"><stop offset="0" stop-color="#ffb84d" stop-opacity="0.65"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+                  <radialGradient id="r-halo-cyan"><stop offset="0" stop-color="#2fd8f0" stop-opacity="0.7"/><stop offset="1" stop-color="#2fd8f0" stop-opacity="0"/></radialGradient>
+                  <radialGradient id="r-halo-violet"><stop offset="0" stop-color="#8b63ff" stop-opacity="0.6"/><stop offset="1" stop-color="#8b63ff" stop-opacity="0"/></radialGradient>
+                  <radialGradient id="r-zone"><stop offset="0" stop-color="#ffb84d" stop-opacity="0.13"/><stop offset="0.75" stop-color="#5a7cff" stop-opacity="0.06"/><stop offset="1" stop-color="#5a7cff" stop-opacity="0"/></radialGradient>
+                  <linearGradient id="r-ligne" x1="240" y1="250" x2="318" y2="196" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb84d"/><stop offset="1" stop-color="#2fd8f0"/></linearGradient>
+                  <linearGradient id="r-cone" x1="240" y1="250" x2="240" y2="186" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb84d" stop-opacity="0.45"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></linearGradient>
+                </defs>
+
+                <rect width="480" height="480" fill="url(#r-grille)"/>
+
+                <!-- Plan abstrait (dessin original) -->
+                <path d="M84 96H196V64H324V112H404V236H372V376H272V420H128V352H72V212H100V150H84Z" fill="rgba(120,135,255,0.075)" stroke="rgba(170,180,255,0.36)" stroke-width="1.6" stroke-linejoin="round"/>
+                <g fill="rgba(255,255,255,0.045)" stroke="rgba(160,172,255,0.22)" stroke-width="1.2">
+                  <rect x="148" y="140" width="56" height="36" rx="6"/>
+                  <rect x="276" y="150" width="34" height="74" rx="6"/>
+                  <rect x="186" y="300" width="76" height="28" rx="6"/>
+                  <rect x="312" y="286" width="36" height="58" rx="6"/>
+                  <rect x="110" y="232" width="40" height="44" rx="6"/>
+                  <rect x="214" y="92" width="64" height="22" rx="6"/>
+                </g>
+
+                <!-- Zones de volume autour de toi -->
+                <circle cx="240" cy="250" r="88" fill="url(#r-zone)" stroke="rgba(255,184,77,0.4)" stroke-width="1.2"/>
+                <circle cx="240" cy="250" r="142" fill="none" stroke="rgba(139,99,255,0.32)" stroke-width="1" stroke-dasharray="4 6"/>
+                <circle cx="240" cy="250" r="196" fill="none" stroke="rgba(147,237,255,0.18)" stroke-width="1" stroke-dasharray="2 7"/>
+                <g font-family="ui-monospace, Cascadia Code, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="2" text-anchor="middle">
+                  <text x="240" y="156" fill="rgba(255,206,130,0.75)">PLEIN VOLUME</text>
+                  <text x="240" y="48" fill="rgba(147,237,255,0.5)">SILENCE</text>
+                </g>
+
+                <!-- Liaisons sonores -->
+                <line x1="240" y1="250" x2="318" y2="196" stroke="#2fd8f0" stroke-opacity="0.18" stroke-width="9" stroke-linecap="round"/>
+                <line class="flux" x1="240" y1="250" x2="318" y2="196" stroke="url(#r-ligne)" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round"/>
+                <line x1="240" y1="250" x2="150" y2="330" stroke="#b8a2ff" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="3 5" stroke-linecap="round"/>
+                <line x1="240" y1="250" x2="122" y2="128" stroke="#8f97ba" stroke-opacity="0.25" stroke-width="1" stroke-dasharray="2 6" stroke-linecap="round"/>
+
+                <!-- Tom : trop loin -->
+                <circle cx="398" cy="128" r="5.5" fill="none" stroke="#8f97ba" stroke-opacity="0.6" stroke-width="1.5" stroke-dasharray="2 2"/>
+                <text x="398" y="152" text-anchor="middle" font-size="12" font-weight="600" fill="rgba(143,151,186,0.7)">Tom</text>
+
+                <!-- Sam : faible -->
+                <circle cx="122" cy="128" r="5" fill="#6c7499" fill-opacity="0.85"/>
+                <text x="122" y="112" text-anchor="middle" font-size="12" font-weight="600" fill="rgba(188,194,222,0.6)">Sam</text>
+
+                <!-- Mila : moyen -->
+                <circle class="respire" cx="150" cy="330" r="18" fill="url(#r-halo-violet)"/>
+                <circle cx="150" cy="330" r="6.5" fill="#8b63ff" stroke="#fff" stroke-width="1.8"/>
+                <text x="150" y="358" text-anchor="middle" font-size="13" font-weight="700" fill="#d9ceff">Mila</text>
+
+                <!-- Kaï : proche, parle -->
+                <circle class="onde" cx="318" cy="196" r="9" fill="none" stroke="#2fd8f0" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                <circle class="onde" cx="318" cy="196" r="9" fill="none" stroke="#2fd8f0" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                <circle class="onde" cx="318" cy="196" r="9" fill="none" stroke="#2fd8f0" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                <circle class="respire" cx="318" cy="196" r="22" fill="url(#r-halo-cyan)"/>
+                <circle cx="318" cy="196" r="7" fill="#2fd8f0" stroke="#fff" stroke-width="2"/>
+                <text x="336" y="182" font-size="14" font-weight="700" fill="#c4f5ff">Kaï</text>
+
+                <!-- Toi -->
+                <path d="M240 250 214 189A66 66 0 0 1 266 189Z" fill="url(#r-cone)"/>
+                <circle class="respire" cx="240" cy="250" r="30" fill="url(#r-halo-ambre)"/>
+                <circle cx="240" cy="250" r="8.5" fill="#ffb84d" stroke="#fff" stroke-width="2.6"/>
+                <text x="240" y="282" text-anchor="middle" font-size="13" font-weight="800" fill="#ffd99a">Toi</text>
+
+                <!-- Affichage tête haute -->
+                <g font-family="ui-monospace, Cascadia Code, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.5">
+                  <text x="26" y="34" fill="rgba(188,194,222,0.55)">SALON K7P2QX</text>
+                  <circle cx="400" cy="30" r="3.5" fill="#3ee0a1"/>
+                  <text x="410" y="34" fill="rgba(185,246,221,0.8)">LIVE</text>
+                  <path d="M26 54h40" stroke="rgba(188,194,222,0.45)" stroke-width="1.5"/>
+                  <path d="M26 50v8M66 50v8" stroke="rgba(188,194,222,0.45)" stroke-width="1.5"/>
+                  <text x="74" y="58" fill="rgba(188,194,222,0.5)">10 m</text>
+                </g>
+              </svg>
+              <div class="radar__balayage" aria-hidden="true"></div>
+              <div class="radar__reflet" aria-hidden="true"></div>
+            </div>
+
+            <div class="radar__puce radar__puce--a" aria-hidden="true">
+              <span class="avatar" style="--teinte: 196">K</span>
+              <div><strong>Kaï parle</strong>Tu l'entends à 92&nbsp;%</div>
+              <span class="egaliseur"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <div class="radar__puce radar__puce--b" aria-hidden="true">
+              <span class="avatar" style="--teinte: 268">M</span>
+              <div><strong>Mila · 41&nbsp;%</strong><div class="jauge jauge--fine" style="--niveau: 0.41"></div></div>
+            </div>
+            <div class="radar__puce radar__puce--c" aria-hidden="true">
+              <span class="pastille-icone pastille-icone--chaud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+              <div><strong>Positions privées</strong><span>Personne ne voit où tu es</span></div>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comment ça marche -->
+    <section class="section section--lueur-gauche" id="comment" aria-labelledby="titre-comment">
+      <div class="conteneur">
+        <header class="section__tete revele">
+          <p class="surtitre">Comment ça marche</p>
+          <h2 id="titre-comment">Prêt en <span class="texte-degrade">3 étapes</span></h2>
+          <p>Pas besoin d'être un pro de l'informatique. Si tu sais lancer une partie personnalisée, tu sais utiliser Proximity Chat.</p>
+        </header>
+
+        <ol class="etapes-accueil">
+          <li class="carte carte--interactive etape-accueil revele">
+            <div class="mini" aria-hidden="true">
+              <div class="mini-code">
+                <div class="mini-code__boite">
+                  <span class="mini-code__valeur">K7P2QX</span>
+                  <span class="mini-code__copier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></span>
+                </div>
+                <div class="mini-avatars">
+                  <span class="avatar" style="--teinte: 196">K</span>
+                  <span class="avatar" style="--teinte: 268">M</span>
+                  <span class="avatar" style="--teinte: 32">T</span>
+                  <span class="avatar" style="--teinte: 330">S</span>
+                  <span class="mini-avatars__plus">+6</span>
+                </div>
+              </div>
+            </div>
+            <span class="etape-accueil__num">ÉTAPE 01</span>
+            <h3>Crée un salon et partage le code</h3>
+            <p>Sur le site, clique sur «&nbsp;Créer un salon&nbsp;». Tu reçois un code de 6 caractères&nbsp;: envoie-le à tes potes.</p>
+          </li>
+
+          <li class="carte carte--interactive etape-accueil revele">
+            <div class="mini" aria-hidden="true">
+              <span class="mini-frequence">4 img/s</span>
+              <span class="mini-coin mini-coin--hg"></span>
+              <span class="mini-coin mini-coin--hd"></span>
+              <span class="mini-coin mini-coin--bg"></span>
+              <span class="mini-coin mini-coin--bd"></span>
+              <div class="mini-carte">
+                <svg viewBox="0 0 116 116">
+                  <path d="M18 22H52V14H90V30H102V70H92V100H40V92H16V54H24Z" fill="rgba(140,150,255,0.12)" stroke="rgba(184,162,255,0.55)" stroke-width="1.4" stroke-linejoin="round"/>
+                  <rect x="38" y="38" width="16" height="12" rx="2" fill="rgba(255,255,255,0.08)"/>
+                  <rect x="66" y="44" width="10" height="22" rx="2" fill="rgba(255,255,255,0.08)"/>
+                  <rect x="46" y="76" width="22" height="8" rx="2" fill="rgba(255,255,255,0.08)"/>
+                  <circle cx="60" cy="60" r="10" fill="rgba(255,184,77,0.3)"/>
+                  <circle cx="60" cy="60" r="4.5" fill="#ffb84d" stroke="#fff" stroke-width="1.5"/>
+                </svg>
+                <span class="mini-carte__scan"></span>
+              </div>
+            </div>
+            <span class="etape-accueil__num">ÉTAPE 02</span>
+            <h3>Lance le petit logiciel</h3>
+            <p>Il lit ta minimap à l'écran pour savoir où tu es sur la carte. Rien n'est installé dans le jeu.</p>
+          </li>
+
+          <li class="carte carte--interactive etape-accueil revele">
+            <div class="mini" aria-hidden="true">
+              <div class="mini-son">
+                <div class="mini-son__ligne"><span class="avatar" style="--teinte: 196">K</span><div class="jauge jauge--voix" style="--niveau: 0.92"></div><span>92 %</span></div>
+                <div class="mini-son__ligne"><span class="avatar" style="--teinte: 268">M</span><div class="jauge" style="--niveau: 0.45"></div><span>45 %</span></div>
+                <div class="mini-son__ligne"><span class="avatar" style="--teinte: 32">T</span><div class="jauge" style="--niveau: 0.06"></div><span>6 %</span></div>
+              </div>
+            </div>
+            <span class="etape-accueil__num">ÉTAPE 03</span>
+            <h3>Parlez, tout simplement</h3>
+            <p>Le volume suit la distance dans la partie&nbsp;: proche, tu l'entends fort&nbsp;; loin, il disparaît.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Atouts -->
+    <section class="section section--serree section--lueur-droite" id="atouts" aria-labelledby="titre-atouts">
+      <div class="conteneur">
+        <header class="section__tete revele">
+          <p class="surtitre">Fonctionnalités</p>
+          <h2 id="titre-atouts">Tout ce qu'il faut pour <span class="texte-degrade">des parties mémorables</span></h2>
+        </header>
+
+        <div class="atouts">
+          <article class="carte carte--interactive atout atout--large revele">
+            <div class="atout__texte">
+              <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+              <h3>Son selon la distance</h3>
+              <p>Plus un joueur est proche, plus il est fort. Au-delà d'une certaine distance, c'est le silence. L'hôte du salon règle les distances.</p>
+            </div>
+            <div class="atout__visuel" aria-hidden="true">
+              <svg class="courbe-volume" viewBox="0 0 320 168">
+                <defs>
+                  <linearGradient id="cv-trait" x1="0" x2="1"><stop offset="0" stop-color="#b8a2ff"/><stop offset="0.55" stop-color="#5a7cff"/><stop offset="1" stop-color="#2fd8f0"/></linearGradient>
+                  <linearGradient id="cv-aire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b63ff" stop-opacity="0.38"/><stop offset="1" stop-color="#8b63ff" stop-opacity="0"/></linearGradient>
+                  <radialGradient id="cv-halo"><stop offset="0" stop-color="#2fd8f0" stop-opacity="0.7"/><stop offset="1" stop-color="#2fd8f0" stop-opacity="0"/></radialGradient>
+                </defs>
+                <g stroke="rgba(255,255,255,0.07)" stroke-width="1"><path d="M28 30H304M28 80H304"/></g>
+                <path d="M28 130H304" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"/>
+                <path d="M110 22V136M250 22V136" stroke="rgba(184,162,255,0.35)" stroke-width="1" stroke-dasharray="3 4"/>
+                <path d="M28 30H110C160 30 190 130 250 130H304V130H28Z" fill="url(#cv-aire)"/>
+                <path d="M28 30H110C160 30 190 130 250 130H304" fill="none" stroke="url(#cv-trait)" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="96" cy="30" r="16" fill="url(#cv-halo)"/>
+                <circle cx="96" cy="30" r="6" fill="#2fd8f0" stroke="#fff" stroke-width="2"/>
+                <circle cx="176" cy="80" r="5.5" fill="#8b63ff" stroke="#fff" stroke-width="1.8"/>
+                <circle cx="280" cy="130" r="5" fill="none" stroke="#8f97ba" stroke-width="1.6" stroke-dasharray="2 2"/>
+                <g font-family="ui-sans-serif, Segoe UI, system-ui, sans-serif" font-size="11" font-weight="700">
+                  <text x="96" y="14" text-anchor="middle" fill="#c4f5ff">Kaï 100 %</text>
+                  <text x="186" y="70" fill="#d9ceff">Mila 50 %</text>
+                  <text x="280" y="116" text-anchor="middle" fill="#a3abc9">Tom</text>
+                  <text x="110" y="152" text-anchor="middle" fill="#a3abc9">6 m</text>
+                  <text x="250" y="152" text-anchor="middle" fill="#a3abc9">24 m</text>
+                  <text x="28" y="152" fill="#7d86ab">0 m</text>
+                  <text x="304" y="164" text-anchor="end" fill="#7d86ab" font-weight="600">distance</text>
+                </g>
+              </svg>
+            </div>
+          </article>
+          <article class="carte carte--interactive atout revele">
+            <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg></span>
+            <h3>Jusqu'à 10+ joueurs</h3>
+            <p>Parfait pour un Loup-Garou à 10 ou une grosse soirée entre amis dans le même salon.</p>
+            <div class="atout__pied mini-avatars" aria-hidden="true">
+              <span class="avatar" style="--teinte: 196">K</span><span class="avatar" style="--teinte: 268">M</span><span class="avatar" style="--teinte: 40">N</span><span class="avatar" style="--teinte: 330">S</span><span class="avatar" style="--teinte: 150">L</span><span class="avatar" style="--teinte: 220">E</span><span class="avatar" style="--teinte: 300">J</span>
+              <span class="mini-avatars__plus">+3</span>
+            </div>
+          </article>
+          <article class="carte carte--interactive atout revele">
+            <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m9 10 2 2 4-4"/></svg></span>
+            <h3>Rien à installer dans le jeu</h3>
+            <p>Le logiciel regarde seulement ta minimap à l'écran. Le jeu n'est jamais modifié.</p>
+            <div class="atout__pied"><span class="badge badge--ok">Jeu non modifié</span></div>
+          </article>
+          <article class="carte carte--interactive atout atout--large revele">
+            <div class="atout__texte">
+              <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></span>
+              <h3>Positions jamais montrées</h3>
+              <p>Les autres joueurs reçoivent seulement des volumes. Personne ne peut voir où tu te caches, parfait pour un cache-cache.</p>
+            </div>
+            <div class="atout__visuel" aria-hidden="true">
+              <div class="recu">
+                <p class="recu__tete"><span class="recu__point"></span>Ce que reçoit Mila</p>
+                <div class="recu__ligne"><span class="avatar" style="--teinte: 196">K</span><span>Kaï</span><div class="jauge jauge--fine" style="--niveau: 0.92"></div><b>92 %</b></div>
+                <div class="recu__ligne"><span class="avatar" style="--teinte: 40">N</span><span>Nova</span><div class="jauge jauge--fine" style="--niveau: 0.41"></div><b>41 %</b></div>
+                <div class="recu__ligne"><span class="avatar" style="--teinte: 330">S</span><span>Sam</span><div class="jauge jauge--fine" style="--niveau: 0"></div><b>0 %</b></div>
+                <p class="recu__prive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Positions&nbsp;: jamais envoyées</p>
+              </div>
+            </div>
+          </article>
+          <article class="carte carte--interactive atout atout--large-bureau revele">
+            <div class="atout__texte">
+              <span class="pastille-icone pastille-icone--grande pastille-icone--chaud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span>
+              <h3>Gratuit et open source</h3>
+              <p>Pas d'abonnement, pas de pub. Tout le code est public sur GitHub, sous licence MIT&nbsp;: chacun peut le lire et le vérifier.</p>
+            </div>
+            <div class="atout__visuel atout__visuel--prix" aria-hidden="true">
+              <span class="prix texte-chaud">0&nbsp;€</span>
+              <span class="rangee">
+                <span class="etiquette">Licence MIT</span>
+                <span class="etiquette etiquette--violet">Sans pub</span>
+                <span class="etiquette etiquette--violet">Code public</span>
+              </span>
+            </div>
+          </article>
+          <article class="carte carte--interactive atout revele">
+            <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></span>
+            <h3>Appuyer-pour-parler ou voix</h3>
+            <p>Choisis entre la détection automatique de la voix et une touche à maintenir pour parler.</p>
+            <div class="atout__pied rangee" aria-hidden="true">
+              <span class="puce-mode"><kbd>V</kbd> Maintenir</span>
+              <span class="puce-mode"><span class="egaliseur"><i></i><i></i><i></i><i></i></span> Voix auto</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sécurité -->
+    <section class="section" id="securite" aria-labelledby="titre-securite">
+      <div class="conteneur">
+        <div class="carte carte--brillante securite revele">
+          <div>
+            <p class="surtitre">Sécurité</p>
+            <h2 id="titre-securite">Sûr pour ton compte&nbsp;?</h2>
+            <p class="chapeau">Le logiciel fonctionne comme un logiciel de stream&nbsp;: il regarde l'écran, il ne touche jamais au jeu.</p>
+            <div class="securite__fait">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+              <p><strong>Ce qu'il fait</strong>Une capture d'écran du coin de la minimap, rien d'autre. L'image est analysée sur ton PC.</p>
+            </div>
+            <p class="alerte alerte--attention">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+              <span>Riot Games n'a pas validé officiellement ce projet. Tu l'utilises sous ta responsabilité. <a href="/transparence">Tout lire sur la page Transparence</a>.</span>
+            </p>
+          </div>
+          <div class="securite__jamais">
+            <h3>Ce qu'il ne fait jamais</h3>
+            <div class="ligne-non"><span class="ligne-non__x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></span><span>Lire la mémoire du jeu<small>Aucun accès au processus du jeu.</small></span></div>
+            <div class="ligne-non"><span class="ligne-non__x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></span><span>Injecter du code<small>Rien n'est ajouté ou modifié dans le jeu.</small></span></div>
+            <div class="ligne-non"><span class="ligne-non__x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></span><span>Lire le trafic réseau du jeu<small>Les échanges du jeu restent entre toi et Riot.</small></span></div>
+            <div class="ligne-non"><span class="ligne-non__x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></span><span>Jouer à ta place<small>Il ne simule jamais le clavier ni la souris.</small></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section--serree section--lueur-gauche" id="faq" aria-labelledby="titre-faq">
+      <div class="conteneur">
+        <header class="section__tete revele">
+          <p class="surtitre">FAQ</p>
+          <h2 id="titre-faq">Questions fréquentes</h2>
+        </header>
+        <div class="faq">
+          <details class="revele">
+            <summary>Est-ce que je risque quelque chose sur mon compte&nbsp;?</summary>
+            <div class="faq__reponse"><p>Le logiciel fait seulement des captures du coin de la minimap, comme un logiciel de stream. Il ne lit pas la mémoire du jeu et n'injecte rien. Mais Riot Games ne l'a pas validé officiellement&nbsp;: tu l'utilises sous ta responsabilité. Tous les détails sont sur la page <a href="/transparence">Transparence</a>.</p></div>
+          </details>
+          <details class="revele">
+            <summary>Les autres peuvent-ils voir où je suis&nbsp;?</summary>
+            <div class="faq__reponse"><p>Non. Le serveur du salon reçoit ta position pour calculer les volumes, puis il envoie à chaque joueur uniquement des volumes. Personne ne voit ta position, même pas l'hôte du salon.</p></div>
+          </details>
+          <details class="revele">
+            <summary>Tout le monde doit installer le logiciel&nbsp;?</summary>
+            <div class="faq__reponse"><p>Oui, chaque joueur qui est dans la partie lance le petit logiciel Windows pour que sa position soit connue. La voix, elle, passe par la page du salon dans ton navigateur.</p></div>
+          </details>
+          <details class="revele">
+            <summary>Ça ralentit mon jeu&nbsp;?</summary>
+            <div class="faq__reponse"><p>C'est très léger&nbsp;: environ 4 petites images par seconde, uniquement le coin de la minimap, analysées directement sur ton PC.</p></div>
+          </details>
+          <details class="revele">
+            <summary>C'est vraiment gratuit&nbsp;?</summary>
+            <div class="faq__reponse"><p>Oui. Proximity Chat est un projet de fans, gratuit et open source sous licence MIT. Le code est sur <a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a>&nbsp;: tu peux le lire, le vérifier et même l'améliorer.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bandeau final -->
+    <section class="section section--serree" aria-labelledby="titre-cta">
+      <div class="conteneur">
+        <div class="bandeau-cta revele">
+          <p class="surtitre">C'est parti</p>
+          <h2 id="titre-cta">Ta prochaine partie va <span class="texte-degrade">sonner différemment.</span></h2>
+          <p>Télécharge le logiciel, crée un salon et envoie le code à tes potes. Deux minutes suffisent.</p>
+          <div class="rangee">
+            <a class="btn btn--primaire btn--grand" href="/telecharger">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+              Télécharger pour Windows
+            </a>
+            <a class="btn btn--secondaire btn--grand" href="/salon">Créer un salon</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div class="pied__haut">
+        <div class="pied__marque">
+          <a class="logo" href="/"><img src="/img/logo.svg" alt="" width="34" height="34"><span>Proximity <b>Chat</b></span></a>
+          <p>Le chat vocal de proximité pour tes parties personnalisées.</p>
+        </div>
+        <ul class="pied__liens">
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>GitHub</a></li>
+          <li><a href="/transparence"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/></svg>Transparence</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant/blob/main/LICENSE" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Licence MIT</a></li>
+        </ul>
+      </div>
+      <p class="pied__mention">Projet de fans open source, non affilié à Riot Games. VALORANT est une marque de Riot Games, Inc.</p>
+    </div>
+  </footer>
+
+  <script src="/js/verifier.js" type="module"></script>
+</body>
+</html>

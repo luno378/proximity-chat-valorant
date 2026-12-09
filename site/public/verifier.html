@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vérifier le logiciel · Sécurité · Proximity Chat</title>
+  <meta name="description" content="Vérifie toi-même que le logiciel Proximity Chat est sûr et authentique : analyse VirusTotal, Microsoft Defender et empreinte SHA-256 du fichier.">
+  <meta name="theme-color" content="#05060c">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+
+  <header class="nav">
+    <div class="conteneur nav__inner">
+      <a class="logo" href="/" aria-label="Proximity Chat, accueil">
+        <img src="/img/logo.svg" alt="" width="34" height="34">
+        <span>Proximity <b>Chat</b></span>
+      </a>
+      <nav aria-label="Navigation principale">
+        <ul class="nav__liens">
+          <li><a href="/#comment">Comment ça marche</a></li>
+          <li><a href="/transparence">Transparence</a></li>
+          <li><a href="/verifier" aria-current="page">Sécurité</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="btn btn--primaire btn--petit nav__cta" href="/salon">Ouvrir l'app web</a>
+      <details class="nav__mobile">
+        <summary class="btn btn--secondaire btn--icone btn--petit" aria-label="Ouvrir le menu">
+          <svg class="icone-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="icone-fermer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </summary>
+        <nav class="nav__panneau" aria-label="Navigation mobile">
+          <a href="/#comment">Comment ça marche</a>
+          <a href="/transparence">Transparence</a>
+          <a href="/verifier" aria-current="page">Sécurité</a>
+          <a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">GitHub</a>
+          <a class="btn btn--primaire" href="/salon">Ouvrir l'app web</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <!-- Héros -->
+    <header class="page-tete">
+      <div class="conteneur">
+        <p class="surtitre apparait">Sécurité</p>
+        <h1 class="apparait" style="--delai: 80ms">Vérifie le logiciel <span class="texte-degrade">toi-même.</span></h1>
+        <p class="chapeau apparait" style="--delai: 160ms">Le code est open source et chaque version est analysée par des dizaines d'antivirus sur VirusTotal. Tu peux aussi contrôler le fichier toi-même&nbsp;: rien n'est caché.</p>
+        <div class="telechargement apparait" style="--delai: 240ms">
+          <a id="btn-telecharger" class="btn btn--primaire btn--grand" href="/telecharger">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            Télécharger pour Windows
+          </a>
+          <dl class="telechargement__infos">
+            <div><dt>Version</dt><dd id="version">—</dd></div>
+            <div><dt>Taille</dt><dd id="taille">—</dd></div>
+          </dl>
+        </div>
+      </div>
+    </header>
+
+    <section class="section section--serree section--lueur-gauche" aria-label="Résultats des analyses" style="padding-top: 8px">
+      <div class="conteneur verif-grille">
+
+        <!-- VirusTotal -->
+        <article class="carte carte--brillante verif-vt revele" aria-labelledby="titre-vt">
+          <div class="carte__tete">
+            <div class="carte__titre">
+              <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d="m8.3 11 1.9 1.9 3.6-3.7"/></svg></span>
+              <h2 id="titre-vt">Analyse VirusTotal</h2>
+            </div>
+          </div>
+          <p id="vt-resultat" class="badge badge--grand badge--multiligne badge--neutre">Analyse en cours de chargement…</p>
+          <p class="verif-date">Dernière analyse&nbsp;: <span id="vt-date">—</span></p>
+          <p>VirusTotal est un service gratuit qui fait analyser un même fichier par des dizaines d'antivirus en même temps. Le rapport complet est public&nbsp;: tu peux le consulter toi-même.</p>
+          <a id="vt-lien" class="btn btn--secondaire" href="https://www.virustotal.com/" target="_blank" rel="noopener">
+            Voir le rapport complet sur VirusTotal
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+            <span class="visuellement-cache">(s'ouvre dans un nouvel onglet)</span>
+          </a>
+          <div class="note-info">
+            <h3>Et si 1 ou 2 antivirus signalent quelque chose&nbsp;?</h3>
+            <p>Ça peut arriver avec des antivirus peu connus&nbsp;: ce sont des <strong>«&nbsp;faux positifs&nbsp;»</strong>. Les petits logiciels récents sont souvent signalés par erreur, parce qu'ils ne sont pas encore signés numériquement (une signature coûte cher pour un projet gratuit) et que peu de gens les ont téléchargés. Fie-toi surtout aux grands antivirus et au code source, que tout le monde peut lire.</p>
+          </div>
+        </article>
+
+        <!-- Microsoft Defender -->
+        <article class="carte verif-defender revele" aria-labelledby="titre-defender">
+          <div class="carte__tete">
+            <div class="carte__titre">
+              <span class="pastille-icone pastille-icone--grande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg></span>
+              <h2 id="titre-defender">Microsoft Defender</h2>
+            </div>
+          </div>
+          <p id="defender-resultat" class="badge badge--grand badge--multiligne badge--neutre">En cours de chargement…</p>
+          <p class="verif-date">Dernière analyse&nbsp;: <span id="defender-date">—</span></p>
+          <p>L'antivirus intégré à Windows a lui aussi analysé ce fichier avant sa publication.</p>
+          <div class="note-info">
+            <h3>Windows affiche «&nbsp;Windows a protégé votre ordinateur&nbsp;»&nbsp;?</h3>
+            <p>C'est normal&nbsp;: ce message bleu (SmartScreen) apparaît pour tous les logiciels <strong>pas encore signés numériquement</strong> et peu téléchargés, ce n'est pas une détection de virus. Clique sur <strong>«&nbsp;Informations complémentaires&nbsp;»</strong>, vérifie que le fichier s'appelle bien <code>ProximityChat-Setup.exe</code>, puis clique sur <strong>«&nbsp;Exécuter quand même&nbsp;»</strong>. Pour être sûr que c'est l'original, vérifie d'abord son empreinte juste en dessous.</p>
+          </div>
+          <div class="verif-defender__deco" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="vd-degrade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ee0a1"/><stop offset="1" stop-color="#2fd8f0"/></linearGradient>
+                <radialGradient id="vd-halo"><stop offset="0" stop-color="#3ee0a1" stop-opacity="0.35"/><stop offset="1" stop-color="#3ee0a1" stop-opacity="0"/></radialGradient>
+              </defs>
+              <circle cx="60" cy="60" r="58" fill="url(#vd-halo)"/>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="rgba(62,224,161,0.25)" stroke-dasharray="3 5"/>
+              <path d="M60 24 34 34v20c0 16 11 27 26 32 15-5 26-16 26-32V34L60 24z" fill="rgba(62,224,161,0.12)" stroke="url(#vd-degrade)" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="m48 56 8 8 16-16" fill="none" stroke="url(#vd-degrade)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </article>
+
+        <!-- Empreinte SHA-256 -->
+        <article class="carte verif-empreinte revele" aria-labelledby="titre-sha">
+          <div class="verif-empreinte__texte">
+            <div class="carte__titre">
+              <span class="pastille-icone pastille-icone--grande pastille-icone--chaud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c0 3.5-1 6.5-2.5 9"/><path d="M8 8.5a4.5 4.5 0 0 1 8.5 2c0 2-.2 4-.7 6"/><path d="M5 12a7 7 0 0 1 1-4.5M18.6 7A7 7 0 0 1 19 14.5"/><path d="M14 20c.5-1 .9-2.2 1.1-3.5"/></svg></span>
+              <h2 id="titre-sha">Empreinte du fichier (SHA-256)</h2>
+            </div>
+            <p>L'empreinte, c'est la carte d'identité du fichier&nbsp;: si un seul octet change, elle change complètement. Si ton fichier a la même empreinte, c'est exactement le fichier officiel.</p>
+            <div class="empreinte">
+              <code id="sha256" class="empreinte__valeur">Chargement de l'empreinte…</code>
+              <button id="btn-copier-sha" type="button" class="btn btn--secondaire btn--petit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+                Copier
+              </button>
+            </div>
+          </div>
+          <div class="verif-empreinte__zone">
+            <label id="zone-fichier" class="zone-fichier" for="choix-fichier">
+              <input type="file" id="choix-fichier" class="visuellement-cache">
+              <span class="zone-fichier__icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></span>
+              <span class="zone-fichier__titre">Glisse ici le fichier téléchargé</span>
+              <span class="zone-fichier__texte">Ton navigateur calcule son empreinte, sans rien envoyer.</span>
+              <span class="zone-fichier__lien">ou clique pour le choisir</span>
+            </label>
+            <p id="resultat-fichier" class="badge badge--multiligne resultat-fichier cache" role="status"></p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Vérifier autrement -->
+    <section class="section section--serree section--lueur-droite" aria-labelledby="titre-autrement">
+      <div class="conteneur">
+        <header class="section__tete revele">
+          <p class="surtitre">Pour les curieux</p>
+          <h2 id="titre-autrement">Vérifier autrement</h2>
+          <p>Tu préfères ne faire confiance qu'à tes propres outils&nbsp;? Voici trois façons de tout contrôler.</p>
+        </header>
+
+        <ol class="etapes-accueil">
+          <li class="carte etape-accueil revele">
+            <span class="etape-accueil__num">MÉTHODE 01</span>
+            <h3>Avec PowerShell</h3>
+            <p>Ouvre PowerShell dans le dossier du fichier, puis tape&nbsp;:</p>
+            <pre class="code-bloc"><code>Get-FileHash .\ProximityChat-Setup.exe</code></pre>
+            <p class="petit texte-pale">Compare le résultat avec l'empreinte affichée plus haut&nbsp;: elles doivent être identiques.</p>
+          </li>
+          <li class="carte etape-accueil revele">
+            <span class="etape-accueil__num">MÉTHODE 02</span>
+            <h3>Avec Microsoft Defender</h3>
+            <p>Fais un clic droit sur le fichier, puis choisis <strong>«&nbsp;Analyser avec Microsoft Defender&nbsp;»</strong>.</p>
+            <p class="petit texte-pale">Sur Windows 11, clique d'abord sur «&nbsp;Afficher d'autres options&nbsp;».</p>
+          </li>
+          <li class="carte etape-accueil revele">
+            <span class="etape-accueil__num">MÉTHODE 03</span>
+            <h3>Sur VirusTotal</h3>
+            <p>Envoie le fichier toi-même sur <a href="https://www.virustotal.com/" target="_blank" rel="noopener">virustotal.com<span class="visuellement-cache"> (s'ouvre dans un nouvel onglet)</span></a> et regarde le résultat.</p>
+            <p class="petit texte-pale">Tu obtiens ton propre rapport, sans passer par nous.</p>
+          </li>
+        </ol>
+
+        <div class="verif-source revele">
+          <span class="pastille-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span>
+          <p>Le code source complet est sur GitHub. Chaque version est fabriquée à partir de ce code public, avec un script inclus dans le dépôt.</p>
+          <a class="btn btn--secondaire" href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener">Voir le code sur GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div class="pied__haut">
+        <div class="pied__marque">
+          <a class="logo" href="/"><img src="/img/logo.svg" alt="" width="34" height="34"><span>Proximity <b>Chat</b></span></a>
+          <p>Le chat vocal de proximité pour tes parties personnalisées.</p>
+        </div>
+        <ul class="pied__liens">
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg>GitHub</a></li>
+          <li><a href="/transparence"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/></svg>Transparence</a></li>
+          <li><a href="https://github.com/rooky378/proximity-chat-valorant/blob/main/LICENSE" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Licence MIT</a></li>
+        </ul>
+      </div>
+      <p class="pied__mention">Projet de fans open source, non affilié à Riot Games. VALORANT est une marque de Riot Games, Inc.</p>
+    </div>
+  </footer>
+
+  <script src="/js/verifier.js" type="module"></script>
+</body>
+</html>

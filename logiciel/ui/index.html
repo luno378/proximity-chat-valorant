@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proximity Chat</title>
+  <meta name="color-scheme" content="dark">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="app">
+  <header class="app-tete">
+    <span class="logo">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="logo-degrade" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a27bff"/><stop offset="0.5" stop-color="#5a7cff"/><stop offset="1" stop-color="#2fd8f0"/></linearGradient>
+        </defs>
+        <path d="M32 4C19.8 4 10 13.6 10 25.6 10 41 28.2 56.6 30.4 58.5a2.5 2.5 0 0 0 3.2 0C35.8 56.6 54 41 54 25.6 54 13.6 44.2 4 32 4Z" fill="url(#logo-degrade)"/>
+        <g fill="none" stroke="#fff" stroke-linecap="round"><path d="M25.6 19.2A9 9 0 0 0 25.6 32" stroke-width="3.2" opacity="0.92"/><path d="M38.4 19.2A9 9 0 0 1 38.4 32" stroke-width="3.2" opacity="0.92"/><path d="M21 14.6A15.5 15.5 0 0 0 21 36.6" stroke-width="3" opacity="0.5"/><path d="M43 14.6A15.5 15.5 0 0 1 43 36.6" stroke-width="3" opacity="0.5"/></g>
+        <circle cx="32" cy="25.6" r="4.4" fill="#fff"/>
+      </svg>
+      <span>Proximity <b>Chat</b></span>
+    </span>
+    <span class="app-tete__aide">Projet de fans · non affilié à Riot Games</span>
+  </header>
+
+  <main class="app-corps">
+
+    <!-- ======================= Assistant (4 étapes) ======================= -->
+    <div id="assistant" class="assistant">
+      <ol id="indicateur-etapes" class="etapes" aria-label="Étapes de l'installation">
+        <li class="est-actif" aria-current="step"><span class="etapes__nom">Bienvenue</span></li>
+        <li><span class="etapes__nom">Minimap</span></li>
+        <li><span class="etapes__nom">Vérification</span></li>
+        <li><span class="etapes__nom">Salon</span></li>
+      </ol>
+
+      <!-- Étape 1 : Bienvenue -->
+      <section class="etape" data-etape="1" aria-labelledby="titre-etape-1">
+        <div class="etape__contenu etape__contenu--deux etape__contenu--bienvenue">
+          <div class="bienvenue__visuel" aria-hidden="true">
+            <div class="anneaux"><span></span><span></span><span></span></div>
+            <svg class="marque" viewBox="0 0 64 64">
+              <defs>
+                <linearGradient id="marque-degrade" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a27bff"/><stop offset="0.5" stop-color="#5a7cff"/><stop offset="1" stop-color="#2fd8f0"/></linearGradient>
+              </defs>
+              <path d="M32 4C19.8 4 10 13.6 10 25.6 10 41 28.2 56.6 30.4 58.5a2.5 2.5 0 0 0 3.2 0C35.8 56.6 54 41 54 25.6 54 13.6 44.2 4 32 4Z" fill="url(#marque-degrade)"/>
+              <g fill="none" stroke="#fff" stroke-linecap="round"><path d="M25.6 19.2A9 9 0 0 0 25.6 32" stroke-width="3.2" opacity="0.92"/><path d="M38.4 19.2A9 9 0 0 1 38.4 32" stroke-width="3.2" opacity="0.92"/><path d="M21 14.6A15.5 15.5 0 0 0 21 36.6" stroke-width="3" opacity="0.5"/><path d="M43 14.6A15.5 15.5 0 0 1 43 36.6" stroke-width="3" opacity="0.5"/></g>
+              <circle cx="32" cy="25.6" r="4.4" fill="#fff"/>
+            </svg>
+          </div>
+          <div>
+            <h1 id="titre-etape-1">Bienvenue sur <span class="texte-degrade">Proximity Chat</span></h1>
+            <p class="chapeau">Ce petit logiciel lit ta minimap à l'écran pour savoir où tu es dans la partie. Tes amis t'entendent alors plus ou moins fort selon la distance.</p>
+            <ul class="liste-icones rassurance">
+              <li><span><strong>Il ne touche jamais au jeu.</strong>Il fait seulement des captures du coin de la minimap.</span></li>
+              <li><span><strong>Ta position reste privée.</strong>Les autres joueurs reçoivent seulement des volumes.</span></li>
+              <li><span><strong>Gratuit et open source.</strong>Tout le code est public sur GitHub.</span></li>
+            </ul>
+          </div>
+        </div>
+        <footer class="etape__actions">
+          <button type="button" class="btn btn--secondaire btn-precedent" hidden>Précédent</button>
+          <span class="etape__compteur">Ça prend environ 2 minutes</span>
+          <button type="button" class="btn btn--primaire btn--grand btn-suivant">
+            C'est parti
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </footer>
+      </section>
+
+      <!-- Étape 2 : Réglages de la minimap -->
+      <section class="etape cache" data-etape="2" aria-labelledby="titre-etape-2">
+        <div class="etape__contenu etape__contenu--deux">
+          <div>
+            <h2 id="titre-etape-2">Règle ta minimap dans VALORANT</h2>
+            <p class="chemin-reglage" aria-label="Chemin : Paramètres, puis Général, puis Minimap"><span>Paramètres</span><i aria-hidden="true">→</i><span>Général</span><i aria-hidden="true">→</i><span>Minimap</span></p>
+            <ol class="reglages-liste">
+              <li class="reglage">
+                <div><strong>Rotation de la minimap</strong><span>La carte ne tourne plus avec toi.</span></div>
+                <span class="reglage__valeur">Fixe</span>
+              </li>
+              <li class="reglage">
+                <div><strong>Garder le joueur au centre</strong><span>La carte reste immobile, c'est ton point qui bouge.</span></div>
+                <span class="reglage__valeur">Désactivé</span>
+              </li>
+              <li class="reglage">
+                <div><strong>Zoom de la minimap</strong><span>Assez petit pour voir toute la carte.</span></div>
+                <span class="reglage__valeur">Petit</span>
+              </li>
+            </ol>
+          </div>
+
+          <figure class="maquette-minimap">
+            <svg viewBox="0 0 340 210" role="img" aria-label="Exemple : en haut à gauche de l'écran, la minimap montre toute la carte, avec ton point au milieu.">
+              <defs>
+                <linearGradient id="mm-ecran" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171d42"/><stop offset="1" stop-color="#090c1c"/></linearGradient>
+                <radialGradient id="mm-halo"><stop offset="0" stop-color="#ffb84d" stop-opacity="0.7"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+                <linearGradient id="mm-cone" x1="100" y1="100" x2="128" y2="72" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb84d" stop-opacity="0.55"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></linearGradient>
+              </defs>
+              <!-- écran (abstrait) -->
+              <rect width="340" height="210" fill="url(#mm-ecran)"/>
+              <path d="M200 210 260 110 340 80V210Z" fill="rgba(139,99,255,0.07)"/>
+              <path d="M150 210 230 130 300 210Z" fill="rgba(47,216,240,0.05)"/>
+              <!-- minimap -->
+              <rect x="16" y="16" width="168" height="168" rx="14" fill="rgba(8,10,24,0.9)" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+              <path d="M40 44H90V30H140V56H166V110H152V150H108V170H58V140H32V96H44Z" fill="rgba(140,150,255,0.14)" stroke="rgba(184,162,255,0.7)" stroke-width="1.6" stroke-linejoin="round"/>
+              <g fill="rgba(255,255,255,0.1)">
+                <rect x="66" y="62" width="22" height="16" rx="3"/>
+                <rect x="122" y="76" width="14" height="30" rx="3"/>
+                <rect x="78" y="124" width="30" height="12" rx="3"/>
+                <rect x="48" y="98" width="14" height="18" rx="3"/>
+              </g>
+              <path d="M100 100 112 72A30 30 0 0 1 128 88Z" fill="url(#mm-cone)"/>
+              <circle class="respire" cx="100" cy="100" r="16" fill="url(#mm-halo)"/>
+              <circle cx="100" cy="100" r="5.5" fill="#ffb84d" stroke="#fff" stroke-width="2"/>
+              <!-- nord fixe -->
+              <circle cx="168" cy="32" r="9" fill="rgba(47,216,240,0.15)" stroke="#2fd8f0" stroke-width="1.2"/>
+              <text x="168" y="36" text-anchor="middle" font-size="10" font-weight="800" fill="#93edff">N</text>
+              <!-- légendes -->
+              <g stroke="rgba(147,237,255,0.55)" stroke-width="1" stroke-dasharray="3 3" fill="none">
+                <path d="M178 32H204"/>
+                <path d="M167 104H204"/>
+                <path d="M106 104 130 176H204"/>
+              </g>
+              <g font-size="12" font-weight="700" fill="#e6e9fa">
+                <circle cx="210" cy="32" r="3" fill="#2fd8f0" stroke="none"/>
+                <text x="218" y="36">Nord toujours</text>
+                <text x="218" y="51" fill="#bcc2de" font-weight="600">en haut</text>
+                <circle cx="210" cy="104" r="3" fill="#b8a2ff" stroke="none"/>
+                <text x="218" y="108">Toute la carte</text>
+                <text x="218" y="123" fill="#bcc2de" font-weight="600">est visible</text>
+                <circle cx="210" cy="176" r="3" fill="#ffb84d" stroke="none"/>
+                <text x="218" y="180">C'est ton point</text>
+                <text x="218" y="195" fill="#bcc2de" font-weight="600">qui bouge</text>
+              </g>
+            </svg>
+            <figcaption>Exemple de minimap bien réglée (coin haut gauche de l'écran)</figcaption>
+          </figure>
+        </div>
+        <footer class="etape__actions">
+          <button type="button" class="btn btn--secondaire btn-precedent">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+            Précédent
+          </button>
+          <span class="etape__compteur">Étape 2 sur 4</span>
+          <button type="button" class="btn btn--primaire btn--grand btn-suivant">
+            C'est fait
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </footer>
+      </section>
+
+      <!-- Étape 3 : Vérification -->
+      <section class="etape cache" data-etape="3" aria-labelledby="titre-etape-3">
+        <div class="etape__contenu">
+          <div class="verification">
+            <div class="apercu">
+              <div class="apercu__vide" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/></svg>
+                <span>L'aperçu de ta minimap<br>apparaîtra ici</span>
+              </div>
+              <img id="apercu-minimap" alt="Aperçu de ta minimap capturée" width="220" height="220">
+            </div>
+            <div class="verification__etat">
+              <h2 id="titre-etape-3">Vérification</h2>
+              <p class="texte-pale">Lance une partie personnalisée, laisse le jeu visible à l'écran, puis clique sur «&nbsp;Vérifier&nbsp;».</p>
+              <p id="etat-minimap" class="badge badge--grand badge--neutre">Pas encore vérifié</p>
+              <p id="message-minimap">Le logiciel va chercher ta minimap dans le coin de l'écran.</p>
+              <p class="map-ligne">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
+                Carte détectée&nbsp;: <span id="map-detectee">—</span>
+              </p>
+              <button id="btn-verifier" type="button" class="btn btn--primaire">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg>
+                Vérifier ma minimap
+              </button>
+            </div>
+          </div>
+        </div>
+        <footer class="etape__actions">
+          <button type="button" class="btn btn--secondaire btn-precedent">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+            Précédent
+          </button>
+          <span class="etape__compteur">Étape 3 sur 4</span>
+          <button type="button" class="btn btn--primaire btn--grand btn-suivant">
+            Continuer
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </footer>
+      </section>
+
+      <!-- Étape 4 : Liaison au salon -->
+      <section class="etape cache" data-etape="4" aria-labelledby="titre-etape-4">
+        <div class="etape__contenu">
+          <h2 id="titre-etape-4">Relie-toi à ton salon</h2>
+          <div class="liaison">
+            <div>
+              <ol class="liste-numerotee">
+                <li><span>Ouvre le site <strong>Proximity Chat</strong> dans ton navigateur.</span></li>
+                <li><span>Crée un salon, ou rejoins celui de tes amis.</span></li>
+                <li><span>C'est tout&nbsp;: le logiciel se relie <strong>tout seul</strong>.</span></li>
+              </ol>
+              <div class="attente"><span class="attente__radar" aria-hidden="true"></span>Le logiciel attend ton salon…</div>
+            </div>
+            <div class="carte liaison__manuel">
+              <h3>Ça ne se relie pas tout seul&nbsp;?</h3>
+              <p>Tape le code de liaison affiché sur le site, dans la carte «&nbsp;Mon logiciel&nbsp;».</p>
+              <div class="liaison__saisie">
+                <div class="champ champ--code">
+                  <label for="champ-code-liaison">Code de liaison</label>
+                  <input id="champ-code-liaison" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7P2QX">
+                </div>
+                <button id="btn-lier" type="button" class="btn btn--primaire">Relier</button>
+              </div>
+              <p id="message-liaison" role="status"></p>
+            </div>
+          </div>
+        </div>
+        <footer class="etape__actions">
+          <button type="button" class="btn btn--secondaire btn-precedent">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+            Précédent
+          </button>
+          <span class="etape__compteur">Étape 4 sur 4</span>
+          <button type="button" class="btn btn--secondaire btn--grand btn-suivant">Terminer</button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- ======================= Écran principal ======================= -->
+    <section id="ecran-principal" class="principal cache" aria-labelledby="titre-principal">
+      <h1 id="titre-principal" class="visuellement-cache">État du logiciel</h1>
+      <div class="principal__grille">
+        <div class="carte carte--brillante principal__hero">
+          <div class="pulsar" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <svg viewBox="0 0 64 64">
+              <defs>
+                <linearGradient id="pulsar-degrade" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a27bff"/><stop offset="0.5" stop-color="#5a7cff"/><stop offset="1" stop-color="#2fd8f0"/></linearGradient>
+              </defs>
+              <path d="M32 4C19.8 4 10 13.6 10 25.6 10 41 28.2 56.6 30.4 58.5a2.5 2.5 0 0 0 3.2 0C35.8 56.6 54 41 54 25.6 54 13.6 44.2 4 32 4Z" fill="url(#pulsar-degrade)"/>
+              <g fill="none" stroke="#fff" stroke-linecap="round"><path d="M25.6 19.2A9 9 0 0 0 25.6 32" stroke-width="3.2" opacity="0.92"/><path d="M38.4 19.2A9 9 0 0 1 38.4 32" stroke-width="3.2" opacity="0.92"/></g>
+              <circle cx="32" cy="25.6" r="4.4" fill="#fff"/>
+            </svg>
+          </div>
+          <p id="statut-principal" class="badge badge--grand badge--ok">Tout fonctionne</p>
+          <p id="statut-texte" class="principal__texte">Ta position est envoyée au salon. Tu peux laisser cette fenêtre ouverte et lancer ta partie.</p>
+        </div>
+
+        <div class="principal__cote">
+          <dl class="carte infos">
+            <div class="infos__ligne">
+              <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>Salon</dt>
+              <dd id="salon-actuel">—</dd>
+            </div>
+            <div class="infos__ligne">
+              <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Pseudo</dt>
+              <dd id="pseudo-actuel">—</dd>
+            </div>
+            <div class="infos__ligne">
+              <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Carte</dt>
+              <dd id="map-actuelle">—</dd>
+            </div>
+            <div class="infos__ligne">
+              <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Position</dt>
+              <dd id="etat-position">—</dd>
+            </div>
+          </dl>
+
+          <div class="principal__actions">
+            <button id="btn-pause" type="button" class="btn btn--secondaire btn--bascule" aria-pressed="false">
+              <span class="si-inactif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>Mettre en pause</span>
+              <span class="si-actif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Reprendre</span>
+            </button>
+            <button id="btn-assistant" type="button" class="btn btn--secondaire">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+              Revoir les réglages
+            </button>
+            <button id="btn-delier" type="button" class="btn btn--danger">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l1.5-1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l.8-.8M13 5.5l.8-.8a4 4 0 0 1 5.7 5.7M3 3l18 18"/></svg>
+              Se délier du salon
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="principal__pied">
+        <span>Proximity Chat · version <span id="version">—</span></span>
+        <span>Projet de fans open source, non affilié à Riot Games.</span>
+      </footer>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

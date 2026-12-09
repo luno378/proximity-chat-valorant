@@ -1,0 +1,136 @@
+// Tests du serveur. Les calculs purs tournent toujours ; les tests « salon » ont besoin du
+// serveur local :  npx wrangler dev --port 8787   puis   npm test
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {calculerVolumes, etatCarte, reglagesValides, volumeDistance} from "../volumes.js";
+
+const BASE = process.env.SERVEUR || "http://127.0.0.1:8787";
+
+test("volume selon la distance", () => {
+  assert.equal(volumeDistance(3, 6, 24), 1);
+  assert.equal(volumeDistance(30, 6, 24), 0);
+  assert.ok(Math.abs(volumeDistance(15, 6, 24) - 0.5) < 1e-9);
+});
+
+test("volumes : mode proximité, carte différente, position périmée", () => {
+  const t = 10_000;
+  const pos = new Map([
+    ["a", {x: 0, y: 0, etat: "ok", map: "breeze", t}],
+    ["b", {x: 15, y: 0, etat: "ok", map: "breeze", t}],
+    ["c", {x: 1, y: 0, etat: "ok", map: "ascent", t}],
+    ["d", {x: 1, y: 0, etat: "ok", map: "breeze", t: t - 10_000}],
+    ["e", {x: 1, y: 0, etat: "loin", map: "breeze", t}],
+  ]);
+  const v = calculerVolumes(["a", "b", "c", "d", "e", "f"], pos, {mode: "proximite", pleine: 6, silence: 24}, t);
+  assert.equal(v.get("a").b, 0.5);
+  assert.equal(v.get("a").c, 0);   // autre carte
+  assert.equal(v.get("a").d, 0);   // position trop vieille
+  assert.equal(v.get("a").e, 0);   // mis « loin de tout »
+  assert.equal(v.get("a").f, 0);   // pas de logiciel
+  assert.equal(v.get("f").a, 0);
+  const tous = calculerVolumes(["a", "f"], pos, {mode: "tous", pleine: 6, silence: 24}, t);
+  assert.equal(tous.get("f").a, 1);
+});
+
+test("réglages venant d'un navigateur : bornés", () => {
+  const r = reglagesValides({mode: "proximite", pleine: 500, silence: -3, autre: 1});
+  assert.equal(r.mode, "proximite");
+  assert.equal(r.pleine, 40);
+  assert.ok(r.silence >= r.pleine + 2);
+  assert.equal(r.autre, undefined);
+  assert.equal(reglagesValides({mode: "n'importe quoi"}).mode, "tous");
+});
+
+test("état de carte montré aux autres", () => {
+  assert.equal(etatCarte(null, false, 0), "absent");
+  assert.equal(etatCarte(null, true, 0), "cherche");
+  assert.equal(etatCarte({etat: "ok", t: 0}, true, 10_000), "perdu");
+  assert.equal(etatCarte({etat: "ok", t: 0}, true, 100), "ok");
+});
+
+// --- salon réel (serveur local) --------------------------------------------------------------
+async function serveurPresent() {
+  try { await fetch(BASE + "/api/salons/AAAAAA"); return true; } catch (e) { return false; }
+}
+
+function client(chemin) {
+  const ws = new WebSocket(BASE.replace(/^http/, "ws") + chemin);
+  const recus = [], attentes = [];
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    recus.push(m);
+    for (const a of [...attentes]) if (a.test(m)) { attentes.splice(attentes.indexOf(a), 1); a.ok(m); }
+  };
+  const attendre = (test, ms = 4000) => new Promise((ok, ko) => {
+    const deja = recus.find(test);
+    if (deja) { recus.splice(recus.indexOf(deja), 1); return ok(deja); }
+    const a = {test, ok: (m) => { clearTimeout(a.minuteur); recus.splice(recus.indexOf(m), 1); ok(m); }};
+    a.minuteur = setTimeout(() => { attentes.splice(attentes.indexOf(a), 1); ko(new Error("pas reçu à temps")); }, ms);
+    attentes.push(a);
+  });
+  const ouvert = new Promise((ok) => { ws.onopen = ok; });
+  return {ws, recus, attendre, envoyer: async (m) => { await ouvert; ws.send(JSON.stringify(m)); }};
+}
+
+test("salon : arrivée, signaux, logiciel relié, volumes sans positions", {skip: !(await serveurPresent()) && "serveur local absent"}, async () => {
+  const cree = await (await fetch(BASE + "/api/salons", {method: "POST"})).json();
+  assert.match(cree.code, /^[A-Z0-9]{6}$/);
+  assert.deepEqual(await (await fetch(`${BASE}/api/salons/${cree.code}`)).json(), {existe: true, joueurs: 0, plein: false});
+
+  const a = client(`/api/salons/${cree.code}/ws?pseudo=Alice&createur=${cree.jetonCreateur}`);
+  const bienvenueA = await a.attendre((m) => m.type === "bienvenue");
+  assert.equal(bienvenueA.createur, true);
+  assert.equal(bienvenueA.liaison.length, 10);
+  const b = client(`/api/salons/${cree.code.toLowerCase()}/ws?pseudo=alice`);   // même pseudo : renommé
+  const bienvenueB = await b.attendre((m) => m.type === "bienvenue");
+  assert.equal(bienvenueB.pseudo, "alice 2");
+  assert.equal(bienvenueB.createur, false);
+  assert.deepEqual(bienvenueB.joueurs.map((j) => j.id), [bienvenueA.id]);
+  const arrivee = await a.attendre((m) => m.type === "arrivee");
+  assert.equal(arrivee.id, bienvenueB.id);
+
+  // Signal WebRTC : relayé tel quel vers le bon joueur
+  await b.envoyer({type: "signal", a: bienvenueA.id, donnees: {description: {type: "offer", sdp: "x"}}});
+  const signal = await a.attendre((m) => m.type === "signal");
+  assert.equal(signal.de, bienvenueB.id);
+  assert.equal(signal.donnees.description.sdp, "x");
+
+  // Seul le créateur règle le salon
+  await b.envoyer({type: "reglages", reglages: {mode: "proximite"}});
+  await a.envoyer({type: "reglages", reglages: {mode: "proximite", pleine: 6, silence: 24}});
+  const reglages = await b.attendre((m) => m.type === "reglages");
+  assert.equal(reglages.reglages.mode, "proximite");
+
+  // Les deux logiciels se relient et envoient leur position (15 m d'écart)
+  const appA = client(`/api/salons/${cree.code}/app?liaison=${bienvenueA.liaison}`);
+  const appB = client(`/api/salons/${cree.code}/app?liaison=${bienvenueB.liaison.slice(0, 6)}-${bienvenueB.liaison.slice(6)}`);
+  assert.equal((await appA.attendre((m) => m.type === "lie")).pseudo, "Alice");
+  assert.equal((await appB.attendre((m) => m.type === "lie")).pseudo, "alice 2");
+  await appA.envoyer({type: "position", x: 40, y: 50, etat: "ok", map: "breeze"});
+  await appB.envoyer({type: "position", x: 55, y: 50, etat: "ok", map: "breeze"});
+  const volumes = await a.attendre((m) => m.type === "volumes" && m.volumes[bienvenueB.id] > 0 && m.etats[bienvenueB.id]?.carte === "ok");
+  assert.equal(volumes.volumes[bienvenueB.id], 0.5);
+  assert.equal(volumes.etats[bienvenueA.id].logiciel, true);
+  const texte = JSON.stringify(volumes);
+  assert.ok(!/"x"|"y"|55|"breeze"/.test(texte), "aucune position ne doit être envoyée aux navigateurs : " + texte);
+
+  // Le logiciel de B perd la minimap : B n'est plus entendu
+  await appB.envoyer({type: "position", x: null, y: null, etat: "loin", map: "breeze"});
+  const apres = await a.attendre((m) => m.type === "volumes" && m.etats[bienvenueB.id]?.carte === "loin");
+  assert.equal(apres.volumes[bienvenueB.id], 0);
+
+  // Départ de B
+  b.ws.close();
+  assert.equal((await a.attendre((m) => m.type === "depart")).id, bienvenueB.id);
+  for (const c of [a, appA, appB]) c.ws.close();
+});
+
+test("salon inconnu, liaison fausse : refus expliqué", {skip: !(await serveurPresent()) && "serveur local absent"}, async () => {
+  const x = client("/api/salons/ZZZZZ9/ws?pseudo=Bob");
+  assert.match((await x.attendre((m) => m.type === "erreur")).message, /n'existe pas/);
+  const cree = await (await fetch(BASE + "/api/salons", {method: "POST"})).json();
+  const app = client(`/api/salons/${cree.code}/app?liaison=${cree.code}XXXX`);
+  assert.match((await app.attendre((m) => m.type === "erreur")).message, /liaison/);
+  const sans = client(`/api/salons/${cree.code}/ws?pseudo=%20%3C%3E`);
+  assert.match((await sans.attendre((m) => m.type === "erreur")).message, /pseudo/);
+});
