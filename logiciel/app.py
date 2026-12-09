@@ -62,6 +62,9 @@ class Application:
             pass
         if serveur:
             self.config["serveur"] = serveur
+        # Un code tapé dans la fenêtre va toujours au site officiel (ou à celui donné par --serveur),
+        # pas au dernier site qui a relié le logiciel
+        self.serveur_base = serveur or SERVEUR_DEFAUT
         self.capture = capture
         self.moteur = MoteurIcone(minimap.charger_cartes(ressource("cartes")))
         self.liaison = Liaison(self.config["serveur"], self.config["liaison"])
@@ -244,7 +247,7 @@ def creer_gestionnaire(app: Application):
                 liaison = nettoyer_code(donnees.get("code", ""))
                 if len(liaison) != 10:
                     return self.json({"erreur": "Le code de liaison fait 10 caractères (exemple : K7P2QX-8F3A)."}, 400)
-                app.lier(liaison)
+                app.lier(liaison, app.serveur_base)
             elif chemin == "/api/delier":
                 app.config["liaison"] = ""
                 app.garder()

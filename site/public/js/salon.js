@@ -333,13 +333,14 @@ async function lierLogiciel(manuel) {
       // auto : le logiciel refuse s'il sert déjà un autre salon ouvert (autre onglet) ; le bouton, lui, force
       body: JSON.stringify({serveur: location.origin, liaison: moi.liaison, pseudo: moi.pseudo, auto: !manuel}),
       signal: AbortSignal.timeout(3000),
+      targetAddressSpace: "loopback",   // Chrome/Edge : demande « accès au réseau local » (le logiciel sur ce PC)
     });
     logicielAilleurs = r.status === 409;
     if (logicielAilleurs) { appliquerVolumes(); return; }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || "refus");
     if (manuel) toast("Logiciel relié !", "ok");
   } catch (e) {
-    if (manuel) toast("Logiciel introuvable sur ce PC. Lance-le, ou tape le code de liaison dedans.", "attention");
+    if (manuel) toast("Logiciel introuvable sur ce PC. Lance-le (et autorise l'accès au réseau local si ton navigateur le demande), ou tape le code de liaison dedans.", "attention");
   } finally { liaisonEnCours = false; }
 }
 $("btn-lier-auto").onclick = () => lierLogiciel(true);

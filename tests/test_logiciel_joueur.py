@@ -205,6 +205,14 @@ class TestFenetreLocale(unittest.TestCase):
         self.assertEqual(self.requete("/lier", {"liaison": "CCCCCC3333", "auto": True}, site)[0], 200)
         self.assertEqual(self.app.config["liaison"], "CCCCCC3333")
 
+    def test_code_tape_va_au_site_officiel(self):
+        self.requete("/lier", {"liaison": "AAAAAA1111"}, {"Origin": "http://localhost:8787"})   # site de test
+        self.assertEqual(self.app.config["serveur"], "http://localhost:8787")
+        statut, _, _ = self.requete("/api/lier", {"code": "BBBBBB-2222"}, {"X-Proximity-Chat": "1"})
+        self.assertEqual(statut, 200)
+        self.assertEqual(self.app.config["serveur"], "http://127.0.0.1:8787")     # celui de --serveur
+        self.assertEqual(self.app.liaison.serveur, "http://127.0.0.1:8787")
+
     def test_pas_de_fichier_hors_de_l_interface(self):
         self.assertEqual(self.requete("/../app.py")[0], 404)
         self.assertEqual(self.requete("/%2e%2e/liaison.py")[0], 404)
