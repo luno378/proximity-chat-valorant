@@ -5,12 +5,17 @@
 const $ = (id) => document.getElementById(id);
 const PORT_LOGICIEL = 47811;                 // le logiciel écoute ici, sur ce PC seulement
 const MAINTIEN_VOIX = 600;                   // ms : le micro reste ouvert un peu après un mot
-const SEUIL_VOIX = 20;                       // 0-100 : niveau à partir duquel on parle
 const SEUIL_PAROLE_AUTRES = 18;              // idem pour l'indicateur « parle » des autres
 const DEBIT_VOIX = 96000;
 
 // --- réglages gardés dans ce navigateur -------------------------------------------------------
-const DEFAUT = {micro: "", parole: "voix", volume: 100, volumes: {}, ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"}};
+const DEFAUT = {micro: "", parole: "voix", volume: 100, volumes: {}, ptt: {code: "KeyV", nom: "V"}, muet: {code: "KeyM", nom: "M"},
+                seuil: 20,          // 0-100 : niveau à partir duquel on parle (détection de la voix)
+                gainMicro: 100,     // % : volume de mon micro envoyé aux autres
+                bruit: false, echo: false, auto: false,   // traitements du navigateur sur le micro
+                sortie: "",         // appareil de sortie du son ("" = celui de Windows)
+                sons: true,         // petits bips d'arrivée / départ
+                coupes: {}};        // pseudo -> true : joueurs coupés pour moi
 let cfg = {...DEFAUT};
 try { cfg = {...DEFAUT, ...JSON.parse(localStorage.getItem("pc-reglages") || "{}")}; } catch (e) { /* réglages abîmés */ }
 const garder = () => localStorage.setItem("pc-reglages", JSON.stringify(cfg));
@@ -20,8 +25,9 @@ const cleVolume = (pseudo) => String(pseudo).trim().toLowerCase();
 let moi = null;                  // {id, pseudo, jeton, code, createur, liaison}
 let ws = null, fermetureVoulue = false, reconnexion = null, ice = [];
 let ctx = null, micro = null, sourceMicro = null, gainMicro = null, porte = null, envoi = null, analyse = null, sortie = null;
-let muet = false, toucheEnfoncee = false, attenteTouche = false, derniereVoix = 0, ouvert = false;
-let reglages = {mode: "tous", pleine: 6, silence: 24};
+let muet = false, sourdine = false, toucheEnfoncee = false, attenteTouche = null, derniereVoix = 0, ouvert = false;
+let reglages = {mode: "tous", pleine: 6, silence: 24, courbe: "douce", minimum: 0, voixHote: false, mortsEntendent: true};
+let elimines = new Set(), hoteId = null;
 let etats = {}, volumes = {};
 const pairs = new Map();         // id -> pair
 let carteMoi = null;
@@ -130,7 +136,7 @@ function retenirSalon(code, infos) {
 
 // --- micro et sons ----------------------------------------------------------------------------
 function contraintes(id) {
-  const c = {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: 48000};
+  const c = {echoCancellation: cfg.echo, noiseSuppression: cfg.bruit, autoGainControl: cfg.auto, channelCount: 1, sampleRate: 48000};
   if (id) c.deviceId = {ideal: id};
   return {audio: c};
 }
@@ -151,7 +157,7 @@ async function preparerMicro() {
     throw new Error("Micro refusé ou introuvable. Autorise le micro (icône à gauche de l'adresse), puis réessaie.");
   }
   // micro -> volume -> porte (coupé / voix / touche) -> envoyé aux autres
-  gainMicro = ctx.createGain();
+  gainMicro = ctx.createGain(); gainMicro.gain.value = cfg.gainMicro / 100;
   porte = ctx.createGain(); porte.gain.value = 0;
   envoi = ctx.createMediaStreamDestination();
   analyse = ctx.createAnalyser(); analyse.fftSize = 1024;
@@ -160,12 +166,14 @@ async function preparerMicro() {
   gainMicro.connect(analyse);
   const limiteur = new DynamicsCompressorNode(ctx, {threshold: -6, knee: 6, ratio: 20, attack: 0.003, release: 0.25});
   limiteur.connect(ctx.destination);
-  sortie = ctx.createGain(); sortie.gain.value = cfg.volume / 100; sortie.connect(limiteur);
+  sortie = ctx.createGain(); sortie.gain.value = sourdine ? 0 : cfg.volume / 100; sortie.connect(limiteur);
+  if (cfg.sortie) changerSortie(cfg.sortie, false);
   brancherMicro(micro);
   setInterval(surveillerMicro, 30);
   setInterval(surveillerParole, 120);
   setInterval(surveillerConnexions, 1000);
   listerMicros();
+  listerSorties();
   afficherReglagesMicro();
 }
 
@@ -177,6 +185,7 @@ function brancherMicro(flot) {
 }
 
 async function changerMicro(id) {
+  if (location.hash === "#bip") return;   // test sans micro
   try {
     const nouveau = await navigator.mediaDevices.getUserMedia({audio: {...contraintes().audio, deviceId: id ? {exact: id} : undefined}});
     const ancien = micro; micro = nouveau; brancherMicro(micro);
@@ -198,7 +207,28 @@ async function listerMicros() {
   if ([...choix.options].some((o) => o.value === actuel)) choix.value = actuel;
 }
 $("choix-micro").onchange = () => changerMicro($("choix-micro").value);
-if (navigator.mediaDevices) navigator.mediaDevices.ondevicechange = () => { if (ctx) listerMicros(); };
+if (navigator.mediaDevices) navigator.mediaDevices.ondevicechange = () => { if (ctx) { listerMicros(); listerSorties(); } };
+
+// Sortie du son (casque, enceintes) : seulement si le navigateur sait la choisir (Chrome, Edge)
+const SORTIE_POSSIBLE = typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype;
+async function listerSorties() {
+  if (!SORTIE_POSSIBLE || !navigator.mediaDevices?.enumerateDevices) return;
+  const appareils = (await navigator.mediaDevices.enumerateDevices()).filter((a) => a.kind === "audiooutput" && a.deviceId !== "communications");
+  const choix = $("choix-sortie");
+  choix.innerHTML = "";
+  for (const a of appareils) choix.add(new Option(a.deviceId === "default" ? "Sortie par défaut de Windows" : (a.label || "Sortie"), a.deviceId === "default" ? "" : a.deviceId));
+  if (!choix.options.length) choix.add(new Option("Sortie par défaut de Windows", ""));
+  choix.value = [...choix.options].some((o) => o.value === cfg.sortie) ? cfg.sortie : "";
+  $("bloc-sortie").classList.toggle("cache", appareils.length < 2);
+}
+async function changerSortie(id, garderChoix = true) {
+  if (!SORTIE_POSSIBLE || !ctx) return;
+  try {
+    await ctx.setSinkId(id || "");
+    if (garderChoix) { cfg.sortie = id; garder(); }
+  } catch (e) { if (garderChoix) toast("Impossible d'utiliser cette sortie du son.", "erreur"); }
+}
+$("choix-sortie").onchange = () => changerSortie($("choix-sortie").value);
 
 function niveau(analyseur) {     // 0 à 100 (-60 dB = 0, 0 dB = 100)
   const d = new Float32Array(analyseur.fftSize);
@@ -210,7 +240,7 @@ function niveau(analyseur) {     // 0 à 100 (-60 dB = 0, 0 dB = 100)
 
 function surveillerMicro() {
   const n = niveau(analyse), maintenant = Date.now();
-  if (n >= SEUIL_VOIX) derniereVoix = maintenant;
+  if (n >= cfg.seuil) derniereVoix = maintenant;
   ouvert = !muet && ((cfg.parole === "voix" && maintenant - derniereVoix < MAINTIEN_VOIX)
                     || (cfg.parole === "touche" && toucheEnfoncee));
   porte.gain.setTargetAtTime(ouvert ? 1 : 0, ctx.currentTime, ouvert ? 0.005 : 0.05);
@@ -227,29 +257,90 @@ function surveillerParole() {   // indicateur « parle » des autres (seulement 
   }
 }
 
+const NOMS_SENSIBILITE = [[12, "Très sensible"], [24, "Normale"], [40, "Peu sensible"], [101, "Seulement la voix forte"]];
+function remplir(curseur) {   // colore la partie remplie des curseurs (Chrome, Edge)
+  const min = +curseur.min || 0, max = +curseur.max || 100;
+  curseur.style.setProperty("--remplissage", ((+curseur.value - min) / (max - min)).toFixed(3));
+}
+document.addEventListener("input", (e) => { if (e.target.matches?.('input[type="range"]')) remplir(e.target); });
+function regler(id, valeur, texte) {
+  const c = $(id);
+  if (!c) return;
+  c.value = valeur; remplir(c);
+  if (texte !== undefined && $("val-" + id)) $("val-" + id).textContent = texte;
+}
+
 function afficherReglagesMicro() {
   $("mode-micro").value = cfg.parole;
-  $("touche-ptt").textContent = attenteTouche ? "Appuie sur une touche…" : `Touche : ${cfg.ptt.nom}`;
+  $("touche-ptt").textContent = attenteTouche === "ptt" ? "Appuie sur une touche…" : `Touche : ${cfg.ptt.nom}`;
+  $("touche-muet").textContent = attenteTouche === "muet" ? "Appuie sur une touche…" : cfg.muet.nom;
+  $("touche-ptt").classList.toggle("en-attente", attenteTouche === "ptt");
+  $("touche-muet").classList.toggle("en-attente", attenteTouche === "muet");
+  $("bloc-sensibilite").classList.toggle("cache", cfg.parole !== "voix");
+  $("seuil-micro").classList.toggle("cache", cfg.parole !== "voix");
+  $("seuil-micro").style.setProperty("--seuil", (cfg.seuil / 100).toFixed(2));
+  regler("sensibilite", cfg.seuil, NOMS_SENSIBILITE.find(([n]) => cfg.seuil < n)[1]);
+  regler("volume-micro", cfg.gainMicro, cfg.gainMicro + " %");
+  $("traitement-bruit").checked = cfg.bruit;
+  $("traitement-echo").checked = cfg.echo;
+  $("traitement-gain").checked = cfg.auto;
+  $("sons-arrivee").checked = cfg.sons;
+  $("btn-sourdine").setAttribute("aria-pressed", String(sourdine));
   $("touche-ptt").classList.toggle("cache", cfg.parole !== "touche");
   $("aide-ptt")?.classList.toggle("cache", cfg.parole !== "touche");
   $("btn-muet").textContent = muet ? "Micro coupé — réactiver" : "Couper mon micro";
   $("btn-muet").setAttribute("aria-pressed", String(muet));
   $("btn-muet").classList.toggle("btn--danger", muet);
-  $("volume-general").value = cfg.volume;
+  regler("volume-general", cfg.volume, cfg.volume + " %");
 }
 $("mode-micro").onchange = () => { cfg.parole = $("mode-micro").value === "touche" ? "touche" : "voix"; garder(); afficherReglagesMicro(); };
 $("btn-muet").onclick = () => { muet = !muet; afficherReglagesMicro(); };
-$("touche-ptt").onclick = () => { attenteTouche = true; afficherReglagesMicro(); };
-$("volume-general").oninput = () => { cfg.volume = +$("volume-general").value; if (sortie) sortie.gain.value = cfg.volume / 100; garder(); };
+$("touche-ptt").onclick = () => { attenteTouche = "ptt"; afficherReglagesMicro(); };
+$("touche-muet").onclick = () => { attenteTouche = "muet"; afficherReglagesMicro(); };
+function appliquerSortie() { if (sortie) sortie.gain.setTargetAtTime(sourdine ? 0 : cfg.volume / 100, ctx.currentTime, 0.02); }
+$("volume-general").oninput = () => { cfg.volume = +$("volume-general").value; appliquerSortie(); garder(); afficherReglagesMicro(); };
+$("sensibilite").oninput = () => { cfg.seuil = +$("sensibilite").value; garder(); afficherReglagesMicro(); };
+$("volume-micro").oninput = () => {
+  cfg.gainMicro = +$("volume-micro").value; garder(); afficherReglagesMicro();
+  if (gainMicro) gainMicro.gain.setTargetAtTime(cfg.gainMicro / 100, ctx.currentTime, 0.02);
+};
+for (const [id, cle] of [["traitement-bruit", "bruit"], ["traitement-echo", "echo"], ["traitement-gain", "auto"]]) {
+  $(id).onchange = async () => {
+    cfg[cle] = $(id).checked; garder();
+    if (micro) await changerMicro(micro.getAudioTracks()[0]?.getSettings().deviceId || cfg.micro);   // rouvre le micro avec le traitement
+  };
+}
+$("sons-arrivee").onchange = () => { cfg.sons = $("sons-arrivee").checked; garder(); };
+function basculerSourdine() {
+  sourdine = !sourdine; appliquerSortie(); afficherReglagesMicro();
+  toast(sourdine ? "Son coupé : tu n'entends plus personne (N pour le remettre)." : "Son remis.", sourdine ? "attention" : "ok");
+}
+$("btn-sourdine").onclick = basculerSourdine;
+
+// Petit bip d'arrivée (montant) ou de départ (descendant)
+function bip(montant) {
+  if (!cfg.sons || !ctx || sourdine) return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime;
+  o.type = "sine";
+  o.frequency.setValueAtTime(montant ? 660 : 880, t0);
+  o.frequency.exponentialRampToValueAtTime(montant ? 990 : 520, t0 + 0.16);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.12 * cfg.volume / 100 + 0.0001, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+  o.connect(g).connect(ctx.destination);
+  o.start(t0); o.stop(t0 + 0.25);
+}
 addEventListener("keydown", (e) => {
   if (!moi || e.target.matches("input, select, textarea")) return;
   if (attenteTouche) {
     e.preventDefault();
-    if (e.code !== "Escape") cfg.ptt = {code: e.code, nom: e.key === " " ? "Espace" : e.key.length === 1 ? e.key.toUpperCase() : e.key};
-    attenteTouche = false; garder(); afficherReglagesMicro(); return;
+    const touche = {code: e.code, nom: e.key === " " ? "Espace" : e.key.length === 1 ? e.key.toUpperCase() : e.key};
+    if (e.code !== "Escape") cfg[attenteTouche] = touche;
+    attenteTouche = null; garder(); afficherReglagesMicro(); return;
   }
   if (e.repeat) return;
   if (e.code === cfg.muet.code) { muet = !muet; afficherReglagesMicro(); }
+  else if (e.code === "KeyN" && cfg.ptt.code !== "KeyN") basculerSourdine();
   else if (e.code === cfg.ptt.code && cfg.parole === "touche") { e.preventDefault(); toucheEnfoncee = true; }
 });
 addEventListener("keyup", (e) => { if (e.code === cfg.ptt.code) toucheEnfoncee = false; });
@@ -289,6 +380,7 @@ function recevoir(m, infos) {
       retenirSalon(m.code, {jeton: m.jeton, createur: m.createur ? infos.jetonCreateur : null});
       ice = Array.isArray(m.ice) ? m.ice : [];
       reglages = m.reglages;
+      elimines = new Set(m.elimines || []);
       history.replaceState(null, "", "/salon?code=" + m.code);
       entrerDansLeSalon();
       for (const j of m.joueurs) creerPair(j.id, j.pseudo, true);
@@ -297,16 +389,25 @@ function recevoir(m, infos) {
       lierLogiciel(false);
       break;
     }
-    case "arrivee": creerPair(m.id, m.pseudo, false); toast(`${m.pseudo} a rejoint le salon.`); break;
+    case "arrivee": creerPair(m.id, m.pseudo, false); toast(`${m.pseudo} a rejoint le salon.`); bip(true); break;
     case "depart": {
       const p = pairs.get(m.id);
-      if (p) toast(`${p.pseudo} est parti.`);
+      if (p) { toast(`${p.pseudo} est parti.`); bip(false); }
       fermerPair(m.id);
       break;
     }
     case "signal": surSignal(m.de, m.donnees); break;
-    case "volumes": volumes = m.volumes || {}; etats = m.etats || {}; reglages.mode = m.mode || reglages.mode; appliquerVolumes(); break;
-    case "reglages": reglages = m.reglages; afficherReglagesSalon(); appliquerVolumes(); break;
+    case "volumes":
+      volumes = m.volumes || {}; etats = m.etats || {}; reglages.mode = m.mode || reglages.mode;
+      hoteId = m.hote || null; if (m.elimines) elimines = new Set(m.elimines);
+      appliquerVolumes(); break;
+    case "reglages": {
+      const avant = elimines;
+      reglages = m.reglages; elimines = new Set(m.elimines || []);
+      if (moi && elimines.has(moi.id) !== avant.has(moi.id))
+        toast(elimines.has(moi.id) ? "Tu as été éliminé : les vivants ne t'entendent plus." : "Tu es de retour dans la partie.", "attention");
+      afficherReglagesSalon(); appliquerVolumes(); break;
+    }
     case "remplace":
       fermetureVoulue = true;
       toast("Tu as ouvert le salon dans un autre onglet : celui-ci s'arrête.", "attention");
@@ -333,7 +434,7 @@ function entrerDansLeSalon() {
 $("btn-quitter").onclick = () => { fermetureVoulue = true; ws?.close(); quitter(); };
 function quitter() {
   for (const id of [...pairs.keys()]) fermerPair(id);
-  moi = null; etats = {}; volumes = {};
+  moi = null; etats = {}; volumes = {}; elimines = new Set(); hoteId = null;
   if (carteMoi) { carteMoi.remove(); carteMoi = null; }
   history.replaceState(null, "", "/salon");
   montrer("accueil");
@@ -374,16 +475,36 @@ setInterval(() => {   // logiciel lancé après coup : on réessaie toutes les 5
 
 // --- réglages du salon (créateur) -----------------------------------------------------------
 let envoiReglages = null;
+const AIDES_COURBE = {
+  douce: "Douce : on garde un bon volume un moment, puis ça descend.",
+  reguliere: "Régulière : le son baisse toujours au même rythme.",
+  rapide: "Rapide : le son baisse vite dès qu'on s'éloigne, il faut être proche pour bien s'entendre.",
+};
 function afficherReglagesSalon() {
-  const texte = reglages.mode === "tous" ? "Tout le monde s'entend"
+  let texte = reglages.mode === "tous" ? "Tout le monde s'entend"
     : `Proximité : plein volume jusqu'à ${reglages.pleine} m, plus rien après ${reglages.silence} m`;
+  if (reglages.mode === "proximite" && reglages.minimum > 0) texte = texte.replace("plus rien après", `${Math.round(reglages.minimum * 100)} % minimum après`);
+  if (reglages.voixHote) texte += " · voix de l'hôte partout";
+  if (elimines.size) texte += ` · ${elimines.size} éliminé${elimines.size > 1 ? "s" : ""}`;
   if ($("mode-actuel")) $("mode-actuel").textContent = texte;
+  document.querySelectorAll("#courbe-salon [data-courbe]").forEach((b) => {
+    const actif = b.dataset.courbe === (reglages.courbe || "douce");
+    b.classList.toggle("actif", actif); b.setAttribute("aria-pressed", String(actif));
+  });
+  $("aide-courbe").textContent = AIDES_COURBE[reglages.courbe] || AIDES_COURBE.douce;
+  regler("volume-minimum", Math.round((reglages.minimum || 0) * 100), Math.round((reglages.minimum || 0) * 100) + " %");
+  $("voix-hote").checked = !!reglages.voixHote;
+  $("morts-entendent").checked = reglages.mortsEntendent !== false;
+  $("btn-ramener-tous").disabled = elimines.size === 0;
+  const proxi = reglages.mode === "proximite";
+  for (const id of ["distance-pleine", "distance-silence", "volume-minimum"]) $(id).disabled = !proxi;
+  document.querySelectorAll("#courbe-salon button").forEach((b) => { b.disabled = !proxi; });
   document.querySelectorAll("#mode-salon [data-mode]").forEach((b) => {
     const actif = b.dataset.mode === reglages.mode;
     b.classList.toggle("actif", actif); b.setAttribute("aria-pressed", String(actif));
   });
-  $("distance-pleine").value = reglages.pleine; $("val-distance-pleine").textContent = reglages.pleine + " m";
-  $("distance-silence").value = reglages.silence; $("val-distance-silence").textContent = reglages.silence + " m";
+  regler("distance-pleine", reglages.pleine, reglages.pleine + " m");
+  regler("distance-silence", reglages.silence, reglages.silence + " m");
 }
 function changerReglages(modif) {
   reglages = {...reglages, ...modif};
@@ -394,6 +515,11 @@ function changerReglages(modif) {
 document.querySelectorAll("#mode-salon [data-mode]").forEach((b) => { b.onclick = () => changerReglages({mode: b.dataset.mode}); });
 $("distance-pleine").oninput = () => changerReglages({pleine: +$("distance-pleine").value});
 $("distance-silence").oninput = () => changerReglages({silence: +$("distance-silence").value});
+document.querySelectorAll("#courbe-salon [data-courbe]").forEach((b) => { b.onclick = () => changerReglages({courbe: b.dataset.courbe}); });
+$("volume-minimum").oninput = () => changerReglages({minimum: +$("volume-minimum").value / 100});
+$("voix-hote").onchange = () => changerReglages({voixHote: $("voix-hote").checked});
+$("morts-entendent").onchange = () => changerReglages({mortsEntendent: $("morts-entendent").checked});
+$("btn-ramener-tous").onclick = () => envoyer({type: "eliminer", ramenerTous: true});
 
 // --- connexions avec les autres joueurs (WebRTC, d'égal à égal) ---------------------------------
 function debitEnvoi() { const n = pairs.size; return n <= 3 ? 96000 : n <= 6 ? 64000 : 48000; }
@@ -512,7 +638,10 @@ function surveillerConnexions() {
 }
 
 // --- volumes reçus du serveur ----------------------------------------------------------------------
-function volumePerso(pseudo) { const v = cfg.volumes[cleVolume(pseudo)]; return v === undefined ? 100 : v; }
+function volumePerso(pseudo) {
+  if (cfg.coupes[cleVolume(pseudo)]) return 0;
+  const v = cfg.volumes[cleVolume(pseudo)]; return v === undefined ? 100 : v;
+}
 
 function appliquerVolumes() {
   if (!ctx) return;
@@ -527,9 +656,16 @@ function appliquerVolumes() {
   if (mien && mien.logiciel) badge($("etat-logiciel"), classe, "Relié · " + texte);
   else if (logicielAilleurs) badge($("etat-logiciel"), "attention", "Relié à un autre onglet du salon");
   else badge($("etat-logiciel"), "neutre", "Pas encore relié");
+  // Résumé au-dessus des joueurs
+  const n = pairs.size, entendus = [...pairs.values()].filter((p) => (volumes[p.id] || 0) > 0.05).length;
+  if ($("resume-joueurs")) $("resume-joueurs").textContent = sourdine ? "Son coupé : tu n'entends personne (touche N)."
+    : moi && elimines.has(moi.id) ? "Tu es éliminé : les vivants ne t'entendent plus."
+    : n === 0 ? "Le volume suit la distance dans la partie." : `Tu entends ${entendus} joueur${entendus > 1 ? "s" : ""} sur ${n}.`;
   if (carteMoi) {
+    etiquettes(carteMoi, moi && moi.id);
     badge(carteMoi.querySelector(".etat-carte"), classe, texte);
-    carteMoi.querySelector(".etat-voix").textContent = reglages.mode === "proximite" && etat !== "ok" && etat !== "douteux" && etat !== "fige"
+    carteMoi.querySelector(".etat-voix").textContent = moi && elimines.has(moi.id) ? "Éliminé : seuls les éliminés t'entendent"
+      : reglages.mode === "proximite" && !reglages.minimum && !(reglages.voixHote && moi && moi.createur) && etat !== "ok" && etat !== "douteux" && etat !== "fige"
       ? "Personne ne t'entend : lance le logiciel" : "Toi";
   }
 }
@@ -546,11 +682,29 @@ function creerCarte(p, estMoi) {
     curseur?.classList.add("cache");
     carte.querySelector(".volume-entendu")?.classList.add("cache");
   } else if (curseur) {
-    curseur.value = volumePerso(p.pseudo);
+    const couper = carte.querySelector(".btn-couper");
+    couper.setAttribute("aria-pressed", String(!!cfg.coupes[cleVolume(p.pseudo)]));
+    carte.classList.toggle("coupe", !!cfg.coupes[cleVolume(p.pseudo)]);
+    couper.onclick = () => {
+      const cle = cleVolume(p.pseudo), coupe = !cfg.coupes[cle];
+      if (coupe) cfg.coupes[cle] = true; else delete cfg.coupes[cle];
+      garder();
+      couper.setAttribute("aria-pressed", String(coupe));
+      carte.classList.toggle("coupe", coupe);
+      const pair = pairs.get(p.id);
+      if (pair) pair.perso.gain.setTargetAtTime(volumePerso(p.pseudo) / 100, ctx.currentTime, 0.02);
+      if (!coupe) curseur.value = volumePerso(p.pseudo);
+      remplir(curseur);
+    };
+    carte.querySelector(".btn-eliminer").onclick = () => envoyer({type: "eliminer", id: p.id, elimine: !elimines.has(p.id)});
+    curseur.value = cfg.volumes[cleVolume(p.pseudo)] === undefined ? 100 : cfg.volumes[cleVolume(p.pseudo)];
+    remplir(curseur);
     curseur.setAttribute("aria-label", "Volume de " + p.pseudo);
     curseur.oninput = () => {
       const v = +curseur.value;
-      cfg.volumes[cleVolume(p.pseudo)] = v; garder();
+      cfg.volumes[cleVolume(p.pseudo)] = v; delete cfg.coupes[cleVolume(p.pseudo)]; garder();
+      carte.querySelector(".btn-couper").setAttribute("aria-pressed", "false");
+      carte.classList.remove("coupe");
       const pair = pairs.get(p.id);
       if (pair) pair.perso.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.02);
     };
@@ -558,8 +712,24 @@ function creerCarte(p, estMoi) {
   return carte;
 }
 
+// Étiquettes « hôte » / « éliminé », et bouton « Éliminer » visible seulement pour l'hôte
+function etiquettes(carte, id) {
+  const elimine = !!id && elimines.has(id);
+  carte.querySelector(".hote-etiquette")?.classList.toggle("cache", !id || id !== hoteId);
+  carte.querySelector(".elimine-etiquette")?.classList.toggle("cache", !elimine);
+  carte.classList.toggle("elimine", elimine);
+  const bouton = carte.querySelector(".btn-eliminer");
+  if (bouton) {
+    bouton.classList.toggle("cache", !(moi && moi.createur));
+    bouton.textContent = elimine ? "Ramener" : "Éliminer";
+    bouton.classList.toggle("btn--danger", !elimine);
+    bouton.classList.toggle("btn--secondaire", elimine);
+  }
+}
+
 function afficherCarte(p) {
   if (!p.carte) return;
+  etiquettes(p.carte, p.id);
   const st = p.pc.connectionState;
   p.carte.querySelector(".etat-voix").textContent = st === "connected" ? "Voix connectée"
     : st === "failed" ? "Connexion impossible (réseau trop fermé)" : "Connexion…";

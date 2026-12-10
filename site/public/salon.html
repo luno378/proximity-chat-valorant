@@ -172,6 +172,7 @@
               <div class="micro-ligne">
                 <div class="micro-ligne__tete"><span id="lbl-niveau-micro">Niveau du micro</span><span>Parle pour tester</span></div>
                 <div id="niveau-micro" class="jauge jauge--voix jauge--epaisse jauge--segments" role="meter" aria-labelledby="lbl-niveau-micro" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"></div>
+                <span id="seuil-micro" class="seuil-micro" aria-hidden="true"></span>
               </div>
 
               <div class="champ" style="margin-top: 16px">
@@ -182,11 +183,47 @@
                 </select>
               </div>
 
+              <div id="bloc-sensibilite" class="champ" style="margin-top: 16px">
+                <div class="champ__ligne">
+                  <label for="sensibilite">Sensibilité de la détection</label>
+                  <output id="val-sensibilite" for="sensibilite">Normale</output>
+                </div>
+                <input id="sensibilite" type="range" min="5" max="60" step="1" value="20">
+                <p class="champ__aide">Vers la gauche : le micro s'ouvre même quand tu chuchotes. Vers la droite : il ignore les bruits (clavier, souffle). Le trait sur la jauge montre le seuil.</p>
+              </div>
+
               <div class="ligne-ptt">
                 <span id="lbl-touche-ptt">Touche pour parler</span>
                 <button id="touche-ptt" type="button" class="btn btn--secondaire btn--petit touche" aria-describedby="lbl-touche-ptt">V</button>
               </div>
               <p id="aide-ptt" class="alerte alerte--attention aide-ptt cache">La touche ne marche que si cette page est au premier plan. En jeu, utilise la détection de la voix.</p>
+
+              <div class="champ" style="margin-top: 16px">
+                <div class="champ__ligne">
+                  <label for="volume-micro">Volume de mon micro</label>
+                  <output id="val-volume-micro" for="volume-micro">100 %</output>
+                </div>
+                <input id="volume-micro" type="range" min="0" max="200" step="5" value="100">
+                <p class="champ__aide">Si les autres t'entendent trop bas ou trop fort.</p>
+              </div>
+
+              <div class="interrupteurs">
+                <label class="interrupteur" for="traitement-bruit">
+                  <span class="interrupteur__texte"><strong>Réduction du bruit</strong><span>Enlève le souffle, le ventilo, le clavier.</span></span>
+                  <input id="traitement-bruit" type="checkbox" role="switch">
+                  <span class="interrupteur__piste" aria-hidden="true"></span>
+                </label>
+                <label class="interrupteur" for="traitement-echo">
+                  <span class="interrupteur__texte"><strong>Annulation de l'écho</strong><span>Utile si tu joues avec des haut-parleurs.</span></span>
+                  <input id="traitement-echo" type="checkbox" role="switch">
+                  <span class="interrupteur__piste" aria-hidden="true"></span>
+                </label>
+                <label class="interrupteur" for="traitement-gain">
+                  <span class="interrupteur__texte"><strong>Volume automatique</strong><span>Le navigateur ajuste ta voix tout seul.</span></span>
+                  <input id="traitement-gain" type="checkbox" role="switch">
+                  <span class="interrupteur__piste" aria-hidden="true"></span>
+                </label>
+              </div>
 
               <div class="micro-actions">
                 <button id="btn-muet" type="button" class="btn btn--secondaire btn--bascule btn--bloc" aria-pressed="false">
@@ -195,10 +232,52 @@
                 </button>
               </div>
 
-              <div class="champ" style="margin-top: 18px">
-                <label for="volume-general">Volume général</label>
-                <input id="volume-general" type="range" min="0" max="100" step="1" value="80" style="--remplissage: 0.8">
+              <div class="ligne-ptt">
+                <span id="lbl-touche-muet">Raccourci pour couper le micro</span>
+                <button id="touche-muet" type="button" class="btn btn--secondaire btn--petit touche" aria-describedby="lbl-touche-muet">M</button>
               </div>
+            </section>
+
+            <!-- Mon son -->
+            <section class="carte" aria-labelledby="titre-son">
+              <div class="carte__tete">
+                <div class="carte__titre">
+                  <span class="pastille-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></span>
+                  <h2 id="titre-son">Mon son</h2>
+                </div>
+              </div>
+
+              <div class="champ">
+                <div class="champ__ligne">
+                  <label for="volume-general">Volume général</label>
+                  <output id="val-volume-general" for="volume-general">100 %</output>
+                </div>
+                <input id="volume-general" type="range" min="0" max="150" step="1" value="100">
+              </div>
+
+              <div id="bloc-sortie" class="champ cache" style="margin-top: 16px">
+                <label for="choix-sortie">Sortie du son</label>
+                <select id="choix-sortie">
+                  <option value="">Sortie par défaut de Windows</option>
+                </select>
+                <p class="champ__aide">Casque, enceintes… Le son des autres joueurs sort ici.</p>
+              </div>
+
+              <div class="interrupteurs">
+                <label class="interrupteur" for="sons-arrivee">
+                  <span class="interrupteur__texte"><strong>Sons d'arrivée et de départ</strong><span>Un petit bip quand quelqu'un rejoint ou quitte le salon.</span></span>
+                  <input id="sons-arrivee" type="checkbox" role="switch">
+                  <span class="interrupteur__piste" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="micro-actions">
+                <button id="btn-sourdine" type="button" class="btn btn--secondaire btn--bascule btn--bloc" aria-pressed="false">
+                  <span class="si-inactif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>Ne plus rien entendre</span>
+                  <span class="si-actif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>Son coupé · réactiver</span>
+                </button>
+              </div>
+              <p class="aide">Raccourci&nbsp;: <kbd>N</kbd> pour couper ou remettre le son. Les autres t'entendent toujours (sauf si tu coupes aussi ton micro).</p>
             </section>
 
             <!-- Réglages du salon (hôte uniquement) -->
@@ -236,6 +315,43 @@
                 <div class="schema-distance__barre"></div>
                 <div class="schema-distance__legende"><span>Plein volume</span><span>De moins en moins fort</span><span>Silence</span></div>
               </div>
+
+              <div class="champ">
+                <span class="champ__label" id="lbl-courbe">Comment le son baisse avec la distance</span>
+                <div id="courbe-salon" class="segmente" role="group" aria-labelledby="lbl-courbe">
+                  <button type="button" data-courbe="douce" aria-pressed="true" class="actif">Douce</button>
+                  <button type="button" data-courbe="reguliere" aria-pressed="false">Régulière</button>
+                  <button type="button" data-courbe="rapide" aria-pressed="false">Rapide</button>
+                </div>
+                <p class="champ__aide" id="aide-courbe">Douce : on garde un bon volume un moment, puis ça descend.</p>
+              </div>
+
+              <div class="champ">
+                <div class="champ__ligne">
+                  <label for="volume-minimum">Entendre tout le monde au moins à</label>
+                  <output id="val-volume-minimum" for="volume-minimum">0 %</output>
+                </div>
+                <input id="volume-minimum" type="range" min="0" max="50" step="5" value="0">
+                <p class="champ__aide">À 0 %, les joueurs loin de toi sont muets. Monte-le pour les entendre un peu partout sur la carte, même loin.</p>
+              </div>
+
+              <div class="interrupteurs">
+                <label class="interrupteur" for="voix-hote">
+                  <span class="interrupteur__texte"><strong>Ma voix porte partout</strong><span>Tout le monde t'entend à fond, où que tu sois. Pratique pour le narrateur ou le maître du jeu.</span></span>
+                  <input id="voix-hote" type="checkbox" role="switch">
+                  <span class="interrupteur__piste" aria-hidden="true"></span>
+                </label>
+                <label class="interrupteur" for="morts-entendent">
+                  <span class="interrupteur__texte"><strong>Les éliminés entendent tout le monde</strong><span>Un joueur éliminé n'est plus entendu des vivants. Avec cette option, lui entend toute la partie.</span></span>
+                  <input id="morts-entendent" type="checkbox" role="switch">
+                  <span class="interrupteur__piste" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="elimines-ligne">
+                <p class="aide" style="margin: 0">Pour éliminer un joueur (Loup-Garou…), clique sur <strong>Éliminer</strong> sur sa carte.</p>
+                <button id="btn-ramener-tous" type="button" class="btn btn--secondaire btn--petit btn--bloc" disabled>Ramener tout le monde</button>
+              </div>
             </section>
           </div>
 
@@ -243,7 +359,7 @@
           <section class="salon-principal" aria-labelledby="titre-joueurs">
             <div class="salon-principal__tete">
               <h2 id="titre-joueurs">Joueurs</h2>
-              <p class="texte-pale petit" style="margin: 0">Le volume suit la distance dans la partie.</p>
+              <p id="resume-joueurs" class="texte-pale petit" style="margin: 0">Le volume suit la distance dans la partie.</p>
             </div>
             <div id="liste-joueurs" class="joueurs-grille"></div>
           </section>
@@ -261,6 +377,8 @@
           <p class="joueur__nom">
             <span class="nom">Pseudo</span>
             <span class="moi etiquette">toi</span>
+            <span class="hote-etiquette etiquette etiquette--violet cache">hôte</span>
+            <span class="elimine-etiquette etiquette etiquette--erreur cache">éliminé</span>
             <span class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           </p>
           <p class="etat-voix">Connexion…</p>
@@ -276,6 +394,12 @@
           <span class="joueur__libelle"><span>Volume pour moi</span></span>
           <input type="range" class="curseur-volume" min="0" max="150" step="1" value="100" style="--remplissage: 0.6667">
         </label>
+        <div class="joueur__actions">
+          <button type="button" class="btn btn--secondaire btn--petit btn--bascule btn-couper" aria-pressed="false">
+            <span class="si-inactif">Couper pour moi</span><span class="si-actif">Coupé pour moi</span>
+          </button>
+          <button type="button" class="btn btn--danger btn--petit btn-eliminer cache">Éliminer</button>
+        </div>
       </div>
     </article>
   </template>

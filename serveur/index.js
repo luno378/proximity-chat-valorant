@@ -178,7 +178,7 @@ export class Salon extends DurableObject {
     const autres = this.connectes().filter((id) => id !== joueur.id).map((id) => this.public(this.joueurParId(id)));
     this.envoyer(serveur, {
       type: "bienvenue", id: joueur.id, jeton: joueur.jeton, pseudo: joueur.pseudo, code: e.code,
-      createur: joueur.createur, reglages: e.reglages, joueurs: autres,
+      createur: joueur.createur, reglages: {...REGLAGES_DEFAUT, ...e.reglages}, joueurs: autres, elimines: e.elimines || [],
       liaison: e.code + joueur.cle, ice: await serveursIce(this.env),
     });
     this.aTous({type: "arrivee", ...this.public(joueur)}, joueur.id);
@@ -231,9 +231,23 @@ export class Salon extends DurableObject {
       if (cible) this.envoyer(cible, {type: "signal", de: id, donnees: m.donnees});
     } else if (m.type === "reglages") {
       if (!this.joueurParId(id)?.createur) return;
-      this.memoire.reglages = reglagesValides(m.reglages, this.memoire.reglages);
+      this.memoire.reglages = reglagesValides(m.reglages, {...REGLAGES_DEFAUT, ...this.memoire.reglages});
       await this.garder();
-      this.aTous({type: "reglages", reglages: this.memoire.reglages});
+      this.aTous({type: "reglages", reglages: this.memoire.reglages, elimines: this.memoire.elimines || []});
+      this.planifier(true);
+    } else if (m.type === "eliminer") {
+      // L'hôte élimine un joueur (Loup-Garou…) : les vivants ne l'entendent plus, ou le ramène
+      if (!this.joueurParId(id)?.createur) return;
+      const elimines = new Set(this.memoire.elimines || []);
+      if (m.ramenerTous === true) elimines.clear();   // « Ramener tout le monde »
+      else {
+        const cible = String(m.id || "");
+        if (!this.joueurParId(cible)) return;
+        if (m.elimine === true) elimines.add(cible); else elimines.delete(cible);
+      }
+      this.memoire.elimines = [...elimines];
+      await this.garder();
+      this.aTous({type: "reglages", reglages: this.memoire.reglages, elimines: this.memoire.elimines});
       this.planifier(true);
     }
   }
@@ -265,12 +279,15 @@ export class Salon extends DurableObject {
     if (!this.memoire) return;
     this.diffuseA = Date.now();
     const ids = this.connectes(), maintenant = Date.now();
-    const volumes = calculerVolumes(ids, this.positions, this.memoire.reglages, maintenant);
+    const hote = ids.find((i) => this.joueurParId(i)?.createur) || null;
+    const volumes = calculerVolumes(ids, this.positions, this.memoire.reglages, maintenant,
+                                    {hote, elimines: new Set(this.memoire.elimines || [])});
     const etats = {};
     for (const id of ids) etats[id] = {logiciel: this.appRelie(id), carte: etatCarte(this.positions.get(id), this.appRelie(id), maintenant)};
     for (const ws of this.socketsDe("nav")) {
       const {id} = ws.deserializeAttachment();
-      this.envoyer(ws, {type: "volumes", volumes: volumes.get(id) || {}, etats, mode: this.memoire.reglages.mode});
+      this.envoyer(ws, {type: "volumes", volumes: volumes.get(id) || {}, etats, mode: this.memoire.reglages.mode,
+                        hote, elimines: this.memoire.elimines || []});
     }
     for (const ws of this.socketsDe("app")) {
       const {id} = ws.deserializeAttachment();
