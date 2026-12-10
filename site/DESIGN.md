@@ -11,7 +11,7 @@ Notes courtes pour brancher le JS sur le design. Aucune ressource externe : poli
 | `public/salon.html` | Application web (charge `/js/salon.js`) |
 | `public/demo-salon.html` | Copie figée du salon, sans script, pour relire le design |
 | `public/transparence.html`, `public/verifier.html`, `public/404.html` | Pages de contenu (`verifier.html` charge `/js/verifier.js`, `index.html` aussi) |
-| `public/img/logo.svg`, `public/favicon.svg` | Logo (repère de carte + ondes) |
+| `public/img/logo.svg`, `public/favicon.svg` | Logo : un P ambre en forme de bulle de discussion (copie de favicon.svg dans logiciel/ui, dessin repris par installateur/icone.py) |
 | `../logiciel/ui/index.html` + `style.css` | Fenêtre du logiciel (charge `app.js`) |
 
 `logiciel/ui/style.css` reprend les sections 1 à 4 et les animations de `style.css`, puis ajoute la mise en page de la fenêtre. Si tu changes une couleur ou un composant, change-le dans les deux.

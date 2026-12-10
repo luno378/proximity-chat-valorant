@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#16171b"/>
+  <!-- même P que img/logo.svg, sans le point (illisible en tout petit) -->
+  <path transform="translate(32 32) scale(0.74) translate(-32.5 -32)" fill="#f2b84b" fill-rule="evenodd" d="M13 6H33A19 19 0 0 1 33 44H24V50L13 58Z M24 15V35H33A10 10 0 0 0 33 15Z"/>
+</svg>

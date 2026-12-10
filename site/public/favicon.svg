@@ -1,15 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="f-degrade" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#a27bff"/>
-      <stop offset="0.5" stop-color="#5a7cff"/>
-      <stop offset="1" stop-color="#2fd8f0"/>
-    </linearGradient>
-  </defs>
-  <path d="M32 3C19.3 3 9 13 9 25.5 9 41.5 28 57.8 30.3 59.7a2.6 2.6 0 0 0 3.4 0C36 57.8 55 41.5 55 25.5 55 13 44.7 3 32 3Z" fill="url(#f-degrade)"/>
-  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4.4">
-    <path d="M24.6 17.8A10.5 10.5 0 0 0 24.6 33.2"/>
-    <path d="M39.4 17.8A10.5 10.5 0 0 1 39.4 33.2"/>
-  </g>
-  <circle cx="32" cy="25.5" r="5.4" fill="#fff"/>
+  <rect width="64" height="64" rx="14" fill="#16171b"/>
+  <!-- même P que img/logo.svg, sans le point (illisible en tout petit) -->
+  <path transform="translate(32 32) scale(0.74) translate(-32.5 -32)" fill="#f2b84b" fill-rule="evenodd" d="M13 6H33A19 19 0 0 1 33 44H24V50L13 58Z M24 15V35H33A10 10 0 0 0 33 15Z"/>
 </svg>

@@ -217,6 +217,29 @@ class TestFenetreLocale(unittest.TestCase):
         self.assertEqual(self.requete("/../app.py")[0], 404)
         self.assertEqual(self.requete("/%2e%2e/liaison.py")[0], 404)
 
+    def test_fenetre_du_logiciel(self):
+        """Page de la fenêtre : icône, code de liaison complet, classes que app.js change vraiment."""
+        import re
+        racine = Path(__file__).resolve().parents[1]
+        page = self.requete("/")[2].decode("utf-8")
+        css = (racine / "logiciel/ui/style.css").read_text(encoding="utf-8")
+        # Même icône que le site, servie à la fenêtre (onglet et barre des tâches)
+        self.assertIn('href="favicon.svg"', page)
+        statut, entetes, corps = self.requete("/favicon.svg")
+        self.assertEqual(statut, 200)
+        self.assertIn("svg", entetes["Content-Type"])
+        self.assertEqual(corps, (racine / "site/public/favicon.svg").read_bytes())
+        # Le code de liaison fait 10 caractères + un tiret (K7P2QX-8F3A) : la case doit tout accepter
+        case = re.search(r'<input id="champ-code-liaison"[^>]*>', page).group(0)
+        self.assertGreaterEqual(int(re.search(r'maxlength="(\d+)"', case).group(1)), 11)
+        # app.js met li.actif / li.fait sur l'indicateur d'étapes : le style doit utiliser ces noms-là
+        self.assertIn('<li class="actif"', page)
+        self.assertIn(".etapes > li.actif", css)
+        self.assertIn(".etapes > li.fait", css)
+        # app.js enlève toutes les classes « badge--… » à chaque mise à jour : la grande taille n'en est pas une
+        self.assertNotIn("badge--grand", page)
+        self.assertIn(".badge-grand", css)
+
     def test_petit_message_a_l_ouverture(self):
         """Le message « tag @luno_378 » s'affiche dans le logiciel et sur le site : même script aux deux endroits."""
         racine = Path(__file__).resolve().parents[1]
