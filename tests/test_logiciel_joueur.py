@@ -217,6 +217,23 @@ class TestFenetreLocale(unittest.TestCase):
         self.assertEqual(self.requete("/../app.py")[0], 404)
         self.assertEqual(self.requete("/%2e%2e/liaison.py")[0], 404)
 
+    def test_petit_message_a_l_ouverture(self):
+        """Le message « tag @luno_378 » s'affiche dans le logiciel et sur le site : même script aux deux endroits."""
+        racine = Path(__file__).resolve().parents[1]
+        site, logiciel = racine / "site/public/js/message-luno.js", racine / "logiciel/ui/message-luno.js"
+        self.assertEqual(site.read_bytes(), logiciel.read_bytes(), "les deux copies de message-luno.js ont divergé")
+        self.assertIn("@luno_378", site.read_text(encoding="utf-8"))
+        statut, entetes, corps = self.requete("/message-luno.js")
+        self.assertEqual(statut, 200)
+        self.assertIn("javascript", entetes["Content-Type"])
+        self.assertEqual(corps, logiciel.read_bytes())
+        self.assertIn('src="message-luno.js"', self.requete("/")[2].decode("utf-8"))
+        for page in ("index", "salon", "verifier", "transparence"):
+            html = (racine / f"site/public/{page}.html").read_text(encoding="utf-8")
+            self.assertIn('src="/js/message-luno.js"', html, page)
+        for css in (racine / "site/public/css/style.css", racine / "logiciel/ui/style.css"):
+            self.assertIn(".mot-luno__boite", css.read_text(encoding="utf-8"), css)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,69 @@
+// Petit message affiché à l'ouverture du site ou du logiciel (une fois par onglet / par lancement) :
+// on peut continuer après 3 secondes.
+// Même fichier pour le site (site/public/js/message-luno.js) et le logiciel (logiciel/ui/message-luno.js) :
+// un test vérifie que les deux copies restent identiques. Le style est dans les deux style.css (« .mot-luno »).
+(() => {
+  const CLE = "proximity-chat-message-vu", DUREE = 3, PSEUDO = "@luno_378";
+  try { if (sessionStorage.getItem(CLE)) return; } catch (e) { /* stockage bloqué : on affiche quand même */ }
+
+  const voile = document.createElement("div");
+  voile.className = "mot-luno";
+  voile.innerHTML = `
+    <div class="mot-luno__boite" role="dialog" aria-modal="true" aria-labelledby="mot-luno-titre" aria-describedby="mot-luno-texte">
+      <p class="mot-luno__surtitre">Petit message</p>
+      <h2 class="mot-luno__titre" id="mot-luno-titre">Merci d'utiliser Proximity Chat&nbsp;!</h2>
+      <p class="mot-luno__texte" id="mot-luno-texte">N'hésite pas à tag
+        <button type="button" class="mot-luno__pseudo" title="Copier le pseudo">${PSEUDO}</button>
+        si tu en fais du contenu&nbsp;: ça m'aiderait énormément à continuer à sortir ce genre de projet&nbsp;:)</p>
+      <button type="button" class="btn btn--primaire btn--bloc mot-luno__continuer" disabled>Continuer dans ${DUREE}</button>
+      <span class="mot-luno__barre" aria-hidden="true"></span>
+    </div>`;
+  const continuer = voile.querySelector(".mot-luno__continuer");
+  const pseudo = voile.querySelector(".mot-luno__pseudo");
+  const autres = [...document.body.children];
+  let reste = DUREE, minuterie = null, fini = false;
+
+  function fermer() {
+    if (fini || reste > 0) return;
+    fini = true;
+    try { sessionStorage.setItem(CLE, "1"); } catch (e) { /* tant pis : il reviendra au prochain chargement */ }
+    for (const el of autres) el.inert = false;
+    document.documentElement.classList.remove("mot-luno-ouverte");
+    document.removeEventListener("keydown", touche);
+    voile.classList.add("mot-luno--sortie");
+    const enlever = () => voile.remove();
+    voile.addEventListener("animationend", enlever, {once: true});
+    setTimeout(enlever, 400);   // si les animations sont coupées (mouvement réduit)
+  }
+  function touche(e) { if (e.key === "Escape") fermer(); }
+
+  function decompter() {   // ne démarre que quand la page est vraiment visible (pas un onglet en arrière-plan)
+    if (minuterie || document.visibilityState !== "visible") return;
+    voile.classList.add("mot-luno--decompte");
+    minuterie = setInterval(() => {
+      reste -= 1;
+      if (reste > 0) { continuer.textContent = `Continuer dans ${reste}`; return; }
+      clearInterval(minuterie);
+      continuer.disabled = false;
+      continuer.textContent = "Continuer";
+      continuer.focus();
+    }, 1000);
+  }
+
+  continuer.addEventListener("click", fermer);
+  pseudo.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(PSEUDO);
+      pseudo.textContent = "Copié !";
+      setTimeout(() => { pseudo.textContent = PSEUDO; }, 1200);
+    } catch (e) { /* presse-papiers refusé : le pseudo reste lisible */ }
+  });
+  document.addEventListener("keydown", touche);
+  document.addEventListener("visibilitychange", decompter);
+
+  for (const el of autres) el.inert = true;   // le reste de la page attend derrière
+  document.documentElement.classList.add("mot-luno-ouverte");
+  document.body.append(voile);
+  pseudo.focus({preventScroll: true});
+  decompter();
+})();

@@ -1708,3 +1708,91 @@ body.app::after { background-size: 44px 44px; }
   .anneaux span, .pulsar span { animation: none !important; width: 70%; height: 70%; opacity: 0.35; }
   .anneaux span:nth-child(n + 2), .pulsar span:nth-child(n + 2) { display: none; }
 }
+
+/* ---------- Petit message à l'ouverture (message-luno.js) ---------- */
+.mot-luno-ouverte { overflow: hidden; }
+.mot-luno {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--esp-5);
+  background: rgba(5, 6, 12, 0.74);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: mot-luno-entree 260ms ease both;
+}
+.mot-luno--sortie { animation: mot-luno-sortie 220ms ease forwards; }
+.mot-luno__boite {
+  position: relative;
+  overflow: hidden;
+  width: min(440px, 100%);
+  padding: var(--esp-6) var(--esp-6) calc(var(--esp-5) + 4px);
+  border-radius: var(--rayon-l);
+  border: 1px solid var(--bordure-forte);
+  background: linear-gradient(180deg, rgba(22, 27, 51, 0.97), rgba(9, 12, 24, 0.98));
+  box-shadow: var(--ombre-flottante), var(--halo-violet);
+  text-align: center;
+  animation: mot-luno-boite 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.mot-luno__boite::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 22%;
+  right: 22%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--degrade-marque);
+}
+.mot-luno__surtitre {
+  margin: 0 0 var(--esp-2);
+  color: var(--violet-clair);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.mot-luno__titre {
+  margin: 0 0 var(--esp-3);
+  font-family: var(--police-titre);
+  font-size: 1.45rem;
+  line-height: 1.25;
+  color: var(--texte);
+}
+.mot-luno__texte {
+  margin: 0 0 var(--esp-5);
+  color: var(--texte-doux);
+  line-height: 1.65;
+}
+.mot-luno__pseudo {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 1px 10px;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-pilule);
+  background: var(--verre-fort);
+  color: var(--cyan-clair);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition, 160ms ease), border-color var(--transition, 160ms ease);
+}
+.mot-luno__pseudo:hover { background: var(--verre-survol); border-color: var(--cyan); }
+.mot-luno__pseudo:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.mot-luno__barre {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--degrade-marque);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.mot-luno--decompte .mot-luno__barre { animation: mot-luno-barre 3s linear forwards; }
+@keyframes mot-luno-entree { from { opacity: 0; } }
+@keyframes mot-luno-sortie { to { opacity: 0; } }
+@keyframes mot-luno-boite { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes mot-luno-barre { to { transform: scaleX(1); } }

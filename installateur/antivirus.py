@@ -16,6 +16,7 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -155,11 +156,17 @@ def virustotal(cle, chemin: Path, empreinte: str):
             "date": datetime.fromtimestamp(date, timezone.utc).isoformat() if date else maintenant()}
 
 
+def version_du_logiciel():
+    """La version affichée par le logiciel (logiciel/liaison.py) : une seule source pour tout."""
+    texte = (RACINE / "logiciel" / "liaison.py").read_text(encoding="utf-8")
+    return re.search(r'^VERSION = "([^"]+)"', texte, re.M).group(1)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--fichier", default=str(RACINE / "dist" / "ProximityChat-Setup.exe"))
     p.add_argument("--logiciel", default=str(RACINE / "build" / "pyinstaller" / "ProximityChat"))
-    p.add_argument("--version", default="1.0.0")
+    p.add_argument("--version", default=version_du_logiciel())
     p.add_argument("--sortie", default=str(RACINE / "site" / "public" / "securite.json"))
     p.add_argument("--sans-virustotal", action="store_true")
     args = p.parse_args()

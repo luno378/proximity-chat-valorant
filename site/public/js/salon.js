@@ -39,8 +39,12 @@ function toast(texte, type = "info") {
   setTimeout(() => t.remove(), 4300);
 }
 function erreurAccueil(texte) {
-  $("erreur-accueil").textContent = texte;
-  $("erreur-accueil").classList.toggle("cache", !texte);
+  const el = $("erreur-accueil");
+  el.textContent = texte;
+  el.classList.toggle("cache", !texte);
+  // le message est sous les deux cartes : sur un écran pas très haut, on l'amène sous les yeux
+  // (saut direct : le défilement doux de la page ne se lançait pas toujours)
+  if (texte) el.scrollIntoView({block: "center", behavior: "instant"});
 }
 function montrer(ecran) {
   $("ecran-accueil").classList.toggle("cache", ecran !== "accueil");
@@ -66,7 +70,16 @@ const ETATS_CARTE = {
 // --- accueil ----------------------------------------------------------------------------------------
 const parametres = new URLSearchParams(location.search);
 const codeLien = (parametres.get("code") || location.hash.replace(/^#/, "")).toUpperCase().replace(/[^A-Z0-9]/g, "");
-if (codeLien.length === 6) $("code-rejoindre").value = codeLien;
+if (codeLien.length === 6) {   // arrivé par un lien d'invitation : la carte « Rejoindre » passe devant
+  $("code-rejoindre").value = codeLien;
+  const carte = $("code-rejoindre").closest(".carte");
+  carte.classList.add("carte--brillante", "carte--invitation");
+  $("btn-creer").closest(".carte").classList.remove("carte--brillante");
+  $("btn-rejoindre").classList.replace("btn--secondaire", "btn--primaire");
+  $("btn-creer").classList.replace("btn--primaire", "btn--secondaire");
+  carte.querySelector("p").textContent = "Un ami t'a invité : le code est déjà rempli, choisis ton pseudo et rejoins-le.";
+  requestAnimationFrame(() => carte.scrollIntoView({block: "center", behavior: "instant"}));
+}
 for (const id of ["pseudo-creer", "pseudo-rejoindre"]) $(id).value = localStorage.getItem("pc-pseudo") || "";
 $("code-rejoindre").addEventListener("input", (e) => {
   e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
@@ -91,18 +104,28 @@ $("btn-rejoindre").onclick = async () => {
   try {
     const r = await (await fetch("/api/salons/" + code)).json();
     if (!r.existe) throw new Error("Aucun salon avec ce code. Vérifie-le auprès de celui qui l'a créé.");
-    if (r.plein) throw new Error("Ce salon est plein.");
-    await rejoindre(code, pseudo, null);
+    const memo = memoSalon(code);   // page rechargée : on revient comme le même joueur (et hôte s'il l'était)
+    if (r.plein && !memo.jeton) throw new Error("Ce salon est plein.");
+    await rejoindre(code, pseudo, memo.createur || null, memo.jeton || null);
   } catch (e) { erreurAccueil(e.message); occupe(false); }
 };
 for (const id of ["pseudo-creer"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-creer").click(); });
 for (const id of ["code-rejoindre", "pseudo-rejoindre"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-rejoindre").click(); });
 function occupe(oui) { $("btn-creer").disabled = oui; $("btn-rejoindre").disabled = oui; if (oui) erreurAccueil(""); }
 
-async function rejoindre(code, pseudo, jetonCreateur) {
+async function rejoindre(code, pseudo, jetonCreateur, jeton = null) {
   localStorage.setItem("pc-pseudo", pseudo);
   await preparerMicro();          // le micro d'abord : sans lui, inutile d'entrer
-  connecter({code, pseudo, jetonCreateur});
+  connecter({code, pseudo, jetonCreateur, jeton});
+}
+
+// Mémoire de cet onglet (effacée à sa fermeture) : après un rechargement (F5), on revient comme le
+// même joueur : l'hôte garde ses réglages, et le logiciel reste relié (même code de liaison).
+function memoSalon(code) {
+  try { return JSON.parse(sessionStorage.getItem("pc-salon-" + code)) || {}; } catch (e) { return {}; }
+}
+function retenirSalon(code, infos) {
+  try { sessionStorage.setItem("pc-salon-" + code, JSON.stringify(infos)); } catch (e) { /* stockage bloqué */ }
 }
 
 // --- micro et sons ----------------------------------------------------------------------------
@@ -263,6 +286,7 @@ function recevoir(m, infos) {
     case "bienvenue": {
       const reconnecte = !!moi;
       moi = {id: m.id, pseudo: m.pseudo, jeton: m.jeton, code: m.code, createur: m.createur, liaison: m.liaison};
+      retenirSalon(m.code, {jeton: m.jeton, createur: m.createur ? infos.jetonCreateur : null});
       ice = Array.isArray(m.ice) ? m.ice : [];
       reglages = m.reglages;
       history.replaceState(null, "", "/salon?code=" + m.code);

@@ -23,7 +23,9 @@ let etape = 1, etat = null, finEnCours = false;
 const etapes = () => [...document.querySelectorAll("#assistant .etape")];
 
 function montrerEtape(n) {
+  const ancienne = etape;
   etape = Math.max(1, Math.min(etapes().length, n));
+  if (etape !== ancienne) scrollTo({top: 0, behavior: "instant"});   // nouvelle étape : on la montre depuis son titre
   for (const s of etapes()) s.classList.toggle("cache", +s.dataset.etape !== etape);
   const indicateurs = $("indicateur-etapes") ? [...$("indicateur-etapes").children] : [];
   indicateurs.forEach((el, i) => {
@@ -35,6 +37,7 @@ function montrerEtape(n) {
 }
 
 function montrerEcran(principal) {
+  if ($("assistant").classList.contains("cache") !== principal) scrollTo({top: 0, behavior: "instant"});
   $("assistant").classList.toggle("cache", principal);
   $("ecran-principal").classList.toggle("cache", !principal);
   if (!principal) { finEnCours = false; montrerEtape(etape); }
