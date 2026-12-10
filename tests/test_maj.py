@@ -61,7 +61,7 @@ class TestMiseAJour(unittest.TestCase):
         kwargs.setdefault("lire_json", publications())
         kwargs.setdefault("telecharger", faux_telechargement())
         return MiseAJour(version, Path(self.dossier.name), SITE, quand_installation=lambda: self.installations.append(1),
-                         lancer=self.lances.append, **kwargs)
+                         **{"lancer": lambda chemin, journal=None: self.lances.append(chemin), **kwargs})
 
     def test_version_plus_recente_proposee(self):
         m = self.nouvelle()
@@ -125,6 +125,44 @@ class TestMiseAJour(unittest.TestCase):
         self.assertEqual(self.lances, [])
         with self.assertRaises(OSError):
             self.nouvelle(lire_json=coupe).verifier()   # la boucle l'attrape et réessaie plus tard
+
+    def test_mise_a_jour_reussie_ou_ratee(self):
+        """Après le clic, on note la version attendue. Au lancement suivant : si la version n'a pas
+        changé, la fenêtre affiche une erreur claire et la fin du journal d'installation est gardée."""
+        m = self.nouvelle()
+        m.verifier()
+        m.installer()
+        self.assertTrue(attendre(lambda: m.etat == "installation"))
+        en_cours = Path(self.dossier.name) / "maj" / "en-cours.json"
+        self.assertEqual(json.loads(en_cours.read_text(encoding="utf-8"))["version"], "1.2.0")
+        (Path(self.dossier.name) / "maj" / "installation.log").write_text("ligne 1\nErreur : fichier utilisé\n", encoding="utf-8")
+
+        # Relancé toujours en 1.0.3 : raté
+        rate = self.nouvelle("1.0.3")
+        with self.assertLogs(level="WARNING") as traces:
+            self.assertFalse(rate.bilan_precedent())
+        self.assertEqual(rate.resume()["etat"], "erreur")
+        self.assertIn("proximitychat.fr", rate.resume()["message"])
+        self.assertIn("fichier utilisé", "\n".join(traces.output))
+        self.assertFalse(en_cours.exists())
+        self.assertIsNone(rate.bilan_precedent())          # une seule fois
+        rate.verifier()
+        self.assertEqual(rate.resume()["etat"], "erreur")   # le message reste, « Réessayer » marche
+        self.assertTrue(rate.installer())
+
+        # Relancé en 1.2.0 : réussi, rien à afficher
+        en_cours.write_text(json.dumps({"version": "1.2.0"}), encoding="utf-8")
+        ok = self.nouvelle("1.2.0")
+        self.assertTrue(ok.bilan_precedent())
+        self.assertEqual(ok.resume()["etat"], "aucune")
+
+    def test_journal_d_installation_demande(self):
+        lances = []
+        m = self.nouvelle(lancer=lambda chemin, journal=None: lances.append(journal))
+        m.verifier()
+        m.installer()
+        self.assertTrue(attendre(lambda: m.etat == "installation"))
+        self.assertEqual(lances, [Path(self.dossier.name) / "maj" / "installation.log"])
 
     def test_options_de_l_installateur(self):
         """Sans fenêtre, ferme le logiciel, et /relancer=1 pour que l'installateur le rouvre (voir le .iss)."""

@@ -95,6 +95,7 @@ function afficherMaj(m) {
   $("btn-maj").classList.toggle("cache", m.etat !== "disponible" && m.etat !== "erreur");
   $("btn-maj").disabled = false;
   $("btn-maj").textContent = m.etat === "erreur" ? "Réessayer" : "Mettre à jour";
+  $("lien-maj-site")?.classList.toggle("cache", m.etat !== "erreur");
   $("jauge-maj").style.width = Math.round((m.progression || 0) * 100) + "%";
   majEnCours = m.etat === "telechargement" || m.etat === "installation";
   if (m.etat === "disponible") texte("texte-maj", `Nouvelle version ${m.version} disponible.`);

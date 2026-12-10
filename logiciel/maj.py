@@ -11,6 +11,11 @@ Au clic :
      analyses antivirus) : si elles diffèrent, le fichier est supprimé et rien n'est installé ;
   3. l'installateur est lancé sans fenêtre, le logiciel se ferme, et l'installateur le relance une fois
      la nouvelle version en place (réglages et salon gardés : ils sont dans %APPDATA%).
+
+Suivi : l'installateur écrit son journal (maj/installation.log) et on note la version attendue
+(maj/en-cours.json). Au lancement suivant, si la version n'a pas changé, la mise à jour a échoué :
+la fenêtre le dit clairement, et la fin du journal d'installation est recopiée dans journal.txt
+(donc dans le « Rapport de bug »).
 """
 import hashlib
 import json
@@ -18,12 +23,13 @@ import logging
 import re
 import subprocess
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
 DEPOT = "rooky378/proximity-chat-valorant"
 NOM_INSTALLATEUR = "ProximityChat-Setup.exe"
-INTERVALLE = 6 * 3600          # s entre deux vérifications
+INTERVALLE = 3600              # s entre deux vérifications (le site n'a pas de limite, contrairement à GitHub)
 PREMIERE_VERIFICATION = 5      # s après le lancement
 TAILLE_MAX = 300 * 1024 * 1024
 OPTIONS_INSTALLATEUR = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/relancer=1"]
@@ -58,10 +64,13 @@ def telecharger_web(url, destination, progression, delai=60):
     return empreinte.hexdigest()
 
 
-def lancer_installateur(chemin):
+def lancer_installateur(chemin, journal_installation=None):
     """Lance l'installateur à part : il continue après la fermeture du logiciel."""
     drapeaux = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    subprocess.Popen([str(chemin), *OPTIONS_INSTALLATEUR], creationflags=drapeaux, close_fds=True)
+    options = list(OPTIONS_INSTALLATEUR)
+    if journal_installation:
+        options.append(f"/LOG={journal_installation}")
+    subprocess.Popen([str(chemin), *options], creationflags=drapeaux, close_fds=True)
 
 
 class MiseAJour:
@@ -78,13 +87,40 @@ class MiseAJour:
         self.progression = 0.0
         self.message = ""
         self._url = self._sha = None
+        self.fichier_en_cours = self.dossier / "en-cours.json"
+        self.journal_installation = self.dossier / "installation.log"
+
+    # --- 0. la mise à jour précédente a-t-elle marché ? -----------------------------------------
+    def bilan_precedent(self):
+        """À appeler au lancement. Si une installation était en cours et que la version n'a pas
+        changé, elle a échoué : on le dit dans la fenêtre et on garde la trace dans le journal."""
+        try:
+            attendu = json.loads(self.fichier_en_cours.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        self.fichier_en_cours.unlink(missing_ok=True)
+        cible = str(attendu.get("version", ""))
+        if version_tuple(self.version) and version_tuple(cible) and version_tuple(self.version) >= version_tuple(cible):
+            logging.info("mise à jour vers %s réussie", cible)
+            return True
+        logging.warning("mise à jour vers %s ratée : le logiciel est toujours en %s", cible, self.version)
+        try:
+            fin = self.journal_installation.read_text(encoding="utf-8", errors="replace").splitlines()[-15:]
+            logging.warning("fin du journal d'installation :\n%s", "\n".join(fin))
+        except OSError:
+            logging.warning("pas de journal d'installation (l'installateur n'a sans doute pas démarré)")
+        with self.verrou:
+            self.etat = "erreur"
+            self.message = (f"La mise à jour vers la version {cible} n'a pas pu s'installer. "
+                            "Clique sur « Réessayer », ou télécharge-la sur proximitychat.fr.")
+        return False
 
     def resume(self) -> dict:
         return {"etat": self.etat, "version": self.version_dispo,
                 "progression": round(self.progression, 3), "message": self.message}
 
     def nettoyer(self):
-        """Supprime les installateurs téléchargés lors d'une mise à jour précédente."""
+        """Supprime les installateurs téléchargés lors d'une mise à jour précédente (le journal reste)."""
         for vieux in self.dossier.glob("*.exe"):
             try:
                 vieux.unlink()
@@ -99,6 +135,9 @@ class MiseAJour:
         securite = self.lire_json(self.site + "/securite.json")
         dispo = version_tuple(securite.get("version", ""))
         if not dispo or not version or dispo <= version:
+            with self.verrou:
+                if self.etat == "erreur" and not self._url:   # échec ancien, plus rien à installer
+                    self.etat, self.message = "aucune", ""
             return False
         if securite.get("fichier", NOM_INSTALLATEUR) != NOM_INSTALLATEUR:
             return False
@@ -118,6 +157,7 @@ class MiseAJour:
     def boucle(self, arret: threading.Event):
         if arret.wait(PREMIERE_VERIFICATION):
             return
+        self.bilan_precedent()
         self.nettoyer()
         while True:
             try:
@@ -146,7 +186,10 @@ class MiseAJour:
                 logging.warning("mise à jour annulée : empreinte %s au lieu de %s", obtenue, self._sha)
                 return self._erreur("Le fichier téléchargé n'est pas celui qui a été vérifié : mise à jour annulée.")
             self.progression = 1.0
-            self.lancer(destination)
+            self.fichier_en_cours.write_text(json.dumps({"version": self.version_dispo, "depuis": self.version,
+                                                         "date": time.strftime("%Y-%m-%d %H:%M:%S")}), encoding="utf-8")
+            self.journal_installation.unlink(missing_ok=True)
+            self.lancer(destination, self.journal_installation)
         except Exception as e:
             destination.unlink(missing_ok=True)
             logging.warning("mise à jour impossible : %s", e)
