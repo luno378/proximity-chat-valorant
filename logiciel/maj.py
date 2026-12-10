@@ -1,7 +1,9 @@
 """Mises à jour du logiciel, en un clic.
 
-Au lancement (puis toutes les 6 heures), le logiciel regarde la dernière version publiée sur GitHub.
-Si elle est plus récente, la fenêtre propose « Mettre à jour ». Rien ne se fait sans ce clic.
+Au lancement (puis toutes les 6 heures), le logiciel lit securite.json sur le site (la dernière version
+publiée et l'empreinte de son installateur, écrites après les analyses antivirus). Si elle est plus
+récente, la fenêtre propose « Mettre à jour ». Rien ne se fait sans ce clic.
+(Pas l'API de GitHub : elle limite à 60 questions par heure et par connexion, ce qui bloquait la vérification.)
 
 Au clic :
   1. l'installateur est téléchargé depuis la page des versions GitHub du projet ;
@@ -18,10 +20,8 @@ import subprocess
 import threading
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlparse
 
 DEPOT = "rooky378/proximity-chat-valorant"
-API_DERNIERE = f"https://api.github.com/repos/{DEPOT}/releases/latest"
 NOM_INSTALLATEUR = "ProximityChat-Setup.exe"
 INTERVALLE = 6 * 3600          # s entre deux vérifications
 PREMIERE_VERIFICATION = 5      # s après le lancement
@@ -96,19 +96,14 @@ class MiseAJour:
         if self.etat in ("telechargement", "installation"):
             return False
         version = version_tuple(self.version)
-        publiee = self.lire_json(API_DERNIERE)
-        dispo = version_tuple(publiee.get("tag_name", ""))
+        securite = self.lire_json(self.site + "/securite.json")
+        dispo = version_tuple(securite.get("version", ""))
         if not dispo or not version or dispo <= version:
             return False
-        lien = next((a.get("browser_download_url", "") for a in publiee.get("assets", [])
-                     if a.get("name") == NOM_INSTALLATEUR), "")
-        u = urlparse(lien)
-        if u.scheme != "https" or u.netloc != "github.com" or not u.path.startswith(f"/{DEPOT}/releases/download/"):
-            logging.warning("mise à jour : lien de téléchargement inattendu (%s)", lien)
+        if securite.get("fichier", NOM_INSTALLATEUR) != NOM_INSTALLATEUR:
             return False
-        securite = self.lire_json(self.site + "/securite.json")
-        if version_tuple(securite.get("version", "")) != dispo:
-            return False             # analyses antivirus pas encore publiées sur le site : on attendra
+        # Toujours la page des versions GitHub du projet, construite ici (jamais une adresse lue ailleurs)
+        lien = f"https://github.com/{DEPOT}/releases/download/v{'.'.join(map(str, dispo))}/{NOM_INSTALLATEUR}"
         sha = str(securite.get("sha256", "")).lower()
         if not re.fullmatch(r"[0-9a-f]{64}", sha):
             return False

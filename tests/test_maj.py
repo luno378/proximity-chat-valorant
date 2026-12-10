@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from logiciel import maj
-from logiciel.maj import API_DERNIERE, MiseAJour, version_tuple
+from logiciel.maj import MiseAJour, version_tuple
 
 SITE = "https://site.test"
 CONTENU = b"faux installateur " * 1000
@@ -19,12 +19,9 @@ SHA = hashlib.sha256(CONTENU).hexdigest()
 LIEN = f"https://github.com/{maj.DEPOT}/releases/download/v1.2.0/ProximityChat-Setup.exe"
 
 
-def publications(tag="v1.2.0", lien=LIEN, version_site="1.2.0", sha=SHA):
-    reponses = {
-        API_DERNIERE: {"tag_name": tag, "assets": [{"name": "ProximityChat-Setup.exe", "browser_download_url": lien}]},
-        SITE + "/securite.json": {"version": version_site, "sha256": sha},
-    }
-    return lambda url: reponses[url]
+def publications(version_site="1.2.0", sha=SHA, fichier="ProximityChat-Setup.exe"):
+    reponses = {SITE + "/securite.json": {"version": version_site, "sha256": sha, "fichier": fichier}}
+    return lambda url: reponses[url]     # toute autre adresse (API GitHub…) ferait échouer le test
 
 
 def faux_telechargement(contenu=CONTENU):
@@ -79,16 +76,20 @@ class TestMiseAJour(unittest.TestCase):
             self.assertEqual(m.resume()["etat"], "aucune")
 
     def test_attend_les_analyses_antivirus(self):
-        """Version publiée sur GitHub mais securite.json pas encore à jour : on ne propose rien."""
+        """securite.json pas encore à jour (analyses en cours) : on ne propose rien."""
         m = self.nouvelle(lire_json=publications(version_site="1.0.3"))
         self.assertFalse(m.verifier())
         self.assertEqual(m.resume()["etat"], "aucune")
 
-    def test_refuse_un_lien_hors_du_depot(self):
-        for lien in ("https://exemple.com/ProximityChat-Setup.exe",
-                     "http://github.com/" + maj.DEPOT + "/releases/download/v1.2.0/ProximityChat-Setup.exe",
-                     "https://github.com/quelquun/autre/releases/download/v1.2.0/ProximityChat-Setup.exe"):
-            self.assertFalse(self.nouvelle(lire_json=publications(lien=lien)).verifier(), lien)
+    def test_seulement_le_site_et_la_page_github_du_projet(self):
+        """Le logiciel ne lit que securite.json (pas l'API GitHub, limitée à 60 questions par heure),
+        et télécharge toujours depuis la page des versions du projet."""
+        m = self.nouvelle()
+        m.verifier()
+        self.assertEqual(m._url, LIEN)
+        for mauvais in ({"version_site": "1.2.0/../../autre"}, {"version_site": "v1.2.0-test"},
+                        {"sha": "pas-une-empreinte"}, {"fichier": "autre.exe"}):
+            self.assertFalse(self.nouvelle(lire_json=publications(**mauvais)).verifier(), mauvais)
 
     def test_installation_apres_le_clic(self):
         m = self.nouvelle()
