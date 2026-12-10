@@ -26,7 +26,7 @@ from urllib.parse import urlparse
 import cv2
 import numpy as np
 
-from logiciel import minimap
+from logiciel import journal, minimap
 from logiciel.liaison import VERSION, Liaison, nettoyer_code
 from logiciel.maj import MiseAJour
 from logiciel.position import MoteurIcone, Resultat
@@ -35,8 +35,11 @@ PORT = 47811
 SERVEUR_DEFAUT = "https://proximitychat.fr"
 ANCIENNE_ADRESSE = "https://proximity-chat-valorant.luno378.workers.dev"   # toujours active (liens déjà partagés)
 # Sites autorisés à relier ce logiciel à un salon (bouton « relier » / liaison automatique)
-ORIGINES_SITE = {SERVEUR_DEFAUT, "https://www.proximitychat.fr", ANCIENNE_ADRESSE,
-                 "http://127.0.0.1:8787", "http://localhost:8787"}
+ORIGINES_SITE = {SERVEUR_DEFAUT, "https://www.proximitychat.fr", ANCIENNE_ADRESSE}
+# Copie du site lancée sur ce PC pour les essais : acceptée seulement par le logiciel lancé depuis le code,
+# jamais par le logiciel installé (sinon une page d'essai ouverte pourrait le relier à un faux salon)
+if not getattr(sys, "frozen", False):
+    ORIGINES_SITE |= {"http://127.0.0.1:8787", "http://localhost:8787"}
 HOTES_LOCAUX = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 CADENCE = 0.25   # s entre deux captures
 
@@ -70,7 +73,11 @@ class Application:
         self.serveur_base = serveur or SERVEUR_DEFAUT
         self.capture = capture
         self.moteur = MoteurIcone(minimap.charger_cartes(ressource("cartes")))
-        self.liaison = Liaison(self.config["serveur"], self.config["liaison"])
+        # Au démarrage, on n'est relié à aucun salon : c'est la page du salon ouverte qui relie le logiciel
+        # (ou le code tapé dans la fenêtre). Sinon on se reconnecterait à un vieux salon sans le vouloir.
+        self.config["liaison"] = ""
+        self.liaison = Liaison(self.config["serveur"], "")
+        self.delie = ""               # code dont on s'est délié : la liaison automatique ne le reprend pas
         self.pause = False
         self.dernier = Resultat("cherche", message="démarrage…")
         self.dernier_coin = None
@@ -78,6 +85,11 @@ class Application:
         self.arret = threading.Event()
         self.derniere_demande_ui = time.monotonic()
         self.maj = maj                # None : pas de mise à jour (logiciel lancé depuis le code, tests)
+        # Journal : on note les changements d'état, pas chaque image
+        self.suivi_minimap = journal.Suivi("minimap")
+        self.suivi_capture = journal.Suivi("capture")
+        self.suivi_liaison = journal.Suivi("salon")
+        self.erreurs = journal.Erreurs()
 
     def garder(self):
         tmp = self.fichier_config.with_suffix(".tmp")
@@ -101,9 +113,22 @@ class Application:
                         r = self.moteur.traiter(coin, debut)
                 self.dernier = r
                 self.liaison.position(r)
-            except Exception:   # une capture ratée ne doit pas arrêter le logiciel
-                logging.exception("capture")
+                self.noter_changements(debut)
+            except Exception as e:   # une capture ratée ne doit pas arrêter le logiciel
+                self.erreurs.noter("capture", e)
             self.arret.wait(max(0.0, CADENCE - (time.monotonic() - debut)))
+
+    def noter_changements(self, maintenant: float):
+        r = self.dernier
+        self.suivi_minimap.voir(f"{r.etat} · {r.carte or 'carte inconnue'}" + (" · pause" if self.pause else ""), maintenant)
+        self.suivi_capture.voir(self.message_capture or "ok", maintenant)
+        l = self.liaison
+        self.suivi_liaison.voir(f"{l.etat}" + (f" · {l.message}" if l.message else "")
+                                + (f" · {l.joueurs} joueur(s), site {'ouvert' if l.navigateur else 'fermé'}, mode {l.mode or '-'}"
+                                   if l.etat == "relie" else ""), maintenant)
+
+    def rapport(self) -> str:
+        return journal.rapport(self.etat(), self.dossier)
 
     # --- ce que la fenêtre affiche ------------------------------------------------------------
     def etat(self) -> dict:
@@ -146,6 +171,7 @@ class Application:
         if serveur:
             self.config["serveur"] = serveur
         self.config["liaison"] = nettoyer_code(liaison)
+        self.delie = ""
         self.garder()
         self.liaison.changer(self.config["serveur"], self.config["liaison"])
 
@@ -218,6 +244,11 @@ def creer_gestionnaire(app: Application):
                     return self.repondre(403)
                 app.derniere_demande_ui = time.monotonic()
                 return self.json(app.etat())
+            if chemin == "/api/rapport":      # « Copier un rapport de bug »
+                if not self.depuis_la_fenetre():
+                    return self.repondre(403)
+                logging.info("rapport de bug copié")
+                return self.json({"texte": app.rapport()})
             if chemin == "/api/apercu.png":
                 png = app.apercu_png()
                 return self.repondre(200, png, "image/png") if png else self.repondre(204)
@@ -241,6 +272,8 @@ def creer_gestionnaire(app: Application):
                 liaison = nettoyer_code(donnees.get("liaison", ""))
                 if len(liaison) != 10:
                     return self.json({"erreur": "code de liaison invalide"}, 400, entetes)
+                if donnees.get("auto") and liaison == app.delie:   # « Se délier » cliqué : on ne se relie pas tout seul
+                    return self.json({"erreur": "délié par le joueur", "delie": True}, 409, entetes)
                 if donnees.get("auto") and app.liaison.occupe_ailleurs(liaison):
                     return self.json({"erreur": "déjà relié à un autre salon ouvert", "occupe": True}, 409, entetes)
                 logging.info("liaison demandée par le site (%s) : salon %s", "auto" if donnees.get("auto") else "bouton", liaison[:6])
@@ -254,6 +287,8 @@ def creer_gestionnaire(app: Application):
                     return self.json({"erreur": "Le code de liaison fait 10 caractères (exemple : K7P2QX-8F3A)."}, 400)
                 app.lier(liaison, app.serveur_base)
             elif chemin == "/api/delier":
+                app.delie = app.liaison.liaison
+                logging.info("délié par le joueur (salon %s)", app.liaison.salon or "-")
                 app.config["liaison"] = ""
                 app.garder()
                 app.liaison.delier()
@@ -267,6 +302,11 @@ def creer_gestionnaire(app: Application):
             elif chemin == "/api/maj":    # clic sur « Mettre à jour »
                 if not app.maj or not app.maj.installer():
                     return self.json({"erreur": "Aucune mise à jour à installer."}, 409)
+            elif chemin == "/api/ouvrir-journal":   # ouvre le dossier où est journal.txt
+                try:
+                    subprocess.Popen(["explorer", "/select,", str(app.dossier / "journal.txt")])
+                except OSError:
+                    return self.json({"erreur": "Impossible d'ouvrir le dossier."}, 500)
             elif chemin == "/api/quitter":
                 app.arret.set()
             else:
@@ -319,8 +359,7 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     dossier = dossier_utilisateur()
-    logging.basicConfig(filename=dossier / "journal.txt", level=logging.INFO, encoding="utf-8",
-                        format="%(asctime)s %(levelname)s %(message)s")
+    journal.installer(dossier)
     if deja_lance():   # déjà ouvert : on remontre sa fenêtre plutôt que d'en lancer un 2e
         if not args.sans_fenetre:
             edge = trouver_edge()
@@ -345,7 +384,8 @@ def main(argv=None):
     threading.Thread(target=app.boucle_capture, daemon=True, name="capture").start()
     if app.maj:
         threading.Thread(target=app.maj.boucle, args=(app.arret,), daemon=True, name="verif-maj").start()
-    logging.info("démarrage version %s", VERSION)
+    logging.info("démarrage version %s · %s · %s", VERSION, journal.systeme(),
+                 "images de test" if args.images else "écran")
     try:
         if args.sans_fenetre:
             while not app.arret.wait(1):
@@ -355,6 +395,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         pass
     app.arret.set()
+    logging.info("arrêt")
     app.liaison.arreter()
     serveur.shutdown()
     return 0

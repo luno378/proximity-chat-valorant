@@ -1144,6 +1144,19 @@ body.app::after { opacity: 0.6; }
 }
 .lien-discord svg { width: 16px; height: 16px; color: var(--violet-clair); }
 .lien-discord:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
+button.lien-discord { font: inherit; font-size: 0.82rem; font-weight: 650; cursor: pointer; }
+.lien-discord.copie { border-color: rgba(58, 232, 196, 0.55); color: #b9f7e8; }
+.lien-bouton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--violet-clair);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lien-bouton:hover { color: #fff; }
 
 .app-corps {
   flex: 1;

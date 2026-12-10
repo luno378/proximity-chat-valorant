@@ -111,6 +111,27 @@ $("btn-pause")?.addEventListener("click", async () => { await api("/api/pause", 
 $("btn-assistant")?.addEventListener("click", () => { montrerEtape(1); montrerEcran(false); });
 $("btn-delier")?.addEventListener("click", async () => { await api("/api/delier", {}).catch(() => {}); });
 
+// --- rapport de bug : copie un texte (version, état, dernières lignes du journal) à coller sur le Discord ---
+async function copier(texteACopier) {
+  try { await navigator.clipboard.writeText(texteACopier); return true; } catch (e) { /* ancienne méthode ci-dessous */ }
+  const zone = document.createElement("textarea");
+  zone.value = texteACopier; zone.style.position = "fixed"; zone.style.opacity = "0";
+  document.body.append(zone); zone.select();
+  const ok = document.execCommand("copy"); zone.remove(); return ok;
+}
+$("btn-rapport")?.addEventListener("click", async () => {
+  const bouton = $("btn-rapport");
+  try {
+    const {texte: rapport} = await api("/api/rapport");
+    const ok = await copier(rapport);
+    texte("btn-rapport-texte", ok ? "Copié ! Colle-le sur le Discord" : "Copie impossible");
+    bouton.classList.toggle("copie", ok);
+  } catch (e) { texte("btn-rapport-texte", "Erreur, réessaie"); }
+  clearTimeout(bouton._minuteur);
+  bouton._minuteur = setTimeout(() => { texte("btn-rapport-texte", "Rapport de bug"); bouton.classList.remove("copie"); }, 4000);
+});
+$("btn-ouvrir-journal")?.addEventListener("click", () => { api("/api/ouvrir-journal", {}).catch(() => {}); });
+
 const POSITION = {
   ok: ["ok", "Position OK", "Ta position est envoyée à ton salon. Garde ce logiciel ouvert pendant la partie."],
   douteux: ["attention", "Position incertaine", "Ton icône n'est pas visible sur la minimap pour l'instant."],

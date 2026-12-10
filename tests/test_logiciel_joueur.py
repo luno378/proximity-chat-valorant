@@ -167,6 +167,19 @@ class TestFenetreLocale(unittest.TestCase):
         self.assertEqual(self.requete("/api/pause", {"pause": True}, autre)[0], 403)
         self.assertFalse(self.app.pause)
 
+    def test_rapport_de_bug_seulement_pour_la_fenetre(self):
+        self.assertEqual(self.requete("/api/rapport")[0], 403)
+        autre = {"X-Proximity-Chat": "1", "Origin": "https://mechant.example"}
+        self.assertEqual(self.requete("/api/rapport", entetes=autre)[0], 403)
+        statut, _, corps = self.requete("/api/rapport", entetes={"X-Proximity-Chat": "1"})
+        self.assertEqual(statut, 200)
+        texte = json.loads(corps)["texte"]
+        self.assertIn("Rapport de bug Proximity Chat", texte)
+        self.assertIn("Version : ", texte)
+        self.assertEqual(self.requete("/api/ouvrir-journal", {}, autre)[0], 403)
+        html = (Path(appli.__file__).parent / "ui" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="btn-rapport"', html)
+
     def test_liaison_par_notre_site_seulement(self):
         statut, _, _ = self.requete("/lier", {"liaison": "ABCDEF1234"}, {"Origin": "https://mechant.example"})
         self.assertEqual(statut, 403)
@@ -215,6 +228,37 @@ class TestFenetreLocale(unittest.TestCase):
         li.etat, li.navigateur = "relie", False             # onglet fermé : on peut changer
         self.assertEqual(self.requete("/lier", {"liaison": "CCCCCC3333", "auto": True}, site)[0], 200)
         self.assertEqual(self.app.config["liaison"], "CCCCCC3333")
+
+    def test_se_delier_empeche_la_liaison_automatique(self):
+        site = {"Origin": "http://127.0.0.1:8787"}
+        self.assertEqual(self.requete("/lier", {"liaison": "AAAAAA1111", "auto": True}, site)[0], 200)
+        self.assertEqual(self.requete("/api/delier", {}, {"X-Proximity-Chat": "1"})[0], 200)
+        statut, _, corps = self.requete("/lier", {"liaison": "AAAAAA1111", "auto": True}, site)
+        self.assertEqual(statut, 409)                     # la page encore ouverte ne le reprend pas toute seule
+        self.assertTrue(json.loads(corps)["delie"])
+        self.assertEqual(self.app.config["liaison"], "")
+        self.assertEqual(self.requete("/lier", {"liaison": "AAAAAA1111"}, site)[0], 200)   # bouton « Relier » : oui
+        self.assertEqual(self.app.config["liaison"], "AAAAAA1111")
+        # Un autre salon ouvert ensuite se relie normalement
+        self.requete("/api/delier", {}, {"X-Proximity-Chat": "1"})
+        self.assertEqual(self.requete("/lier", {"liaison": "BBBBBB2222", "auto": True}, site)[0], 200)
+
+    def test_redemarrage_sans_vieux_salon(self):
+        self.requete("/lier", {"liaison": "AAAAAA1111"}, {"Origin": "http://127.0.0.1:8787"})
+        self.app.liaison.arreter()
+        relance = appli.Application(CaptureFixe(), Path(self.dossier.name), "http://127.0.0.1:8787")
+        relance.liaison.arreter()
+        self.assertEqual(relance.liaison.liaison, "")
+        self.assertEqual(relance.config["liaison"], "")
+
+    def test_logiciel_installe_refuse_le_site_d_essai(self):
+        import subprocess, sys
+        code = ("import sys; sys.frozen = True\n"
+                "from logiciel import app\n"
+                "print('http://127.0.0.1:8787' in app.ORIGINES_SITE, 'https://proximitychat.fr' in app.ORIGINES_SITE)")
+        sortie = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                                cwd=Path(appli.__file__).parent.parent).stdout.split()
+        self.assertEqual(sortie, ["False", "True"])
 
     def test_code_tape_va_au_site_officiel(self):
         self.requete("/lier", {"liaison": "AAAAAA1111"}, {"Origin": "http://localhost:8787"})   # site de test

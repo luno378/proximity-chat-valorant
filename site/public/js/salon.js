@@ -32,8 +32,21 @@ let etats = {}, volumes = {};
 const pairs = new Map();         // id -> pair
 let carteMoi = null;
 
+// --- journal de la page (pour le rapport de bug) ---------------------------------------------------
+// Gardé en mémoire dans l'onglet seulement : rien n'est envoyé. « Copier mon rapport de bug » le copie.
+const journalPage = [];
+function noter(texte) {
+  const h = new Date().toTimeString().slice(0, 8);
+  journalPage.push(`${h} ${texte}`);
+  if (journalPage.length > 300) journalPage.shift();
+}
+addEventListener("error", (e) => noter(`ERREUR page : ${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
+addEventListener("unhandledrejection", (e) => noter(`ERREUR promesse : ${e.reason && (e.reason.message || e.reason)}`));
+noter(`page ouverte · ${navigator.userAgent}`);
+
 // --- petites aides d'affichage ---------------------------------------------------------------------
 function toast(texte, type = "info") {
+  noter(`message (${type}) : ${texte}`);
   const zone = $("notifications");
   if (!zone) return;
   const t = document.createElement("div");
@@ -153,6 +166,7 @@ async function preparerMicro() {
       micro = await navigator.mediaDevices.getUserMedia(contraintes(cfg.micro));
     }
   } catch (e) {
+    noter(`ERREUR micro : ${e.name} ${e.message}`);
     ctx.close().catch(() => {}); ctx = null; micro = null;
     throw new Error("Micro refusé ou introuvable. Autorise le micro (icône à gauche de l'adresse), puis réessaie.");
   }
@@ -191,7 +205,7 @@ async function changerMicro(id) {
     const ancien = micro; micro = nouveau; brancherMicro(micro);
     if (ancien) ancien.getTracks().forEach((t) => t.stop());
     cfg.micro = id; garder();
-  } catch (e) { toast("Impossible d'ouvrir ce micro (utilisé par une autre appli ?).", "erreur"); }
+  } catch (e) { noter(`ERREUR changement de micro : ${e.name} ${e.message}`); toast("Impossible d'ouvrir ce micro (utilisé par une autre appli ?).", "erreur"); }
   listerMicros();
 }
 
@@ -354,8 +368,11 @@ function connecter({code, pseudo, jetonCreateur, jeton}) {
   const adresse = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/salons/${code}/ws?${p}`;
   const s = ws = new WebSocket(adresse);
   fermetureVoulue = false;
+  noter(`connexion au salon ${code}…`);
+  s.onopen = () => noter("connecté au serveur");
   s.onmessage = (e) => { if (s === ws && e.data !== "pong") recevoir(JSON.parse(e.data), {code, pseudo, jetonCreateur}); };
-  s.onclose = () => {
+  s.onclose = (e) => {
+    noter(`connexion au serveur fermée (code ${e.code}${e.reason ? ", " + e.reason : ""})${fermetureVoulue ? " · voulue" : ""}`);
     if (s !== ws || fermetureVoulue) return;
     for (const id of [...pairs.keys()]) fermerPair(id);
     if (!moi) { occupe(false); return; }
@@ -368,6 +385,9 @@ setInterval(() => { if (ws && ws.readyState === 1) ws.send("ping"); }, 25000);
 const envoyer = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 
 function recevoir(m, infos) {
+  if (m.type === "bienvenue") noter(`bienvenue : salon ${m.code}, ${m.joueurs.length} autre(s) joueur(s), ${m.createur ? "hôte" : "invité"}, ${(m.ice || []).length} serveur(s) ICE`);
+  else if (["arrivee", "depart", "erreur", "remplace"].includes(m.type)) noter(`serveur : ${m.type}${m.pseudo ? " " + m.pseudo : ""}${m.message ? " · " + m.message : ""}`);
+  else if (m.type === "reglages") noter(`réglages du salon : ${JSON.stringify(m.reglages)} · éliminés ${(m.elimines || []).length}`);
   switch (m.type) {
     case "erreur":
       fermetureVoulue = true; ws.close();
@@ -448,7 +468,7 @@ $("btn-copier-lien").onclick = async () => {
 // --- le logiciel du joueur ----------------------------------------------------------------------
 // Le site prévient le logiciel lancé sur CE PC (adresse 127.0.0.1) : il se relie tout seul.
 // Le navigateur peut demander l'autorisation d'accéder aux appareils du réseau local : accepter.
-let liaisonEnCours = false, derniereTentative = 0, logicielAilleurs = false;
+let liaisonEnCours = false, derniereTentative = 0, logicielAilleurs = false, logicielDelie = false;
 async function lierLogiciel(manuel) {
   if (!moi || liaisonEnCours) return;
   liaisonEnCours = true; derniereTentative = Date.now();
@@ -460,11 +480,18 @@ async function lierLogiciel(manuel) {
       signal: AbortSignal.timeout(3000),
       targetAddressSpace: "loopback",   // Chrome/Edge : demande « accès au réseau local » (le logiciel sur ce PC)
     });
-    logicielAilleurs = r.status === 409;
-    if (logicielAilleurs) { appliquerVolumes(); return; }
+    if (r.status === 409) {
+      const j = await r.json().catch(() => ({}));
+      if (!logicielDelie && !logicielAilleurs) noter(`logiciel : liaison refusée (${j.erreur || 409})`);
+      logicielDelie = !!j.delie; logicielAilleurs = !j.delie;
+      appliquerVolumes(); return;
+    }
+    logicielAilleurs = logicielDelie = false;
+    noter(`logiciel relié (${manuel ? "bouton" : "auto"}) · version ${(await r.clone().json().catch(() => ({}))).version || "?"}`);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || "refus");
     if (manuel) toast("Logiciel relié !", "ok");
   } catch (e) {
+    if (manuel) noter(`logiciel introuvable : ${e.name} ${e.message}`);
     if (manuel) toast("Logiciel introuvable sur ce PC. Lance-le (et autorise l'accès au réseau local si ton navigateur le demande), ou tape le code de liaison dedans.", "attention");
   } finally { liaisonEnCours = false; }
 }
@@ -574,8 +601,10 @@ function creerPair(id, pseudo, initiateur, neuf = false) {
     p.analyse = ctx.createAnalyser(); p.analyse.fftSize = 512; p.source.connect(p.analyse);
   };
   pc.onicecandidate = (e) => { if (e.candidate) signaler(id, {candidat: e.candidate}); };
+  pc.oniceconnectionstatechange = () => noter(`${pseudo} : ICE ${pc.iceConnectionState}`);
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === "connected") { reglerDebit(pc); p.ennui = 0; p.relances = 0; }
+    noter(`${pseudo} : connexion ${pc.connectionState}`);
+    if (pc.connectionState === "connected") { reglerDebit(pc); p.ennui = 0; p.relances = 0; noterChemin(p); }
     if (pc.connectionState === "failed" && initiateur) pc.restartIce();
     afficherCarte(p);
   };
@@ -611,8 +640,22 @@ function surSignal(de, d) {
         if (p.pc.remoteDescription) await p.pc.addIceCandidate(d.candidat).catch(() => {});
         else p.attente.push(d.candidat);
       }
-    } catch (e) { console.warn("signal", e); }
+    } catch (e) { console.warn("signal", e); noter(`ERREUR signal avec ${p.pseudo} : ${e.name} ${e.message}`); }
   });
+}
+
+// Chemin utilisé avec un joueur : direct (host/srflx) ou par le relais (relay = serveur TURN)
+async function noterChemin(p) {
+  try {
+    const stats = await p.pc.getStats();
+    let paire = null;
+    stats.forEach((s) => { if (s.type === "transport" && s.selectedCandidatePairId) paire = stats.get(s.selectedCandidatePairId); });
+    if (!paire) stats.forEach((s) => { if (s.type === "candidate-pair" && s.nominated && s.state === "succeeded") paire = s; });
+    if (!paire) return;
+    const local = stats.get(paire.localCandidateId), distant = stats.get(paire.remoteCandidateId);
+    p.chemin = `${local?.candidateType || "?"}/${distant?.candidateType || "?"} ${local?.protocol || ""}`;
+    noter(`${p.pseudo} : chemin ${p.chemin}, aller-retour ${Math.round((paire.currentRoundTripTime || 0) * 1000)} ms`);
+  } catch (e) { /* stats indisponibles */ }
 }
 
 function fermerPair(id) {
@@ -632,6 +675,7 @@ function surveillerConnexions() {
     p.ennui = (st === "connected" || st === "closed") ? 0 : p.ennui + 1;
     if (!p.initiateur || p.ennui < 8) continue;
     p.ennui = 0; p.relances += 1;
+    noter(`${p.pseudo} : connexion bloquée, relance ${p.relances}`);
     if (p.relances <= 4) { try { p.pc.restartIce(); } catch (e) { /* déjà fermée */ } }
     else { const {id, pseudo} = p; fermerPair(id); creerPair(id, pseudo, true, true); }
   }
@@ -654,6 +698,7 @@ function appliquerVolumes() {
   const etat = mien ? mien.carte : "absent";
   const [classe, texte] = ETATS_CARTE[etat] || ETATS_CARTE.absent;
   if (mien && mien.logiciel) badge($("etat-logiciel"), classe, "Relié · " + texte);
+  else if (logicielDelie) badge($("etat-logiciel"), "attention", "Délié depuis le logiciel : clique sur Relier");
   else if (logicielAilleurs) badge($("etat-logiciel"), "attention", "Relié à un autre onglet du salon");
   else badge($("etat-logiciel"), "neutre", "Pas encore relié");
   // Résumé au-dessus des joueurs
@@ -742,3 +787,47 @@ function afficherCarte(p) {
 }
 
 addEventListener("pagehide", () => { fermetureVoulue = true; ws?.close(); });
+
+// --- infos techniques et rapport de bug ------------------------------------------------------------
+function lignesTechniques() {
+  const l = [];
+  const mien = moi && etats[moi.id];
+  const piste = micro && micro.getAudioTracks()[0];
+  l.push(["Salon", moi ? `${moi.code} · ${moi.createur ? "hôte" : "invité"} · ${pairs.size + 1} joueur(s)` : "-"]);
+  l.push(["Serveur", ws ? ["connexion", "connecté", "fermeture", "fermé"][ws.readyState] : "-"]);
+  l.push(["Logiciel", mien && mien.logiciel ? `relié · ${mien.carte}` : logicielDelie ? "délié" : logicielAilleurs ? "autre onglet" : "non relié"]);
+  l.push(["Micro", piste ? `${piste.label || "?"} · ${piste.readyState}${piste.muted ? " · muet (système)" : ""}` : location.hash === "#bip" ? "son de test" : "aucun"]);
+  l.push(["Parole", `${cfg.parole}${cfg.parole === "voix" ? " · seuil " + cfg.seuil : ""} · ${muet ? "coupé" : "ouvert"} · volume ${cfg.gainMicro} %`]);
+  l.push(["Son", `${ctx ? ctx.state + " · " + ctx.sampleRate + " Hz" : "-"} · volume ${cfg.volume} %${sourdine ? " · sourdine" : ""}${cfg.sortie ? " · sortie choisie" : ""}`]);
+  l.push(["Mode", `${reglages.mode} · ${reglages.pleine}-${reglages.silence} m · ${reglages.courbe} · min ${Math.round((reglages.minimum || 0) * 100)} %`]);
+  for (const p of pairs.values()) {
+    l.push([p.pseudo, `${p.pc.connectionState} · ICE ${p.pc.iceConnectionState}${p.chemin ? " · " + p.chemin : ""} · entendu ${Math.round((volumes[p.id] || 0) * 100)} % · perso ${volumePerso(p.pseudo)} %${p.audio ? "" : " · pas de son reçu"}`]);
+  }
+  return l;
+}
+function afficherInfosTechniques() {
+  if (!$("infos-techniques")?.open) return;
+  const dl = $("liste-technique");
+  dl.innerHTML = "";
+  for (const [nom, valeur] of lignesTechniques()) {
+    const div = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = nom; dd.textContent = valeur;
+    div.append(dt, dd); dl.append(div);
+  }
+}
+setInterval(afficherInfosTechniques, 1000);
+$("infos-techniques")?.addEventListener("toggle", afficherInfosTechniques);
+
+function rapportSite() {
+  return ["=== Rapport de bug Proximity Chat (site) ===",
+    `Adresse : ${location.origin}`,
+    `Heure : ${new Date().toLocaleString("fr-FR")}`,
+    `Navigateur : ${navigator.userAgent}`,
+    ...lignesTechniques().map(([n, v]) => `${n} : ${v}`),
+    "", `--- ${journalPage.length} derniers événements de la page ---`, ...journalPage].join("\n") + "\n";
+}
+$("btn-rapport-site")?.addEventListener("click", async () => {
+  const texteRapport = rapportSite();
+  try { await navigator.clipboard.writeText(texteRapport); toast("Rapport copié ! Colle-le sur le Discord.", "ok"); }
+  catch (e) { prompt("Copie ce rapport (Ctrl+C) :", texteRapport); }
+});
