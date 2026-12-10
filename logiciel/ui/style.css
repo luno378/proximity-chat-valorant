@@ -1538,6 +1538,21 @@ button.lien-discord { font: inherit; font-size: 0.82rem; font-weight: 650; curso
   color: var(--texte-pale);
 }
 #version { font-family: var(--police-mono); }
+.principal__pied { flex-wrap: wrap; align-items: center; }
+.credit { display: inline-flex; align-items: center; gap: 6px; }
+.credit > a:first-child { font-weight: 700; color: var(--ambre); text-decoration: none; }
+.credit__icone {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--bordure);
+  color: var(--texte-doux);
+  transition: all var(--transition);
+}
+.credit__icone:hover { color: #fff; border-color: rgba(139, 99, 255, 0.55); background: rgba(139, 99, 255, 0.14); }
+.credit__icone svg { width: 14px; height: 14px; }
 
 /* Fenêtre étroite : une seule colonne */
 @media (max-width: 760px) {
