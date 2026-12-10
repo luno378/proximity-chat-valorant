@@ -24,7 +24,9 @@ UninstallDisplayName=Proximity Chat
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+; force : le logiciel n'a pas de fenêtre à lui (elle est dans Edge), Windows ne sait donc pas lui demander
+; de se fermer. Sans « force », l'installation silencieuse s'annulait toute seule (mise à jour ratée).
+CloseApplications=force
 VersionInfoVersion={#Version}
 VersionInfoDescription=Installateur de Proximity Chat
 VersionInfoProductName=Proximity Chat

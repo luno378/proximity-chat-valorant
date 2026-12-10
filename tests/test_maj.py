@@ -166,10 +166,11 @@ class TestMiseAJour(unittest.TestCase):
 
     def test_options_de_l_installateur(self):
         """Sans fenêtre, ferme le logiciel, et /relancer=1 pour que l'installateur le rouvre (voir le .iss)."""
-        for option in ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/relancer=1"):
+        for option in ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/relancer=1"):
             self.assertIn(option, maj.OPTIONS_INSTALLATEUR)
         iss = (Path(__file__).resolve().parents[1] / "installateur" / "ProximityChat.iss").read_text(encoding="utf-8")
         self.assertIn("Check: RelancerApresMaj", iss)
+        self.assertIn("CloseApplications=force", iss)   # sinon l'installation silencieuse s'annule
         self.assertIn("{param:relancer|0}", iss)
 
     def test_bouton_de_la_fenetre(self):

@@ -32,7 +32,10 @@ NOM_INSTALLATEUR = "ProximityChat-Setup.exe"
 INTERVALLE = 3600              # s entre deux vérifications (le site n'a pas de limite, contrairement à GitHub)
 PREMIERE_VERIFICATION = 5      # s après le lancement
 TAILLE_MAX = 300 * 1024 * 1024
-OPTIONS_INSTALLATEUR = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/relancer=1"]
+# /FORCECLOSEAPPLICATIONS : sinon l'installateur, qui ne sait pas fermer le logiciel (pas de fenêtre à lui),
+# s'annule en silence (vu le 10/12/2026 : « n'a pas pu arrêter toutes les applications »)
+OPTIONS_INSTALLATEUR = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS",
+                        "/relancer=1"]
 
 
 def version_tuple(texte):
