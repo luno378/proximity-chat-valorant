@@ -13,7 +13,7 @@ from urllib.parse import quote, urlparse
 from websockets.exceptions import ConnectionClosed, InvalidStatus, InvalidURI
 from websockets.sync.client import connect
 
-VERSION = "1.0.14"
+VERSION = "1.0.15"
 ENVOIS_PAR_SECONDE = 4
 DELAI_PROTECTION = 10.0      # s pendant lesquelles une nouvelle liaison ne peut pas être volée
 journal = logging.getLogger("liaison")
