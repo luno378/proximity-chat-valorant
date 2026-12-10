@@ -1,24 +1,24 @@
 {
-  "version": "1.0.14",
+  "version": "1.0.15",
   "fichier": "ProximityChat-Setup.exe",
-  "taille_octets": 49208133,
-  "sha256": "7710866360816722b5afbda29bec47265d6f0afc87dbb3308b9172af52157a4b",
-  "date": "2026-12-10T19:56:25+00:00",
+  "taille_octets": 49209904,
+  "sha256": "58b80fbf1246b4a23abace403f581df93c80f3304e9d7d9ac2e75e4e3fc45f12",
+  "date": "2026-12-10T20:09:02+00:00",
   "defender": {
     "resultat": "Aucune menace détectée",
     "menace": false,
     "detail": [],
-    "date": "2026-12-10T19:56:27+00:00",
+    "date": "2026-12-10T20:09:04+00:00",
     "version_moteur": "1.465.34.0"
   },
   "virustotal": {
-    "lien": "https://www.virustotal.com/gui/file/7710866360816722b5afbda29bec47265d6f0afc87dbb3308b9172af52157a4b",
+    "lien": "https://www.virustotal.com/gui/file/58b80fbf1246b4a23abace403f581df93c80f3304e9d7d9ac2e75e4e3fc45f12",
     "malveillant": 1,
     "suspect": 0,
-    "total": 68,
+    "total": 63,
     "moteurs_alerte": [
       "DeepInstinct"
     ],
-    "date": "2026-12-10T19:56:36+00:00"
+    "date": "2026-12-10T20:09:17+00:00"
   }
 }
