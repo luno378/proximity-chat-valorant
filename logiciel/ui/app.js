@@ -74,6 +74,33 @@ $("champ-code-liaison")?.addEventListener("input", (e) => {
 });
 $("champ-code-liaison")?.addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-lier").click(); });
 
+// --- mise à jour -------------------------------------------------------------------------------
+let majEnCours = false, fermetureDemandee = false;
+$("btn-maj")?.addEventListener("click", async () => {
+  $("btn-maj").disabled = true;
+  try { await api("/api/maj", {}); }
+  catch (err) { texte("texte-maj", err.message); $("btn-maj").disabled = false; }
+});
+
+function afficherMaj(m) {
+  const bandeau = $("bandeau-maj");
+  if (!bandeau || !m) return;
+  bandeau.classList.toggle("cache", m.etat === "aucune");
+  for (const e of ["disponible", "telechargement", "installation", "erreur"]) bandeau.classList.toggle("bandeau-maj--" + e, m.etat === e);
+  $("btn-maj").classList.toggle("cache", m.etat !== "disponible" && m.etat !== "erreur");
+  $("btn-maj").disabled = false;
+  $("btn-maj").textContent = m.etat === "erreur" ? "Réessayer" : "Mettre à jour";
+  $("jauge-maj").style.width = Math.round((m.progression || 0) * 100) + "%";
+  majEnCours = m.etat === "telechargement" || m.etat === "installation";
+  if (m.etat === "disponible") texte("texte-maj", `Nouvelle version ${m.version} disponible.`);
+  else if (m.etat === "telechargement") texte("texte-maj", `Téléchargement de la version ${m.version}… ${Math.round((m.progression || 0) * 100)} %`);
+  else if (m.etat === "installation") {
+    texte("texte-maj", `Installation de la version ${m.version}… Proximity Chat va se rouvrir tout seul.`);
+    if (!fermetureDemandee) { fermetureDemandee = true; setTimeout(() => window.close(), 2000); }
+  }
+  else if (m.etat === "erreur") texte("texte-maj", m.message || "La mise à jour n'a pas pu se faire.");
+}
+
 // --- écran principal -----------------------------------------------------------------------------
 $("btn-pause")?.addEventListener("click", async () => { await api("/api/pause", {pause: !(etat && etat.pause)}).catch(() => {}); });
 $("btn-assistant")?.addEventListener("click", () => { montrerEtape(1); montrerEcran(false); });
@@ -112,6 +139,7 @@ function afficher(e) {
   }
   $("btn-delier")?.classList.toggle("cache", !li.liaison);
   texte("version", e.version);
+  afficherMaj(e.maj);
 
   // Assistant, étape 3 : vérification de la minimap
   const minimapOk = pos.etat === "ok";
@@ -151,6 +179,7 @@ async function boucle() {
     if (premier) { premier = false; montrerEcran(e.assistant_fini); }
     afficher(e);
   } catch (err) {
+    if (majEnCours) return;   // le logiciel s'est fermé pour s'installer : il va se rouvrir
     badge($("statut-principal"), "erreur", "Logiciel arrêté");
     texte("statut-texte", "Le logiciel ne répond plus. Relance-le depuis le menu Démarrer.");
   }

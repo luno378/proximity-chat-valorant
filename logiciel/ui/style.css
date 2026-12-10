@@ -222,6 +222,26 @@ a:hover { color: var(--ambre-fonce); }
   padding: 22px 28px 24px;
 }
 
+/* Bandeau de mise à jour (sous l'en-tête) */
+.bandeau-maj {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 24px;
+  border-bottom: 1px solid rgba(242, 184, 75, 0.35);
+  background: #1d1a12;
+  color: var(--texte);
+}
+.bandeau-maj > svg { width: 18px; height: 18px; color: var(--ambre); }
+.bandeau-maj__texte { flex: 1; font-weight: 600; }
+.bandeau-maj__jauge { display: none; width: 160px; height: 6px; border-radius: 3px; background: var(--fond-creux); overflow: hidden; }
+.bandeau-maj__jauge span { display: block; width: 0; height: 100%; background: var(--ambre); transition: width 300ms linear; }
+.bandeau-maj--telechargement .bandeau-maj__jauge { display: block; }
+.bandeau-maj--erreur { border-bottom-color: rgba(236, 106, 94, 0.4); background: #1f1514; }
+.bandeau-maj--erreur > svg { color: var(--erreur); }
+.btn--petit { height: 30px; padding: 0 12px; font-size: 13px; }
+
 /* 6. Assistant ------------------------------------------------------------ */
 .assistant { display: flex; flex-direction: column; gap: 22px; }
 

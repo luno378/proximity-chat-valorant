@@ -26,6 +26,14 @@
     </div>
   </header>
 
+  <!-- Mise à jour disponible : le JS montre ce bandeau (états : disponible, telechargement, installation, erreur) -->
+  <div id="bandeau-maj" class="bandeau-maj cache" role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+    <span id="texte-maj" class="bandeau-maj__texte"></span>
+    <span class="bandeau-maj__jauge" aria-hidden="true"><span id="jauge-maj"></span></span>
+    <button id="btn-maj" type="button" class="btn btn--primaire btn--petit">Mettre à jour</button>
+  </div>
+
   <main class="app-corps">
 
     <!-- ======================= Assistant (4 étapes) ======================= -->

@@ -1,7 +1,7 @@
 ﻿; Installateur de Proximity Chat (Inno Setup 6). Lancer installateur/construire.ps1 plutôt que directement.
 ; Installation pour l'utilisateur seul (dans son dossier) : pas besoin d'être administrateur.
 
-#define Version "1.0.3"
+#define Version "1.0.4"
 
 [Setup]
 AppId={{8C2F6E8B-5D3A-4F7E-9B1C-2A7D4E6F8A10}
@@ -47,6 +47,14 @@ Name: "{autodesktop}\Proximity Chat"; Filename: "{app}\ProximityChat.exe"; Tasks
 
 [Run]
 Filename: "{app}\ProximityChat.exe"; Description: "Lancer Proximity Chat maintenant"; Flags: nowait postinstall skipifsilent
+; Mise à jour depuis le logiciel (installation sans fenêtre, option /relancer=1) : on le rouvre tout seul
+Filename: "{app}\ProximityChat.exe"; Flags: nowait; Check: RelancerApresMaj
+
+[Code]
+function RelancerApresMaj: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relancer|0}') = '1');
+end;
 
 [UninstallDelete]
 ; Réglages et fenêtre du logiciel (rien d'autre n'est écrit ailleurs)

@@ -28,6 +28,7 @@ import numpy as np
 
 from logiciel import minimap
 from logiciel.liaison import VERSION, Liaison, nettoyer_code
+from logiciel.maj import MiseAJour
 from logiciel.position import MoteurIcone, Resultat
 
 PORT = 47811
@@ -52,7 +53,7 @@ def dossier_utilisateur() -> Path:
 
 
 class Application:
-    def __init__(self, capture, dossier: Path, serveur: str | None = None):
+    def __init__(self, capture, dossier: Path, serveur: str | None = None, maj: MiseAJour | None = None):
         self.dossier = dossier
         self.fichier_config = dossier / "config.json"
         self.config = {"serveur": SERVEUR_DEFAUT, "liaison": "", "assistant_fini": False}
@@ -74,6 +75,7 @@ class Application:
         self.message_capture = ""
         self.arret = threading.Event()
         self.derniere_demande_ui = time.monotonic()
+        self.maj = maj                # None : pas de mise à jour (logiciel lancé depuis le code, tests)
 
     def garder(self):
         tmp = self.fichier_config.with_suffix(".tmp")
@@ -114,6 +116,7 @@ class Application:
             "carte": calage.carte.nom if calage else "",
             "cartes_connues": [c.nom for c in self.moteur.cartes],
             "liaison": self.liaison.resume(),
+            "maj": self.maj.resume() if self.maj else {"etat": "aucune"},
         }
 
     def apercu_png(self) -> bytes | None:
@@ -259,6 +262,9 @@ def creer_gestionnaire(app: Application):
                 app.garder()
             elif chemin == "/api/recaler":
                 app.moteur.oublier_calage()
+            elif chemin == "/api/maj":    # clic sur « Mettre à jour »
+                if not app.maj or not app.maj.installer():
+                    return self.json({"erreur": "Aucune mise à jour à installer."}, 409)
             elif chemin == "/api/quitter":
                 app.arret.set()
             else:
@@ -327,10 +333,16 @@ def main(argv=None):
         from logiciel.capture_coin import CaptureCoin
         capture = CaptureCoin()
     app = Application(capture, dossier, args.serveur)
+    # Mises à jour : seulement pour le logiciel installé (pas en test ni lancé depuis le code)
+    if getattr(sys, "frozen", False) and not args.images and not args.serveur:
+        app.maj = MiseAJour(VERSION, dossier, app.serveur_base,
+                            quand_installation=lambda: threading.Timer(2.5, app.arret.set).start())
     serveur = ThreadingHTTPServer(("127.0.0.1", PORT), creer_gestionnaire(app))
     serveur.daemon_threads = True
     threading.Thread(target=serveur.serve_forever, daemon=True, name="fenetre").start()
     threading.Thread(target=app.boucle_capture, daemon=True, name="capture").start()
+    if app.maj:
+        threading.Thread(target=app.maj.boucle, args=(app.arret,), daemon=True, name="verif-maj").start()
     logging.info("démarrage version %s", VERSION)
     try:
         if args.sans_fenetre:
