@@ -26,7 +26,10 @@ from logiciel import minimap
 VITESSE_MAX = 7.0            # m/s : course (~6,75 m/s) avec un peu de marge
 SAUT_TOLERE = 3.0            # m : en plus du déplacement possible
 CONFIRMER_SAUT = 2           # captures concordantes pour accepter un saut (téléportation, manche)
-FIGE = 3.0                   # s : position gardée quand la minimap disparaît
+FIGE = 3.0                   # s : position gardée quand la minimap est là mais pas notre icône (mort ?)
+FIGE_CACHEE = 45.0           # s : position gardée quand la minimap est CACHÉE (menu d'achat ouvert pendant
+                             #     la phase d'achat, carte M, alt-tab) : on n'a pas bougé pour autant
+ESSAI_CALAGE = 1.5           # s entre deux essais de calage (un essai = ~2 s de calcul sur 13 cartes)
 CAPTURES_CALAGE = 6          # captures moyennées pour caler la carte
 RECALER_APRES = 6.0          # s de minimap « pas à sa place » avant de recaler (autre carte...)
 RAYON_VERROUILLE_APRES = 4   # détections au même rayon avant de ne plus chercher que celui-là
@@ -58,6 +61,7 @@ class MoteurIcone:
     ecran: tuple | None = None           # (x, y, rayon) de notre icône à la dernière position fiable
     recentes: deque = field(default_factory=lambda: deque(maxlen=CAPTURES_CALAGE))
     pas_a_sa_place_depuis: float | None = None
+    t_essai: float = -1e9                # dernier essai de calage
     _verrou: threading.Lock = field(default_factory=threading.Lock)
 
     def oublier_calage(self):
@@ -86,11 +90,11 @@ class MoteurIcone:
                 self.recentes.clear()
                 return self._sans_position(t, "fige", "minimap non détectée", 0.0)
             self.recentes.append(signee)
-            if len(self.recentes) < min(3, CAPTURES_CALAGE):
+            if len(self.recentes) < min(3, CAPTURES_CALAGE) or t - self.t_essai < ESSAI_CALAGE:
                 return self._sans_position(t, "cherche", "recherche de la carte…", 0.0)
-            calage = minimap.caler(list(self.recentes), self.cartes)
+            self.t_essai = t
+            calage = minimap.caler(list(self.recentes)[-3:], self.cartes)
             if calage is None or calage.score < minimap.SCORE_CALAGE:
-                self.recentes.popleft()
                 proche = f" (la plus proche : {calage.carte.nom}, {calage.score:.2f})" if calage else ""
                 return self._sans_position(t, "cherche", "carte non reconnue" + proche, calage.score if calage else 0.0)
             self.calage = calage
@@ -101,9 +105,24 @@ class MoteurIcone:
         if vis < minimap.SCORE_VISIBLE:
             if self.pas_a_sa_place_depuis is None:
                 self.pas_a_sa_place_depuis = t
-            elif t - self.pas_a_sa_place_depuis > RECALER_APRES and (signee > 0).mean() > 0.05:
-                self.oublier_calage()             # du sol, mais pas à la bonne place : autre carte ?
-            return self._sans_position(t, "fige", "minimap non détectée", vis)
+                self.recentes.clear()
+            if (signee > 0).mean() > 0.05:
+                self.recentes.append(signee)
+            if (t - self.pas_a_sa_place_depuis > RECALER_APRES and len(self.recentes) >= 3
+                    and t - self.t_essai >= ESSAI_CALAGE):
+                # Du sol, mais pas à la bonne place depuis un moment : autre carte, ou minimap retournée
+                # (changement de camp à la mi-temps). On ne remplace l'ancien calage QUE si un nouveau
+                # est sûr : un menu (achat, carte M) ne doit pas faire oublier la carte.
+                self.t_essai = t
+                nouveau = minimap.caler(list(self.recentes)[-3:], self.cartes)
+                if nouveau is not None and nouveau.score >= minimap.SCORE_CALAGE \
+                        and nouveau.visibilite(signee) >= minimap.SCORE_VISIBLE:
+                    self.calage, self.rayon, self.ecran = nouveau, None, None
+                    self.rayons_vus.clear()
+                    self.pas_a_sa_place_depuis = None
+                    vis = nouveau.visibilite(signee)
+            if vis < minimap.SCORE_VISIBLE:
+                return self._sans_position(t, "fige", "minimap non détectée", vis)
         self.pas_a_sa_place_depuis = None
 
         # 3. Son icône
@@ -169,7 +188,7 @@ class MoteurIcone:
         nom = self.calage.carte.nom if self.calage else ""
         if self.position is None:
             return Resultat(etat if etat in ("fige", "loin") else "cherche", None, None, nom, message, score, vis)
-        if t - self.t_ok > FIGE:
+        if t - self.t_ok > (FIGE_CACHEE if etat == "fige" else FIGE):
             self.position = None
             return Resultat("loin", None, None, nom, message, score, vis)
         return Resultat(etat, self.position[0], self.position[1], nom, message, score, vis)

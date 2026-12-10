@@ -2,7 +2,9 @@
 
 import json
 import threading
+import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -14,7 +16,7 @@ import numpy as np
 
 from logiciel import app as appli
 from logiciel import minimap
-from logiciel.position import CONFIRMER_SAUT, FIGE, MoteurIcone
+from logiciel.position import CONFIRMER_SAUT, FIGE, FIGE_CACHEE, RECALER_APRES, MoteurIcone
 
 GRIS = (128, 128, 128)
 JAUNE = tuple(int(c) for c in cv2.cvtColor(np.uint8([[[30, 91, 225]]]), cv2.COLOR_HSV2BGR)[0, 0])
@@ -158,8 +160,43 @@ class TestMoteurIcone(unittest.TestCase):
         self.assertEqual(r.etat, "fige")
         self.assertIsNotNone(r.x)
         r = self.moteur.traiter(np.zeros((380, 420, 3), np.uint8), 1.0 + FIGE + 0.5)
+        self.assertEqual(r.etat, "fige")              # minimap cachée : on n'a pas bougé pour autant
+        r = self.moteur.traiter(np.zeros((380, 420, 3), np.uint8), 1.0 + FIGE_CACHEE + 0.5)
         self.assertEqual(r.etat, "loin")
         self.assertIsNone(r.x)
+
+    def test_menu_d_achat_garde_position_et_carte(self):
+        """Phase d'achat : le menu cache la minimap pendant 30 s. On garde la position (on s'entend
+        toujours) et on n'oublie pas la carte, même si le menu contient du gris."""
+        r0 = self.caler()
+        calage = self.moteur.calage
+        rng = np.random.default_rng(7)
+        for k in range(120):                                  # 30 s de menu, 4 images par seconde
+            menu = rng.integers(60, 200, (380, 420, 3)).astype(np.uint8)
+            menu[::7] = GRIS                                  # des bandes grises (fond du menu)
+            r = self.moteur.traiter(menu, 1.0 + 0.25 * k)
+            self.assertEqual(r.etat, "fige", k)
+            self.assertAlmostEqual(r.x, r0.x)
+        self.assertIs(self.moteur.calage, calage)
+        r = self.moteur.traiter(self.image(0), 1.0 + 0.25 * 120)
+        self.assertEqual(r.etat, "ok")
+
+    def test_minimap_retournee_a_la_mi_temps(self):
+        """Changement de camp : la minimap se retourne. Après quelques secondes, nouveau calage."""
+        self.moteur = MoteurIcone([self.carte.tournee(q) for q in minimap.QUARTS])
+        self.caler()
+        px, py = point_de_sol(self.carte, 0)
+        attendu = (px * self.carte.metres_par_px, py * self.carte.metres_par_px)
+        retournee = np.ascontiguousarray(self.image(0)[::-1, ::-1])
+        t, r = 1.0, None
+        while t < 1.0 + RECALER_APRES + 6:
+            r = self.moteur.traiter(retournee, t)
+            if r.etat == "ok":
+                break
+            t += 0.25
+        self.assertEqual(r.etat, "ok")
+        self.assertEqual(self.moteur.calage.carte.quarts, 2)
+        self.assertLess(np.hypot(r.x - attendu[0], r.y - attendu[1]), 1.0)
 
     def test_saut_a_confirmer(self):
         self.caler()
@@ -212,6 +249,29 @@ class TestMoteurIcone(unittest.TestCase):
         self.caler()
         r = self.moteur.absent(1.0, "en pause", etat="loin")
         self.assertEqual(r.etat, "loin")
+
+
+class TestLiaisonTientBon(unittest.TestCase):
+    def test_erreur_inattendue_ne_coupe_pas_la_liaison(self):
+        """Une erreur imprévue pendant la connexion au salon ne doit pas arrêter le fil pour de bon
+        (sinon le site affiche « Logiciel non lancé » alors que le logiciel tourne)."""
+        from logiciel import liaison as module
+        appels = []
+
+        def session(self, serveur, liaison, generation):
+            appels.append(1)
+            raise ValueError("message bizarre du serveur")
+
+        with mock.patch.object(module.Liaison, "_session", session):
+            l = module.Liaison("https://exemple.invalid", "ABCDEF-1234")
+            try:
+                fin = time.monotonic() + 8
+                while len(appels) < 2 and time.monotonic() < fin:
+                    time.sleep(0.1)
+                self.assertGreaterEqual(len(appels), 2)
+                self.assertEqual(l.etat, "coupe")
+            finally:
+                l.arreter()
 
 
 class CaptureFixe:

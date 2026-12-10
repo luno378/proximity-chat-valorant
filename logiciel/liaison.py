@@ -97,8 +97,11 @@ class Liaison:
             try:
                 self._session(serveur, liaison, generation)
                 attente = 1.0
-            except (OSError, InvalidStatus, InvalidURI, ConnectionClosed, TimeoutError) as e:
-                journal.info("liaison %s… coupée : %s", liaison[:6], e)
+            except Exception as e:   # toute erreur : on se reconnecte, le fil ne doit jamais s'arrêter
+                if isinstance(e, (OSError, InvalidStatus, InvalidURI, ConnectionClosed, TimeoutError)):
+                    journal.info("liaison %s… coupée : %s", liaison[:6], e)
+                else:
+                    journal.warning("liaison %s… erreur inattendue : %r", liaison[:6], e)
                 if generation == self._generation and self.etat != "refuse":
                     self.etat, self.message = "coupe", "Serveur injoignable, nouvelle tentative… (Internet ?)"
             if self.etat == "refuse":
