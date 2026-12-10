@@ -27,7 +27,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-DEPOT = "rooky378/proximity-chat-valorant"
+DEPOT = "luno378/proximity-chat-valorant"
 NOM_INSTALLATEUR = "ProximityChat-Setup.exe"
 INTERVALLE = 3600              # s entre deux vérifications (le site n'a pas de limite, contrairement à GitHub)
 PREMIERE_VERIFICATION = 5      # s après le lancement

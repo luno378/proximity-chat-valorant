@@ -1,7 +1,7 @@
 ﻿; Installateur de Proximity Chat (Inno Setup 6). Lancer installateur/construire.ps1 plutôt que directement.
 ; Installation pour l'utilisateur seul (dans son dossier) : pas besoin d'être administrateur.
 
-#define Version "1.0.11"
+#define Version "1.0.12"
 
 [Setup]
 AppId={{8C2F6E8B-5D3A-4F7E-9B1C-2A7D4E6F8A10}
@@ -9,8 +9,8 @@ AppName=Proximity Chat
 AppVersion={#Version}
 AppVerName=Proximity Chat {#Version}
 AppPublisher=Proximity Chat (projet open source)
-AppPublisherURL=https://github.com/rooky378/proximity-chat-valorant
-AppSupportURL=https://github.com/rooky378/proximity-chat-valorant/issues
+AppPublisherURL=https://github.com/luno378/proximity-chat-valorant
+AppSupportURL=https://github.com/luno378/proximity-chat-valorant/issues
 DefaultDirName={autopf}\Proximity Chat
 DefaultGroupName=Proximity Chat
 DisableProgramGroupPage=yes

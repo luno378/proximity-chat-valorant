@@ -19,7 +19,7 @@ const EXPIRATION_MS = 6 * 3600 * 1000;               // salon vide depuis 6 h : 
 const DIFFUSION_MS = 250;                            // volumes envoyés au plus 4 fois par seconde
 const MESSAGE_MAX = 64 * 1024;
 const LIEN_INSTALLATEUR =
-  "https://github.com/rooky378/proximity-chat-valorant/releases/latest/download/ProximityChat-Setup.exe";
+  "https://github.com/luno378/proximity-chat-valorant/releases/latest/download/ProximityChat-Setup.exe";
 const STUN = [{urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"]}];
 
 export function aleatoire(n) {

@@ -1,9 +1,9 @@
-# Met la doc en ligne (GitHub Pages) : https://rooky378.github.io/proximity-chat-valorant/
+# Met la doc en ligne (GitHub Pages) : https://luno378.github.io/proximity-chat-valorant/
 # A lancer depuis le dossier docs :   .\publier.ps1
 # Il faut "gh" connecte a ton compte GitHub (gh auth status).
 # Seule la doc compilee part, sur la branche gh-pages du depot (le code est sur la branche main).
 
-$depot = "https://github.com/rooky378/proximity-chat-valorant.git"
+$depot = "https://github.com/luno378/proximity-chat-valorant.git"
 $dossier = Join-Path $env:TEMP "doc-proximity-pages"
 
 function Stop-Publication($message) {
@@ -42,4 +42,4 @@ git -c user.name="termi" -c user.email="termi@local" commit --quiet -m "Mise a j
 git push --quiet
 if ($LASTEXITCODE -ne 0) { Stop-Publication "l'envoi vers GitHub a echoue." }
 Pop-Location
-Write-Host "Publie ! En ligne dans 1 a 2 minutes : https://rooky378.github.io/proximity-chat-valorant/" -ForegroundColor Green
+Write-Host "Publie ! En ligne dans 1 a 2 minutes : https://luno378.github.io/proximity-chat-valorant/" -ForegroundColor Green
