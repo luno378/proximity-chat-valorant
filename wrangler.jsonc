@@ -5,6 +5,12 @@
   "main": "serveur/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  // Adresse principale ; l'ancienne (…workers.dev) reste active pour les liens déjà partagés
+  // et les logiciels déjà installés
+  "routes": [
+    { "pattern": "proximitychat.fr", "custom_domain": true },
+    { "pattern": "www.proximitychat.fr", "custom_domain": true }
+  ],
   "preview_urls": false,
   "observability": { "enabled": true },
   "assets": {
