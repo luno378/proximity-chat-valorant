@@ -75,7 +75,7 @@ class TestMinimap(unittest.TestCase):
         """Côté défense, Valorant peut retourner la minimap (demi-tour) : la position rendue
         doit être la même que pour un joueur qui la voit à l'endroit."""
         carte = fausse_reference()
-        variantes = [carte.tournee(q) for q in minimap.DEMI_TOURS]
+        variantes = [carte.tournee(q) for q in minimap.QUARTS]
         px, py = point_de_sol(carte, 3)
         image = fausse_minimap(carte, icone_ref=(px, py))
         calage = minimap.caler([minimap.signer(image)], variantes)
@@ -88,9 +88,25 @@ class TestMinimap(unittest.TestCase):
         envers = calage.en_metres(l - 1 - (40 + px * 0.8), h - 1 - (30 + py * 0.8))
         self.assertLess(np.hypot(endroit[0] - envers[0], endroit[1] - envers[1]), 1.0)
 
+    def test_quart_de_tour_meme_position(self):
+        """Minimap affichée tournée d'un quart de tour (dans un sens ou l'autre) : même position."""
+        carte = fausse_reference(taille=(300, 280))
+        variantes = [carte.tournee(q) for q in minimap.QUARTS]
+        px, py = point_de_sol(carte, 5)
+        image = fausse_minimap(carte, icone_ref=(px, py))
+        h, l = image.shape[:2]
+        ix, iy = 40 + px * 0.8, 30 + py * 0.8
+        attendu = minimap.caler([minimap.signer(image)], variantes).en_metres(ix, iy)
+        for k, (jx, jy) in ((1, (iy, l - 1 - ix)), (3, (h - 1 - iy, ix))):
+            tournee = np.ascontiguousarray(np.rot90(image, k))
+            calage = minimap.caler([minimap.signer(tournee)], variantes)
+            self.assertEqual(calage.carte.quarts, k)
+            mx, my = calage.en_metres(jx, jy)
+            self.assertLess(np.hypot(mx - attendu[0], my - attendu[1]), 1.0, k)
+
     def test_bonne_carte_parmi_plusieurs(self):
         cartes = [c.tournee(q) for g in range(1, 6) for c in [minimap.Carte(f"c{g}", fausse_reference(g).frequence, 120.0)]
-                  for q in minimap.DEMI_TOURS]
+                  for q in minimap.QUARTS]
         image = fausse_minimap(minimap.Carte("c3", fausse_reference(3).frequence, 120.0))
         calage = minimap.caler([minimap.signer(image)], cartes)
         self.assertEqual(calage.carte.nom, "c3")
@@ -102,7 +118,7 @@ class TestMinimap(unittest.TestCase):
         noms = {c.nom for c in cartes}
         for nom in ("ascent", "bind", "breeze", "haven", "icebox", "lotus", "split", "sunset"):
             self.assertIn(nom, noms)
-        self.assertEqual(len(cartes), 2 * len(noms))
+        self.assertEqual(len(cartes), 4 * len(noms))
         for c in cartes:
             self.assertGreater(c.largeur_m, 80)
             self.assertLess(c.largeur_m, 200)
@@ -234,6 +250,20 @@ class TestFenetreLocale(unittest.TestCase):
                 return rep.status, dict(rep.headers), rep.read()
         except urllib.error.HTTPError as e:
             return e.code, dict(e.headers), e.read()
+
+    def test_minimap_non_reconnue_gardee(self):
+        """Carte pas reconnue : l'image du coin de l'écran est gardée (une fois par minute) et le
+        rapport de bug le signale, pour savoir ce que le logiciel a vu."""
+        from logiciel.position import Resultat
+        self.app.dernier_coin = np.full((50, 60, 3), 90, np.uint8)
+        fichier = Path(self.dossier.name) / "minimap-non-reconnue.png"
+        self.app.garder_minimap_inconnue(Resultat("ok", message=""), 0.0)
+        self.assertFalse(fichier.exists())
+        with self.assertLogs(level="INFO") as traces:
+            self.app.garder_minimap_inconnue(Resultat("cherche", message="carte non reconnue (la plus proche : ascent, 0.61)"), 10.0)
+        self.assertTrue(fichier.exists())
+        self.assertIn("ascent", "\n".join(traces.output))
+        self.assertIn("minimap-non-reconnue.png", self.app.rapport())
 
     def test_etat_seulement_pour_la_fenetre(self):
         self.assertEqual(self.requete("/api/etat")[0], 403)

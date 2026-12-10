@@ -24,11 +24,12 @@ RAYONS = (6, 7, 8, 9, 10, 11, 12)   # rayons possibles de l'anneau de l'icône (
 SCORE_ICONE = 0.30            # part minimale de l'anneau couverte de jaune
 SCORE_CALAGE = 0.70           # ressemblance minimale pour accepter un calage
 SCORE_VISIBLE = 0.55          # en dessous : la minimap n'est pas affichée (menu, carte M, alt-tab...)
-# Option Valorant « orientation selon le camp » : en défense, la minimap est retournée (demi-tour).
-# Chaque carte est donc essayée dans les deux sens ; les positions sont toujours rendues dans le
-# sens d'origine, pour que deux joueurs de camps différents parlent du même endroit.
-DEMI_TOURS = (0, 2)           # quarts de tour essayés (np.rot90)
-GROSSIER = 0.5                # 1re passe de calage sur des images réduites (13 cartes × 2 sens)
+# Le jeu n'affiche pas toujours la minimap dans le sens de l'image de référence : selon la carte, elle
+# peut être tournée d'un quart de tour, et l'option « orientation selon le camp » la retourne en
+# défense. Chaque carte est donc essayée dans les 4 sens ; les positions sont toujours rendues dans
+# le sens de la référence, pour que deux joueurs qui la voient différemment parlent du même endroit.
+QUARTS = (0, 1, 2, 3)         # quarts de tour essayés (np.rot90, sens inverse des aiguilles)
+GROSSIER = 0.35               # 1re passe de calage sur des images réduites (13 cartes × 4 sens)
 
 
 # --- l'icône du joueur ------------------------------------------------------------------------
@@ -115,17 +116,23 @@ class Carte:
     nom: str
     frequence: np.ndarray      # 0..1 : à quel point chaque pixel est du sol (tournée de `quarts`)
     largeur_m: float           # largeur de la référence en mètres
-    quarts: int = 0            # 0 : sens normal ; 2 : demi-tour (minimap vue côté défense)
+    quarts: int = 0            # quarts de tour appliqués à la référence (np.rot90)
 
     @property
     def metres_par_px(self) -> float:
-        return self.largeur_m / self.frequence.shape[1]
+        largeur_origine = self.frequence.shape[0 if self.quarts % 2 else 1]   # avant le quart de tour
+        return self.largeur_m / largeur_origine
 
     def vers_origine(self, x: float, y: float) -> tuple[float, float]:
         """Pixel de la référence tournée -> pixel de la référence dans son sens d'origine."""
-        if self.quarts % 4 == 2:
-            h, l = self.frequence.shape
+        h, l = self.frequence.shape          # dimensions de la référence TOURNÉE
+        q = self.quarts % 4
+        if q == 1:                           # np.rot90 ×1 : origine (x, y) -> (y, L - x)
+            return h - y, x
+        if q == 2:
             return l - x, h - y
+        if q == 3:                           # np.rot90 ×3 : origine (x, y) -> (H - y, x)
+            return y, l - x
         return x, y
 
     def tournee(self, quarts: int) -> "Carte":
@@ -142,7 +149,7 @@ def charger_cartes(dossier: Path) -> list[Carte]:
             continue
         image = cv2.imdecode(np.fromfile(fichier, np.uint8), cv2.IMREAD_GRAYSCALE)
         carte = Carte(nom, image.astype(np.float32) / 255, float(info.get("largeur_m", 120)))
-        cartes.extend(carte.tournee(q) for q in DEMI_TOURS)
+        cartes.extend(carte.tournee(q) for q in QUARTS)
     return cartes
 
 
@@ -205,7 +212,7 @@ def caler(signees: list[np.ndarray], cartes: list[Carte], echelles=None) -> Cala
 
     refs = [np.clip(2 * c.frequence - 1, -1, 1).astype(np.float32) for c in cartes]
     if echelles is None and len(cartes) > 2:
-        # 1re passe grossière (images réduites, pas de 0,02) : on ne garde que les 2 cartes les plus
+        # 1re passe grossière (images réduites, pas de 0,02) : on ne garde que les 3 cartes les plus
         # ressemblantes, puis on cherche finement autour de l'échelle trouvée
         grossier = []
         for i, ref in enumerate(refs):
@@ -213,7 +220,7 @@ def caler(signees: list[np.ndarray], cartes: list[Carte], echelles=None) -> Cala
             if trouve is not None:
                 grossier.append((sc, i, trouve[0] / GROSSIER))
         grossier.sort(reverse=True)
-        candidats = [(i, np.arange(s - 0.03, s + 0.0301, 0.01)) for _, i, s in grossier[:2]]
+        candidats = [(i, np.arange(s - 0.03, s + 0.0301, 0.01)) for _, i, s in grossier[:3]]
     else:
         liste = np.arange(0.20, 0.95, 0.01) if echelles is None else echelles
         candidats = [(i, liste) for i in range(len(cartes))]

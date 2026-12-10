@@ -147,7 +147,7 @@ function afficher(e) {
   let [classe, titre, explication] = POSITION[pos.etat] || POSITION.cherche;
   if (e.pause) [classe, titre, explication] = ["neutre", "En pause", "Ta position n'est plus envoyée. Clique sur « Reprendre » pour revenir."];
   else if (e.capture) [classe, titre, explication] = ["neutre", "En attente de Valorant", e.capture];
-  else if (pos.message === "carte non reconnue")
+  else if ((pos.message || "").startsWith("carte non reconnue"))
     explication = `Carte pas encore reconnue. Cartes disponibles : ${e.cartes_connues.join(", ")}. Vérifie les réglages de la minimap.`;
 
   // Écran principal

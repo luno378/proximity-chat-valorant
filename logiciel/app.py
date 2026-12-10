@@ -114,9 +114,27 @@ class Application:
                 self.dernier = r
                 self.liaison.position(r)
                 self.noter_changements(debut)
+                self.garder_minimap_inconnue(r, debut)
             except Exception as e:   # une capture ratée ne doit pas arrêter le logiciel
                 self.erreurs.noter("capture", e)
             self.arret.wait(max(0.0, CADENCE - (time.monotonic() - debut)))
+
+    def garder_minimap_inconnue(self, r, maintenant: float):
+        """Carte pas reconnue : on garde l'image du coin de l'écran (la minimap seulement) et la carte
+        la plus proche dans le journal, pour qu'un rapport de bug montre ce que le logiciel a vu.
+        Au plus une fois par minute ; l'image reste sur ce PC (dossier du journal)."""
+        if not (r.message or "").startswith("carte non reconnue") or self.dernier_coin is None:
+            return
+        if maintenant - getattr(self, "_minimap_gardee", -1e9) < 60:
+            return
+        self._minimap_gardee = maintenant
+        logging.info("minimap : %s", r.message)
+        try:
+            ok, png = cv2.imencode(".png", self.dernier_coin)
+            if ok:
+                (self.dossier / "minimap-non-reconnue.png").write_bytes(png.tobytes())
+        except Exception as e:
+            self.erreurs.noter("image minimap", e)
 
     def noter_changements(self, maintenant: float):
         r = self.dernier

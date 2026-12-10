@@ -133,6 +133,8 @@ def rapport(etat: dict, dossier: Path) -> str:
         f" · mode {l.get('mode') or '-'}",
         f"Site : {l.get('serveur') or '-'}",
         f"Mise à jour : {(etat.get('maj') or {}).get('etat')}",
+        *([f"Image de la minimap non reconnue : {dossier / 'minimap-non-reconnue.png'} (à joindre au rapport)"]
+          if (dossier / "minimap-non-reconnue.png").exists() else []),
         "",
         f"--- {LIGNES_RAPPORT} dernières lignes du journal ---",
     ]

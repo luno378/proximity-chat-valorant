@@ -91,7 +91,8 @@ class MoteurIcone:
             calage = minimap.caler(list(self.recentes), self.cartes)
             if calage is None or calage.score < minimap.SCORE_CALAGE:
                 self.recentes.popleft()
-                return self._sans_position(t, "cherche", "carte non reconnue", calage.score if calage else 0.0)
+                proche = f" (la plus proche : {calage.carte.nom}, {calage.score:.2f})" if calage else ""
+                return self._sans_position(t, "cherche", "carte non reconnue" + proche, calage.score if calage else 0.0)
             self.calage = calage
             self.pas_a_sa_place_depuis = None
 
