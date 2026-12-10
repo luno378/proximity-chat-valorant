@@ -32,6 +32,8 @@ Réglages de la minimap dans VALORANT (Paramètres → Général → Minimap) :
   vérifier ton fichier téléchargé directement dans ton navigateur.
 - **Riot Games n'a pas validé officiellement ce logiciel** : tu l'utilises sous ta responsabilité.
   Projet de fans, non affilié à Riot Games. VALORANT est une marque de Riot Games, Inc.
+- Les formes des cartes (`logiciel/cartes`) viennent des minimaps du jeu, via le projet communautaire
+  valorant-api.com (`installateur/telecharger_cartes.py`). Elles appartiennent à Riot Games.
 
 ## Organisation du code
 

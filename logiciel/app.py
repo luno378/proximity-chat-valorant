@@ -141,7 +141,7 @@ class Application:
                          "x": None if r.x is None else round(r.x, 1), "y": None if r.y is None else round(r.y, 1),
                          "icone": round(r.score_icone, 2), "visibilite": round(r.visibilite, 2)},
             "carte": calage.carte.nom if calage else "",
-            "cartes_connues": [c.nom for c in self.moteur.cartes],
+            "cartes_connues": sorted({c.nom for c in self.moteur.cartes}),
             "liaison": self.liaison.resume(),
             "maj": self.maj.resume() if self.maj else {"etat": "aucune"},
         }

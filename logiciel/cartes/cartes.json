@@ -1,3 +1,41 @@
 {
-  "breeze": {"largeur_m": 120}
+  "ascent": {
+    "largeur_m": 142.86
+  },
+  "split": {
+    "largeur_m": 128.21
+  },
+  "fracture": {
+    "largeur_m": 128.21
+  },
+  "bind": {
+    "largeur_m": 169.49
+  },
+  "breeze": {
+    "largeur_m": 142.86
+  },
+  "abyss": {
+    "largeur_m": 123.46
+  },
+  "lotus": {
+    "largeur_m": 138.89
+  },
+  "sunset": {
+    "largeur_m": 128.21
+  },
+  "pearl": {
+    "largeur_m": 128.21
+  },
+  "summit": {
+    "largeur_m": 133.33
+  },
+  "icebox": {
+    "largeur_m": 138.89
+  },
+  "corrode": {
+    "largeur_m": 142.86
+  },
+  "haven": {
+    "largeur_m": 133.33
+  }
 }

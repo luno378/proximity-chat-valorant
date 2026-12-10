@@ -71,6 +71,42 @@ class TestMinimap(unittest.TestCase):
         self.assertGreater(calage.visibilite(minimap.signer(image)), minimap.SCORE_VISIBLE)
         self.assertLess(calage.visibilite(minimap.signer(np.zeros_like(image))), minimap.SCORE_VISIBLE)
 
+    def test_minimap_retournee_meme_position(self):
+        """Côté défense, Valorant peut retourner la minimap (demi-tour) : la position rendue
+        doit être la même que pour un joueur qui la voit à l'endroit."""
+        carte = fausse_reference()
+        variantes = [carte.tournee(q) for q in minimap.DEMI_TOURS]
+        px, py = point_de_sol(carte, 3)
+        image = fausse_minimap(carte, icone_ref=(px, py))
+        calage = minimap.caler([minimap.signer(image)], variantes)
+        self.assertEqual(calage.carte.quarts, 0)
+        endroit = calage.en_metres(40 + px * 0.8, 30 + py * 0.8)
+        retournee = np.ascontiguousarray(image[::-1, ::-1])
+        h, l = image.shape[:2]
+        calage = minimap.caler([minimap.signer(retournee)], variantes)
+        self.assertEqual(calage.carte.quarts, 2)
+        envers = calage.en_metres(l - 1 - (40 + px * 0.8), h - 1 - (30 + py * 0.8))
+        self.assertLess(np.hypot(endroit[0] - envers[0], endroit[1] - envers[1]), 1.0)
+
+    def test_bonne_carte_parmi_plusieurs(self):
+        cartes = [c.tournee(q) for g in range(1, 6) for c in [minimap.Carte(f"c{g}", fausse_reference(g).frequence, 120.0)]
+                  for q in minimap.DEMI_TOURS]
+        image = fausse_minimap(minimap.Carte("c3", fausse_reference(3).frequence, 120.0))
+        calage = minimap.caler([minimap.signer(image)], cartes)
+        self.assertEqual(calage.carte.nom, "c3")
+        self.assertGreater(calage.score, minimap.SCORE_CALAGE)
+
+    def test_cartes_livrees(self):
+        """Toutes les cartes compétitives sont livrées, chacune dans les deux sens."""
+        cartes = minimap.charger_cartes(Path(minimap.__file__).parent / "cartes")
+        noms = {c.nom for c in cartes}
+        for nom in ("ascent", "bind", "breeze", "haven", "icebox", "lotus", "split", "sunset"):
+            self.assertIn(nom, noms)
+        self.assertEqual(len(cartes), 2 * len(noms))
+        for c in cartes:
+            self.assertGreater(c.largeur_m, 80)
+            self.assertLess(c.largeur_m, 200)
+
     def test_icone_toutes_tailles(self):
         image = np.full((120, 120, 3), GRIS, np.uint8)
         cv2.circle(image, (60, 50), 10, JAUNE, 2)

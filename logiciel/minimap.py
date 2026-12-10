@@ -24,6 +24,11 @@ RAYONS = (6, 7, 8, 9, 10, 11, 12)   # rayons possibles de l'anneau de l'icône (
 SCORE_ICONE = 0.30            # part minimale de l'anneau couverte de jaune
 SCORE_CALAGE = 0.70           # ressemblance minimale pour accepter un calage
 SCORE_VISIBLE = 0.55          # en dessous : la minimap n'est pas affichée (menu, carte M, alt-tab...)
+# Option Valorant « orientation selon le camp » : en défense, la minimap est retournée (demi-tour).
+# Chaque carte est donc essayée dans les deux sens ; les positions sont toujours rendues dans le
+# sens d'origine, pour que deux joueurs de camps différents parlent du même endroit.
+DEMI_TOURS = (0, 2)           # quarts de tour essayés (np.rot90)
+GROSSIER = 0.5                # 1re passe de calage sur des images réduites (13 cartes × 2 sens)
 
 
 # --- l'icône du joueur ------------------------------------------------------------------------
@@ -108,12 +113,23 @@ def trouver_icone_tous_rayons(image_bgr, centres_possibles=None):
 @dataclass
 class Carte:
     nom: str
-    frequence: np.ndarray      # 0..1 : à quel point chaque pixel est du sol
+    frequence: np.ndarray      # 0..1 : à quel point chaque pixel est du sol (tournée de `quarts`)
     largeur_m: float           # largeur de la référence en mètres
+    quarts: int = 0            # 0 : sens normal ; 2 : demi-tour (minimap vue côté défense)
 
     @property
     def metres_par_px(self) -> float:
         return self.largeur_m / self.frequence.shape[1]
+
+    def vers_origine(self, x: float, y: float) -> tuple[float, float]:
+        """Pixel de la référence tournée -> pixel de la référence dans son sens d'origine."""
+        if self.quarts % 4 == 2:
+            h, l = self.frequence.shape
+            return l - x, h - y
+        return x, y
+
+    def tournee(self, quarts: int) -> "Carte":
+        return Carte(self.nom, np.ascontiguousarray(np.rot90(self.frequence, quarts)), self.largeur_m, quarts)
 
 
 def charger_cartes(dossier: Path) -> list[Carte]:
@@ -125,7 +141,8 @@ def charger_cartes(dossier: Path) -> list[Carte]:
         if not fichier.exists():
             continue
         image = cv2.imdecode(np.fromfile(fichier, np.uint8), cv2.IMREAD_GRAYSCALE)
-        cartes.append(Carte(nom, image.astype(np.float32) / 255, float(info.get("largeur_m", 120))))
+        carte = Carte(nom, image.astype(np.float32) / 255, float(info.get("largeur_m", 120)))
+        cartes.extend(carte.tournee(q) for q in DEMI_TOURS)
     return cartes
 
 
@@ -159,7 +176,8 @@ class Calage:
 
     def en_metres(self, x: float, y: float) -> tuple[float, float]:
         q = self.vers_reference @ np.array([x, y, 1.0])
-        return float(q[0] * self.carte.metres_par_px), float(q[1] * self.carte.metres_par_px)
+        ox, oy = self.carte.vers_origine(float(q[0]), float(q[1]))
+        return float(ox * self.carte.metres_par_px), float(oy * self.carte.metres_par_px)
 
 
 def caler(signees: list[np.ndarray], cartes: list[Carte], echelles=None) -> Calage | None:
@@ -170,27 +188,44 @@ def caler(signees: list[np.ndarray], cartes: list[Carte], echelles=None) -> Cala
         return None
     moyenne = np.mean(signees, axis=0).astype(np.float32)
     h, l = moyenne.shape
+    petite = cv2.resize(moyenne, None, fx=GROSSIER, fy=GROSSIER, interpolation=cv2.INTER_AREA)
+
+    def essai(image, ref, liste, minimum=40):
+        hh, ll = image.shape
+        choix = (-9.0, None)
+        for s in liste:
+            rs = cv2.resize(ref, None, fx=float(s), fy=float(s), interpolation=cv2.INTER_AREA)
+            if rs.shape[0] >= hh or rs.shape[1] >= ll or min(rs.shape) < minimum:
+                continue
+            res = cv2.matchTemplate(image, rs, cv2.TM_CCORR) / float(np.abs(rs).sum())
+            _, sc, _, (x, y) = cv2.minMaxLoc(res)
+            if sc > choix[0]:
+                choix = (float(sc), (float(s), x, y))
+        return choix
+
+    refs = [np.clip(2 * c.frequence - 1, -1, 1).astype(np.float32) for c in cartes]
+    if echelles is None and len(cartes) > 2:
+        # 1re passe grossière (images réduites, pas de 0,02) : on ne garde que les 2 cartes les plus
+        # ressemblantes, puis on cherche finement autour de l'échelle trouvée
+        grossier = []
+        for i, ref in enumerate(refs):
+            sc, trouve = essai(petite, ref, np.arange(0.20, 0.95, 0.02) * GROSSIER, minimum=20)
+            if trouve is not None:
+                grossier.append((sc, i, trouve[0] / GROSSIER))
+        grossier.sort(reverse=True)
+        candidats = [(i, np.arange(s - 0.03, s + 0.0301, 0.01)) for _, i, s in grossier[:2]]
+    else:
+        liste = np.arange(0.20, 0.95, 0.01) if echelles is None else echelles
+        candidats = [(i, liste) for i in range(len(cartes))]
+
     meilleur = None
-    for carte in cartes:
-        ref = np.clip(2 * carte.frequence - 1, -1, 1).astype(np.float32)
-
-        def essai(liste):
-            choix = (-9.0, None)
-            for s in liste:
-                rs = cv2.resize(ref, None, fx=float(s), fy=float(s), interpolation=cv2.INTER_AREA)
-                if rs.shape[0] >= h or rs.shape[1] >= l or min(rs.shape) < 40:
-                    continue
-                res = cv2.matchTemplate(moyenne, rs, cv2.TM_CCORR) / float(np.abs(rs).sum())
-                _, sc, _, (x, y) = cv2.minMaxLoc(res)
-                if sc > choix[0]:
-                    choix = (float(sc), (float(s), x, y))
-            return choix
-
-        sc, trouve = essai(np.arange(0.20, 0.95, 0.01) if echelles is None else echelles)
+    for i, liste in candidats:
+        carte, ref = cartes[i], refs[i]
+        sc, trouve = essai(moyenne, ref, liste)
         if trouve is None:
             continue
         s = trouve[0]
-        sc, (s, x, y) = essai(np.arange(s - 0.01, s + 0.0101, 0.001))
+        sc, (s, x, y) = essai(moyenne, ref, np.arange(s - 0.01, s + 0.0101, 0.001))
         if meilleur is None or sc > meilleur[0]:
             vers_ref = np.array([[1 / s, 0, -x / s], [0, 1 / s, -y / s]], np.float64)
             meilleur = (sc, carte, s, vers_ref)
