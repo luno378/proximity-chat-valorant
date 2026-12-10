@@ -1133,6 +1133,7 @@ input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
   list-style: none;
 }
 .nav__liens a {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1181,7 +1182,7 @@ input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
 .nav__panneau a:not(.btn):hover { background: var(--verre-fort); }
 .nav__panneau .btn { margin-top: 6px; }
 
-@media (max-width: 980px) {
+@media (max-width: 1140px) {
   .nav__liens { display: none; }
   .nav__mobile { display: block; }
 }
