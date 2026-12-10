@@ -59,7 +59,7 @@ async function serveursIce(env) {
 export default {
   async fetch(requete, env) {
     const url = new URL(requete.url);
-    if (url.pathname === "/telecharger") return Response.redirect(LIEN_INSTALLATEUR, 302);
+    if (url.pathname === "/telecharger" || url.pathname === "/telecharger/") return Response.redirect(LIEN_INSTALLATEUR, 302);
 
     if (url.pathname === "/api/salons" && requete.method === "POST") {
       for (let essai = 0; essai < 5; essai++) {

@@ -134,3 +134,22 @@ test("salon inconnu, liaison fausse : refus expliqué", {skip: !(await serveurPr
   const sans = client(`/api/salons/${cree.code}/ws?pseudo=%20%3C%3E`);
   assert.match((await sans.attendre((m) => m.type === "erreur")).message, /pseudo/);
 });
+
+// Un clic dans un navigateur envoie « Sec-Fetch-Mode: navigate » : la page 404 des fichiers du site
+// ne doit pas passer avant le serveur (le bouton Télécharger renvoyait une erreur 404).
+// Attention : `wrangler dev` ne reproduit pas ce comportement de Cloudflare ; pour vérifier le vrai site :
+//   $env:SERVEUR = "https://proximity-chat-valorant.luno378.workers.dev"
+//   node --test --test-name-pattern="Télécharger" "serveur/tests/*.test.mjs"
+test("lien Télécharger cliqué dans un navigateur", {skip: !(await serveurPresent()) && "serveur local absent"}, async () => {
+  const navigateur = {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", Accept: "text/html"};
+  for (const chemin of ["/telecharger", "/telecharger/"]) {
+    const r = await fetch(BASE + chemin, {headers: navigateur, redirect: "manual"});
+    assert.equal(r.status, 302, chemin);
+    assert.match(r.headers.get("location"), /releases\/latest\/download\/ProximityChat-Setup\.exe$/);
+  }
+  const api = await fetch(BASE + "/api/salons/AAAAAA", {headers: navigateur});
+  assert.equal(api.status, 200);
+  assert.equal((await api.json()).existe, false);
+  const page = await fetch(BASE + "/page-qui-n-existe-pas", {headers: navigateur});
+  assert.equal(page.status, 404);
+});
