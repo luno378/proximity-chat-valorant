@@ -49,7 +49,8 @@
       <section class="etape" data-etape="1" aria-labelledby="titre-etape-1">
         <div class="etape__contenu etape__contenu--deux">
           <div>
-            <h1 id="titre-etape-1">Bienvenue sur Proximity Chat</h1>
+            <p class="surtitre">Premier lancement</p>
+            <h1 id="titre-etape-1">Bienvenue sur <span class="texte-degrade">Proximity Chat</span></h1>
             <p class="chapeau">Ce petit logiciel lit ta minimap à l'écran pour savoir où tu es dans la partie. Tes amis t'entendent alors plus ou moins fort selon la distance.</p>
             <ul class="rassurance">
               <li><strong>Il ne touche jamais au jeu.</strong> Il fait seulement des captures du coin de la minimap.</li>
@@ -57,12 +58,12 @@
               <li><strong>Gratuit et open source.</strong> Tout le code est public sur GitHub.</li>
             </ul>
           </div>
-          <div class="exemple" aria-hidden="true">
+          <div class="exemple carte carte--brillante" aria-hidden="true">
             <p class="exemple__titre">Exemple en partie</p>
             <ul class="exemple__liste">
-              <li><span class="exemple__nom">Kaï</span><span class="exemple__distance">2 m</span><span class="exemple__jauge"><span class="exemple__niveau exemple__niveau--fort"></span></span></li>
-              <li><span class="exemple__nom">Mila</span><span class="exemple__distance">11 m</span><span class="exemple__jauge"><span class="exemple__niveau exemple__niveau--moyen"></span></span></li>
-              <li><span class="exemple__nom">Tom</span><span class="exemple__distance">28 m</span><span class="exemple__jauge"><span class="exemple__niveau exemple__niveau--faible"></span></span></li>
+              <li data-initiale="K" style="--teinte: 262"><span class="exemple__nom">Kaï</span><span class="exemple__distance">2 m</span><span class="exemple__jauge"><span class="exemple__niveau exemple__niveau--fort"></span></span></li>
+              <li data-initiale="M" style="--teinte: 190"><span class="exemple__nom">Mila</span><span class="exemple__distance">11 m</span><span class="exemple__jauge"><span class="exemple__niveau exemple__niveau--moyen"></span></span></li>
+              <li data-initiale="T" style="--teinte: 330"><span class="exemple__nom">Tom</span><span class="exemple__distance">28 m</span><span class="exemple__jauge"><span class="exemple__niveau exemple__niveau--faible"></span></span></li>
             </ul>
             <p class="exemple__legende">Plus un joueur est loin de toi, moins tu l'entends.</p>
           </div>
@@ -81,6 +82,7 @@
       <section class="etape cache" data-etape="2" aria-labelledby="titre-etape-2">
         <div class="etape__contenu etape__contenu--deux">
           <div>
+            <p class="surtitre">Réglage unique</p>
             <h2 id="titre-etape-2">Règle ta minimap dans VALORANT</h2>
             <p class="chemin-reglage" aria-label="Chemin : Paramètres, puis Général, puis Minimap"><span>Paramètres</span><i aria-hidden="true">›</i><span>Général</span><i aria-hidden="true">›</i><span>Minimap</span></p>
             <ol class="reglages-liste">
@@ -102,37 +104,37 @@
           <figure class="maquette-minimap">
             <svg viewBox="0 0 340 210" role="img" aria-label="Exemple : en haut à gauche de l'écran, la minimap montre toute la carte, avec ton point au milieu.">
               <!-- écran (abstrait) -->
-              <rect width="340" height="210" fill="#0c0d0f"/>
+              <rect width="340" height="210" fill="#090c18"/>
               <!-- minimap -->
-              <rect x="16" y="16" width="168" height="168" rx="6" fill="#16171b" stroke="#3a3b42" stroke-width="1.5"/>
-              <path d="M40 44H90V30H140V56H166V110H152V150H108V170H58V140H32V96H44Z" fill="#23242a" stroke="#6b6a66" stroke-width="1.5" stroke-linejoin="round"/>
-              <g fill="#2f3037">
+              <rect x="16" y="16" width="168" height="168" rx="6" fill="#0f1326" stroke="#2a3155" stroke-width="1.5"/>
+              <path d="M40 44H90V30H140V56H166V110H152V150H108V170H58V140H32V96H44Z" fill="#161b33" stroke="#5a7cff" stroke-width="1.5" stroke-linejoin="round"/>
+              <g fill="#232a4d">
                 <rect x="66" y="62" width="22" height="16" rx="2"/>
                 <rect x="122" y="76" width="14" height="30" rx="2"/>
                 <rect x="78" y="124" width="30" height="12" rx="2"/>
                 <rect x="48" y="98" width="14" height="18" rx="2"/>
               </g>
-              <path d="M100 100 112 72A30 30 0 0 1 128 88Z" fill="#f2b84b" fill-opacity="0.28"/>
-              <circle cx="100" cy="100" r="5.5" fill="#f2b84b" stroke="#ecebe6" stroke-width="2"/>
+              <path d="M100 100 112 72A30 30 0 0 1 128 88Z" fill="#ffb84d" fill-opacity="0.3"/>
+              <circle cx="100" cy="100" r="5.5" fill="#ffb84d" stroke="#f3f4fb" stroke-width="2"/>
               <!-- nord fixe -->
-              <circle cx="168" cy="32" r="9" fill="none" stroke="#ecebe6" stroke-width="1.2"/>
-              <text x="168" y="36" text-anchor="middle" font-size="10" font-weight="700" fill="#ecebe6">N</text>
+              <circle cx="168" cy="32" r="9" fill="none" stroke="#f3f4fb" stroke-width="1.2"/>
+              <text x="168" y="36" text-anchor="middle" font-size="10" font-weight="700" fill="#f3f4fb">N</text>
               <!-- légendes -->
-              <g stroke="#55565c" stroke-width="1" stroke-dasharray="3 3" fill="none">
+              <g stroke="#4a5280" stroke-width="1" stroke-dasharray="3 3" fill="none">
                 <path d="M178 32H204"/>
                 <path d="M167 104H204"/>
                 <path d="M106 104 130 176H204"/>
               </g>
-              <g font-size="12" font-weight="600" fill="#ecebe6">
-                <circle cx="210" cy="32" r="3" fill="#ecebe6" stroke="none"/>
+              <g font-size="12" font-weight="600" fill="#f3f4fb">
+                <circle cx="210" cy="32" r="3" fill="#f3f4fb" stroke="none"/>
                 <text x="218" y="36">Nord toujours</text>
-                <text x="218" y="51" fill="#8b8a86" font-weight="400">en haut</text>
-                <circle cx="210" cy="104" r="3" fill="#8b8a86" stroke="none"/>
+                <text x="218" y="51" fill="#8f97ba" font-weight="400">en haut</text>
+                <circle cx="210" cy="104" r="3" fill="#8f97ba" stroke="none"/>
                 <text x="218" y="108">Toute la carte</text>
-                <text x="218" y="123" fill="#8b8a86" font-weight="400">est visible</text>
-                <circle cx="210" cy="176" r="3" fill="#f2b84b" stroke="none"/>
+                <text x="218" y="123" fill="#8f97ba" font-weight="400">est visible</text>
+                <circle cx="210" cy="176" r="3" fill="#ffb84d" stroke="none"/>
                 <text x="218" y="180">C'est ton point</text>
-                <text x="218" y="195" fill="#8b8a86" font-weight="400">qui bouge</text>
+                <text x="218" y="195" fill="#8f97ba" font-weight="400">qui bouge</text>
               </g>
             </svg>
             <figcaption>Exemple de minimap bien réglée (coin haut gauche de l'écran)</figcaption>
@@ -163,7 +165,8 @@
               <img id="apercu-minimap" alt="Aperçu de ta minimap capturée" width="220" height="220">
             </div>
             <div class="verification__etat">
-              <h2 id="titre-etape-3">Vérification</h2>
+              <p class="surtitre">Test</p>
+              <h2 id="titre-etape-3">Vérifie que ta minimap est lue</h2>
               <p class="texte-pale">Lance une partie personnalisée, laisse le jeu visible à l'écran, puis clique sur «&nbsp;Vérifier&nbsp;».</p>
               <p id="etat-minimap" class="badge badge-grand badge--neutre">Pas encore vérifié</p>
               <p id="message-minimap">Le logiciel va chercher ta minimap dans le coin de l'écran.</p>
@@ -171,7 +174,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
                 Carte détectée&nbsp;: <span id="map-detectee">—</span>
               </p>
-              <button id="btn-verifier" type="button" class="btn btn--secondaire">
+              <button id="btn-verifier" type="button" class="btn btn--primaire">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg>
                 Vérifier ma minimap
               </button>
@@ -194,17 +197,22 @@
       <!-- Étape 4 : Liaison au salon -->
       <section class="etape cache" data-etape="4" aria-labelledby="titre-etape-4">
         <div class="etape__contenu">
+          <p class="surtitre">Dernière étape</p>
           <h2 id="titre-etape-4">Relie-toi à ton salon</h2>
           <div class="liaison">
-            <div>
+            <div class="liaison__auto">
               <ol class="liste-numerotee">
-                <li>Ouvre le site <strong>Proximity Chat</strong> dans ton navigateur.</li>
+                <li>Ouvre le site <strong>proximitychat.fr</strong> avec le bouton ci-dessous.</li>
                 <li>Crée un salon, ou rejoins celui de tes amis.</li>
                 <li>C'est tout&nbsp;: le logiciel se relie <strong>tout seul</strong>.</li>
               </ol>
+              <a class="btn btn--primaire btn--grand" href="https://proximitychat.fr/salon" target="_blank" rel="noopener">
+                Ouvrir le site
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+              </a>
               <div class="attente"><span class="attente__voyant" aria-hidden="true"></span>Le logiciel attend ton salon…</div>
             </div>
-            <div class="panneau liaison__manuel">
+            <div class="carte panneau liaison__manuel">
               <h3>Ça ne se relie pas tout seul&nbsp;?</h3>
               <p>Tape le code de liaison affiché sur le site, dans la carte «&nbsp;Mon logiciel&nbsp;».</p>
               <div class="liaison__saisie">
@@ -234,14 +242,28 @@
     <section id="ecran-principal" class="principal cache" aria-labelledby="titre-principal">
       <h1 id="titre-principal" class="visuellement-cache">État du logiciel</h1>
 
-      <div class="principal__statut">
-        <p id="statut-principal" class="badge badge-grand badge--neutre">Démarrage…</p>
-        <p id="statut-texte" class="principal__texte">Le logiciel se prépare.</p>
+      <div class="carte carte--brillante statut-carte">
+        <div class="radar-statut" aria-hidden="true"></div>
+        <div class="statut-carte__texte">
+          <p id="statut-principal" class="badge badge-grand badge--neutre">Démarrage…</p>
+          <p id="statut-texte" class="principal__texte">Le logiciel se prépare.</p>
+          <a id="btn-ouvrir-site" class="btn btn--primaire cache" href="https://proximitychat.fr/salon" target="_blank" rel="noopener">
+            Rejoindre un salon sur le site
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+          </a>
+        </div>
       </div>
+
+      <!-- Les 3 conditions pour que les autres t'entendent : app.js met data-etat="ok|attente|erreur|neutre" -->
+      <ol class="controle" aria-label="Ce qu'il faut pour être entendu">
+        <li id="controle-jeu"><span class="controle__icone" aria-hidden="true"></span><div><strong>Valorant</strong><span id="controle-jeu-texte">—</span></div></li>
+        <li id="controle-minimap"><span class="controle__icone" aria-hidden="true"></span><div><strong>Minimap</strong><span id="controle-minimap-texte">—</span></div></li>
+        <li id="controle-salon"><span class="controle__icone" aria-hidden="true"></span><div><strong>Salon</strong><span id="controle-salon-texte">—</span></div></li>
+      </ol>
 
       <dl class="infos">
         <div class="infos__ligne">
-          <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>Salon</dt>
+          <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>Code du salon</dt>
           <dd id="salon-actuel">—</dd>
         </div>
         <div class="infos__ligne">
@@ -272,6 +294,6 @@
   </main>
 
   <script src="app.js"></script>
-  <script src="message-luno.js" defer></script>
+  <script src="message-luno.js" data-duree="5" defer></script>
 </body>
 </html>

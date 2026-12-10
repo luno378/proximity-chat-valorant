@@ -14,7 +14,7 @@ Notes courtes pour brancher le JS sur le design. Aucune ressource externe : poli
 | `public/img/logo.svg`, `public/favicon.svg` | Logo : un P ambre en forme de bulle de discussion (copie de favicon.svg dans logiciel/ui, dessin repris par installateur/icone.py) |
 | `../logiciel/ui/index.html` + `style.css` | Fenêtre du logiciel (charge `app.js`) |
 
-`logiciel/ui/style.css` reprend les sections 1 à 4 et les animations de `style.css`, puis ajoute la mise en page de la fenêtre. Si tu changes une couleur ou un composant, change-le dans les deux.
+`logiciel/ui/style.css` reprend les sections 1 à 4, les animations et le petit message de `style.css` (avec `li.actif` / `li.fait` et `.badge-grand`), puis ajoute la mise en page de la fenêtre. Si tu changes une couleur ou un composant, change-le dans les deux. Le petit message dure 3 s sur le site et 5 s dans le logiciel (`data-duree="5"` sur sa balise script).
 
 ## Palette
 
@@ -77,9 +77,10 @@ Typographie : `ui-sans-serif, "Segoe UI Variable", "Segoe UI", Inter, system-ui�
 
 ### Logiciel (`logiciel/ui/index.html`)
 - Étapes : `section.etape[data-etape="1…4"]`, une seule sans `.cache`. Chaque étape a `.btn-precedent` et `.btn-suivant`. À l'étape 1, `.btn-precedent` a l'attribut `hidden` ; à l'étape 4, `.btn-suivant` affiche « Terminer ».
-- `#indicateur-etapes > li` : `.est-actif` (avec `aria-current="step"`) sur l'étape en cours, `.est-fait` sur les étapes passées (une coche remplace le numéro).
-- `#etat-minimap`, `#statut-principal` : badges, change la variante. La couleur des anneaux de l'écran principal suit le badge de `#statut-principal` toute seule (`:has()`).
-- `#btn-pause[aria-pressed="true"]` met aussi en pause l'animation des anneaux.
+- `#indicateur-etapes > li` : `.actif` (avec `aria-current="step"`) sur l'étape en cours, `.fait` sur les étapes passées (une coche remplace le numéro).
+- `#etat-minimap`, `#statut-principal` : badges, change la variante. La couleur du radar de l'écran principal suit le badge de `#statut-principal` toute seule (`:has()`).
+- `#controle-jeu`, `#controle-minimap`, `#controle-salon` : `data-etat="ok|attente|erreur|neutre"` + texte dans `#…-texte`. `#btn-ouvrir-site` : visible tant qu'aucun salon n'est relié.
+- `#btn-pause[aria-pressed="true"]` met aussi en pause le balayage du radar.
 - `#apercu-minimap` : reste invisible tant qu'il n'a pas de `src` (le fond de remplacement s'affiche).
 - `#assistant` / `#ecran-principal` : bascule `.cache`. Les champs `dd` vides de l'écran principal affichent « — ».
 

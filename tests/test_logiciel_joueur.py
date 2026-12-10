@@ -275,6 +275,12 @@ class TestFenetreLocale(unittest.TestCase):
             self.assertIn('src="/js/message-luno.js"', html, page)
         for css in (racine / "site/public/css/style.css", racine / "logiciel/ui/style.css"):
             self.assertIn(".mot-luno__boite", css.read_text(encoding="utf-8"), css)
+            self.assertIn("var(--duree-message, 3s)", css.read_text(encoding="utf-8"), css)
+        # 5 secondes dans le logiciel, 3 (par défaut) sur le site
+        self.assertIn('src="message-luno.js" data-duree="5"', self.requete("/")[2].decode("utf-8"))
+        self.assertIn("|| 3;", site.read_text(encoding="utf-8"))
+        for page in ("index", "salon", "verifier", "transparence"):
+            self.assertNotIn("data-duree", (racine / f"site/public/{page}.html").read_text(encoding="utf-8"), page)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,11 @@ function badge(el, classe, texte) {
   el.textContent = texte;
 }
 const texte = (id, t) => { if ($(id)) $(id).textContent = t; };
+function controle(id, etatControle, t) {
+  if (!$(id)) return;
+  $(id).dataset.etat = etatControle;
+  texte(id + "-texte", t);
+}
 
 // --- assistant -------------------------------------------------------------------------------
 let etape = 1, etat = null, finEnCours = false;
@@ -128,7 +133,7 @@ function afficher(e) {
   texte("statut-texte", explication);
   const salon = li.etat === "relie" ? `${li.salon} · ${li.joueurs} joueur${li.joueurs > 1 ? "s" : ""}${li.navigateur ? "" : " · ouvre aussi le site !"}`
     : li.etat === "connexion" ? "Connexion…" : li.etat === "coupe" ? li.message
-    : li.etat === "refuse" ? li.message : "Aucun : ouvre le site, rejoins un salon";
+    : li.etat === "refuse" ? li.message : "Aucun";
   texte("salon-actuel", salon);
   texte("pseudo-actuel", li.pseudo || "—");
   texte("map-actuelle", e.carte ? e.carte.charAt(0).toUpperCase() + e.carte.slice(1) : "Pas encore reconnue");
@@ -138,6 +143,15 @@ function afficher(e) {
     $("btn-pause").setAttribute("aria-pressed", String(e.pause));
   }
   $("btn-delier")?.classList.toggle("cache", !li.liaison);
+
+  // Les 3 conditions pour être entendu, et le bouton vers le site tant qu'on n'a pas de salon
+  const relieSalon = li.etat === "relie";
+  controle("controle-jeu", e.capture ? "erreur" : "ok", e.capture ? "Pas détecté : lance le jeu" : "Détecté");
+  controle("controle-minimap", e.capture ? "neutre" : pos.etat === "ok" ? "ok" : "attente",
+           e.capture ? "En attente du jeu" : pos.etat === "ok" ? "Position lue" : titre);
+  controle("controle-salon", relieSalon ? "ok" : li.etat === "connexion" ? "attente" : li.etat === "refuse" || li.etat === "coupe" ? "erreur" : "neutre",
+           relieSalon ? `${li.salon} · ${li.joueurs} joueur${li.joueurs > 1 ? "s" : ""}` : li.etat === "connexion" ? "Connexion…" : "Pas encore relié");
+  $("btn-ouvrir-site")?.classList.toggle("cache", relieSalon || li.etat === "connexion");
   texte("version", e.version);
   afficherMaj(e.maj);
 

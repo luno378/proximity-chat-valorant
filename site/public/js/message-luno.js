@@ -1,13 +1,15 @@
 // Petit message affiché à l'ouverture du site ou du logiciel (une fois par onglet / par lancement) :
-// on peut continuer après 3 secondes.
+// on peut continuer après 3 secondes (ou la durée donnée par data-duree sur la balise script : 5 dans le logiciel).
 // Même fichier pour le site (site/public/js/message-luno.js) et le logiciel (logiciel/ui/message-luno.js) :
 // un test vérifie que les deux copies restent identiques. Le style est dans les deux style.css (« .mot-luno »).
 (() => {
-  const CLE = "proximity-chat-message-vu", DUREE = 3, PSEUDO = "@luno_378";
+  const CLE = "proximity-chat-message-vu", PSEUDO = "@luno_378";
+  const DUREE = Math.round(Number(document.currentScript && document.currentScript.dataset.duree)) || 3;
   try { if (sessionStorage.getItem(CLE)) return; } catch (e) { /* stockage bloqué : on affiche quand même */ }
 
   const voile = document.createElement("div");
   voile.className = "mot-luno";
+  voile.style.setProperty("--duree-message", DUREE + "s");   // durée de la barre qui se remplit
   voile.innerHTML = `
     <div class="mot-luno__boite" role="dialog" aria-modal="true" aria-labelledby="mot-luno-titre" aria-describedby="mot-luno-texte">
       <p class="mot-luno__surtitre">Petit message</p>

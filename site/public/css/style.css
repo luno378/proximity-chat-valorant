@@ -2825,7 +2825,7 @@ input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
   transform: scaleX(0);
   transform-origin: left center;
 }
-.mot-luno--decompte .mot-luno__barre { animation: mot-luno-barre 3s linear forwards; }
+.mot-luno--decompte .mot-luno__barre { animation: mot-luno-barre var(--duree-message, 3s) linear forwards; }
 @keyframes mot-luno-entree { from { opacity: 0; } }
 @keyframes mot-luno-sortie { to { opacity: 0; } }
 @keyframes mot-luno-boite { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
