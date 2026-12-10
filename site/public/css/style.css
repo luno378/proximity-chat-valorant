@@ -1919,6 +1919,7 @@ input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
   color: #1a1206;
   box-shadow: 0 0 0 4px rgba(5, 6, 12, 0.9), 0 0 0 6px rgba(255, 184, 77, 0.5), 0 12px 30px -10px rgba(255, 143, 94, 0.7);
 }
+img.createur__avatar { object-fit: cover; background: #fff; }
 .createur__pseudo { margin: 4px 0 0; font-family: var(--police-mono); font-weight: 700; color: var(--ambre); }
 .createur__reseaux { display: grid; gap: 10px; }
 .createur__reseau {
