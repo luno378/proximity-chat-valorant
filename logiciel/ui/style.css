@@ -1700,6 +1700,26 @@ button.lien-discord { font: inherit; font-size: 0.82rem; font-weight: 650; curso
 }
 .mot-luno__pseudo:hover { background: var(--verre-survol); border-color: var(--cyan); }
 .mot-luno__pseudo:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.mot-luno__suivre { margin: -8px 0 10px; font-size: 0.9rem; font-weight: 650; color: var(--texte); }
+.mot-luno__reseaux { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.mot-luno__reseaux a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 99, 255, 0.45);
+  background: rgba(139, 99, 255, 0.12);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.mot-luno__reseaux a:hover { background: rgba(139, 99, 255, 0.28); border-color: #b8a2ff; transform: translateY(-1px); }
+.mot-luno__reseaux a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.mot-luno__reseaux svg { width: 17px; height: 17px; flex: none; }
 .mot-luno__barre {
   position: absolute;
   left: 0;

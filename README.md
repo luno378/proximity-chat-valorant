@@ -1,6 +1,6 @@
 # Proximity Chat pour VALORANT
 
-Chat vocal de proximité pour les parties personnalisées (Loup-Garou, cache-cache…) : plus vous
+Chat vocal de proximité pour jouer entre potes (Loup-Garou, cache-cache…) : plus vous
 êtes proches sur la carte, plus vous vous entendez fort.
 
 **Site :** https://proximitychat.fr

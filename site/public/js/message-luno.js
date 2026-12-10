@@ -4,6 +4,12 @@
 // un test vérifie que les deux copies restent identiques. Le style est dans les deux style.css (« .mot-luno »).
 (() => {
   const CLE = "proximity-chat-message-vu", PSEUDO = "@luno_378";
+  // Mes réseaux (cliquables tout de suite, même pendant le décompte)
+  const RESEAUX = [
+    ["TikTok", "https://www.tiktok.com/@luno_378", '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.4 2.8 2.2 4.6 5 5"/>'],
+    ["Twitch", "https://www.twitch.tv/luno_378", '<path d="M5 3 3.5 6.5V19h4v2.5h2.5L12.5 19H16l4.5-4.5V3z"/><path d="M11 8v4M15.5 8v4"/>'],
+    ["Instagram", "https://www.instagram.com/luno_378/", '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor"/>'],
+  ];
   const DUREE = Math.round(Number(document.currentScript && document.currentScript.dataset.duree)) || 3;
   try { if (sessionStorage.getItem(CLE)) return; } catch (e) { /* stockage bloqué : on affiche quand même */ }
 
@@ -17,6 +23,10 @@
       <p class="mot-luno__texte" id="mot-luno-texte">N'hésite pas à tag
         <button type="button" class="mot-luno__pseudo" title="Copier le pseudo">${PSEUDO}</button>
         si tu en fais du contenu&nbsp;: ça m'aiderait énormément à continuer à sortir ce genre de projet&nbsp;:)</p>
+      <p class="mot-luno__suivre">Proximity Chat est gratuit&nbsp;: le meilleur moyen de me soutenir, c'est de me suivre&nbsp;!</p>
+      <div class="mot-luno__reseaux">${RESEAUX.map(([nom, lien, icone]) => `
+        <a href="${lien}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icone}</svg>${nom}</a>`).join("")}
+      </div>
       <button type="button" class="btn btn--primaire btn--bloc mot-luno__continuer" disabled>Continuer dans ${DUREE}</button>
       <span class="mot-luno__barre" aria-hidden="true"></span>
     </div>`;
