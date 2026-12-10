@@ -3,7 +3,7 @@
 Chat vocal de proximité pour les parties personnalisées (Loup-Garou, cache-cache…) : plus vous
 êtes proches sur la carte, plus vous vous entendez fort.
 
-**Site :** https://proximity-chat-valorant.luno378.workers.dev
+**Site :** https://proximitychat.fr
 
 ## Comment ça marche
 
@@ -28,7 +28,7 @@ Réglages de la minimap dans VALORANT (Paramètres → Général → Minimap) :
   simule ni clavier ni souris.
 - Chaque version de l'installateur est analysée par **Microsoft Defender** et **VirusTotal**
   (plus de 70 antivirus). Les résultats et l'empreinte SHA-256 sont sur la page
-  [Sécurité](https://proximity-chat-valorant.luno378.workers.dev/verifier), où tu peux aussi
+  [Sécurité](https://proximitychat.fr/verifier), où tu peux aussi
   vérifier ton fichier téléchargé directement dans ton navigateur.
 - **Riot Games n'a pas validé officiellement ce logiciel** : tu l'utilises sous ta responsabilité.
   Projet de fans, non affilié à Riot Games. VALORANT est une marque de Riot Games, Inc.

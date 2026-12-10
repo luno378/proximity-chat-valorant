@@ -32,9 +32,11 @@ from logiciel.maj import MiseAJour
 from logiciel.position import MoteurIcone, Resultat
 
 PORT = 47811
-SERVEUR_DEFAUT = "https://proximity-chat-valorant.luno378.workers.dev"
+SERVEUR_DEFAUT = "https://proximitychat.fr"
+ANCIENNE_ADRESSE = "https://proximity-chat-valorant.luno378.workers.dev"   # toujours active (liens déjà partagés)
 # Sites autorisés à relier ce logiciel à un salon (bouton « relier » / liaison automatique)
-ORIGINES_SITE = {SERVEUR_DEFAUT, "http://127.0.0.1:8787", "http://localhost:8787"}
+ORIGINES_SITE = {SERVEUR_DEFAUT, "https://www.proximitychat.fr", ANCIENNE_ADRESSE,
+                 "http://127.0.0.1:8787", "http://localhost:8787"}
 HOTES_LOCAUX = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 CADENCE = 0.25   # s entre deux captures
 

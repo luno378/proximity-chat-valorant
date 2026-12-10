@@ -1,7 +1,7 @@
 ﻿; Installateur de Proximity Chat (Inno Setup 6). Lancer installateur/construire.ps1 plutôt que directement.
 ; Installation pour l'utilisateur seul (dans son dossier) : pas besoin d'être administrateur.
 
-#define Version "1.0.4"
+#define Version "1.0.5"
 
 [Setup]
 AppId={{8C2F6E8B-5D3A-4F7E-9B1C-2A7D4E6F8A10}

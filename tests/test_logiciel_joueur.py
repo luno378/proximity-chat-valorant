@@ -181,6 +181,17 @@ class TestFenetreLocale(unittest.TestCase):
         self.assertEqual(statut, 204)
         self.assertEqual(entetes.get("Access-Control-Allow-Private-Network"), "true")
 
+    def test_nouvelle_et_ancienne_adresse_du_site(self):
+        self.assertEqual(appli.SERVEUR_DEFAUT, "https://proximitychat.fr")
+        for origine, code in (("https://proximitychat.fr", "AAAAAA1111"), ("https://www.proximitychat.fr", "BBBBBB2222"),
+                              ("https://proximity-chat-valorant.luno378.workers.dev", "CCCCCC3333")):
+            self.app.liaison.change_a -= 60
+            statut, entetes, _ = self.requete("/lier", {"liaison": code}, {"Origin": origine})
+            self.assertEqual(statut, 200, origine)
+            self.assertEqual(entetes.get("Access-Control-Allow-Origin"), origine)
+            self.assertEqual(self.app.config["serveur"], origine)
+        self.assertEqual(self.requete("/lier", {"liaison": "DDDDDD4444"}, {"Origin": "https://proximitychat.fr.mechant.example"})[0], 403)
+
     def test_autre_onglet_ne_vole_pas_le_logiciel(self):
         site = {"Origin": "http://127.0.0.1:8787"}
         li = self.app.liaison
