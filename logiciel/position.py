@@ -6,6 +6,10 @@
   "cherche"  pas encore de position (carte pas encore reconnue, ou après « loin »)
   "ok"       position fiable (son icône trouvée sur la minimap)
   "douteux"  minimap vue mais icône pas trouvée, ou saut à confirmer : on garde l'ancienne position
+
+Joueurs collés : l'icône d'un coéquipier est dessinée par-dessus la nôtre et cache notre anneau
+jaune. Si notre anneau disparaît là où se trouve une icône de coéquipier (cyan), on est dessous :
+on suit cette icône (même endroit, à un mètre près) au lieu de se croire perdu.
   "fige"     minimap plus visible (menu, carte M, alt-tab) : ancienne position gardée FIGE secondes
   "loin"     rien de fiable depuis trop longtemps : le joueur est mis « loin de tout »
 """
@@ -14,6 +18,7 @@ import threading
 from collections import deque
 from dataclasses import dataclass, field
 
+import cv2
 import numpy as np
 
 from logiciel import minimap
@@ -25,6 +30,8 @@ FIGE = 3.0                   # s : position gardée quand la minimap disparaît
 CAPTURES_CALAGE = 6          # captures moyennées pour caler la carte
 RECALER_APRES = 6.0          # s de minimap « pas à sa place » avant de recaler (autre carte...)
 RAYON_VERROUILLE_APRES = 4   # détections au même rayon avant de ne plus chercher que celui-là
+SCORE_COEQUIPIER = 0.30      # anneau cyan d'un coéquipier (voir masque_cyan)
+COLLE = 1.5                  # × rayon de l'icône : un coéquipier plus près que ça nous cache
 
 
 @dataclass
@@ -48,6 +55,7 @@ class MoteurIcone:
     candidat: tuple | None = None        # (x, y, n) saut en attente
     rayon: float | None = None
     rayons_vus: list = field(default_factory=list)
+    ecran: tuple | None = None           # (x, y, rayon) de notre icône à la dernière position fiable
     recentes: deque = field(default_factory=lambda: deque(maxlen=CAPTURES_CALAGE))
     pas_a_sa_place_depuis: float | None = None
     _verrou: threading.Lock = field(default_factory=threading.Lock)
@@ -105,6 +113,9 @@ class MoteurIcone:
             x, y, score, second = minimap.trouver_icone(coin, self.rayon, sol)
             rayon = self.rayon
         if score < minimap.SCORE_ICONE:
+            sous = self._sous_un_coequipier(coin, t, vis)
+            if sous is not None:
+                return sous
             return self._sans_position(t, "douteux", "icône introuvable (mort ? caché ?)", vis, score)
         if self.rayon is None:
             self.rayons_vus.append(rayon)
@@ -126,8 +137,30 @@ class MoteurIcone:
                     r = self._sans_position(t, "douteux", "saut à confirmer", vis, score, garder_candidat=True)
                     r.icone_ecran = icone
                     return r
-        self.position, self.t_ok, self.candidat = (mx, my), t, None
+        self.position, self.t_ok, self.candidat, self.ecran = (mx, my), t, None, icone
         return Resultat("ok", mx, my, self.calage.carte.nom, "", score, vis, icone)
+
+    def _sous_un_coequipier(self, coin, t, vis):
+        """Notre anneau a disparu : un coéquipier se tient-il sur nous ? On cherche une icône cyan
+        tout près de notre dernière place à l'écran (plus loin si on a eu le temps de bouger
+        ensemble), et on prend sa place comme la nôtre."""
+        if self.position is None or self.ecran is None or t - self.t_ok > FIGE:
+            return None
+        ex, ey, rayon = self.ecran
+        px_par_m = 1.0 / (self.calage.carte.metres_par_px / self.calage.echelle)
+        portee = COLLE * rayon + VITESSE_MAX * (t - self.t_ok) * px_par_m
+        h, l = coin.shape[:2]
+        pres = np.zeros((h, l), np.uint8)
+        cv2.circle(pres, (int(round(ex)), int(round(ey))), int(round(portee)), 1, -1)
+        if self.calage.sol_ecran is not None and self.calage.sol_ecran.shape == pres.shape:
+            pres &= self.calage.sol_ecran
+        x, y, score, _ = minimap.trouver_icone(coin, rayon, pres, minimap.masque_cyan(coin))
+        if score < SCORE_COEQUIPIER:
+            return None
+        mx, my = self.calage.en_metres(x, y)
+        self.position, self.t_ok, self.candidat, self.ecran = (mx, my), t, None, (x, y, rayon)
+        return Resultat("ok", mx, my, self.calage.carte.nom, "sous l'icône d'un coéquipier", score,
+                        vis, (x, y, rayon))
 
     def _sans_position(self, t, etat, message, vis, score=0.0, garder_candidat=False):
         if not garder_candidat:

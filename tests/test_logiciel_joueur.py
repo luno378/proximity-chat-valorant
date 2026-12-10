@@ -18,6 +18,7 @@ from logiciel.position import CONFIRMER_SAUT, FIGE, MoteurIcone
 
 GRIS = (128, 128, 128)
 JAUNE = tuple(int(c) for c in cv2.cvtColor(np.uint8([[[30, 91, 225]]]), cv2.COLOR_HSV2BGR)[0, 0])
+CYAN = tuple(int(c) for c in cv2.cvtColor(np.uint8([[[83, 155, 222]]]), cv2.COLOR_HSV2BGR)[0, 0])   # coéquipier, mesuré
 
 
 def fausse_reference(graine=4, taille=(300, 280)):
@@ -114,6 +115,46 @@ class TestMoteurIcone(unittest.TestCase):
         etats = [self.moteur.traiter(self.image(loin_n), 1.0 + 0.25 * k).etat for k in range(CONFIRMER_SAUT)]
         self.assertEqual(etats[0], "douteux")
         self.assertEqual(etats[-1], "ok")
+
+    def coequipier_sur_moi(self, decalage_ref=(0.0, 0.0), n=0, graine=0):
+        """Notre icône à point_de_sol(n) + décalage, et un coéquipier (icône cyan) dessiné
+        PAR-DESSUS, exactement au même endroit : notre anneau jaune est entièrement caché."""
+        px, py = point_de_sol(self.carte, n)
+        px, py = px + decalage_ref[0], py + decalage_ref[1]
+        image = fausse_minimap(self.carte, icone_ref=(px, py), graine=graine)
+        cx, cy = int(round(40 + px * 0.8)), int(round(30 + py * 0.8))
+        cv2.circle(image, (cx, cy), 8, CYAN, 2)
+        cv2.circle(image, (cx, cy), 6, (60, 90, 140), -1)
+        return image, (px * self.carte.metres_par_px, py * self.carte.metres_par_px)
+
+    def test_coequipier_colle_ne_nous_perd_pas(self):
+        """Deux joueurs collés : l'icône du coéquipier cache la nôtre. On ne doit pas passer
+        « loin de tout » (on n'entendrait plus personne) : on suit l'icône qui nous recouvre."""
+        self.caler()
+        for k in range(1, 30):                      # 7 s collés, en marchant ensemble
+            t = 0.5 + 0.25 * k
+            image, (vx, vy) = self.coequipier_sur_moi((min(k, 12) * 1.0, 0.0), graine=k)
+            r = self.moteur.traiter(image, t)
+            self.assertEqual(r.etat, "ok", (k, r))
+            self.assertLess(np.hypot(r.x - vx, r.y - vy), 1.0, k)
+        self.assertIn("coéquipier", r.message)
+        # Il s'éloigne : notre anneau réapparaît là où on est, on le reprend
+        px, py = point_de_sol(self.carte, 0)
+        r = self.moteur.traiter(fausse_minimap(self.carte, icone_ref=(px + 12, py), graine=40), t + 0.25)
+        self.assertEqual(r.etat, "ok")
+        self.assertEqual(r.message, "")
+
+    def test_coequipier_loin_ne_compte_pas(self):
+        """Notre icône a disparu (mort...) et un coéquipier est ailleurs : on ne le prend pas pour nous."""
+        self.caler()
+        loin_n = next(n for n in range(1, 50) if np.hypot(*np.subtract(point_de_sol(self.carte, n), point_de_sol(self.carte, 0))) * self.carte.metres_par_px > 20)
+        px, py = point_de_sol(self.carte, loin_n)
+        image = fausse_minimap(self.carte, graine=3)
+        cv2.circle(image, (int(round(40 + px * 0.8)), int(round(30 + py * 0.8))), 8, CYAN, 2)
+        r = self.moteur.traiter(image, 1.0)
+        self.assertEqual(r.etat, "douteux")
+        r = self.moteur.traiter(image, 1.0 + FIGE + 0.5)
+        self.assertEqual(r.etat, "loin")
 
     def test_pause(self):
         self.caler()

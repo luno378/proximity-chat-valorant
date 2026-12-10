@@ -36,6 +36,14 @@ def masque_jaune(image_bgr) -> np.ndarray:
     return ((h >= 16) & (h <= 36) & (s >= 35) & (v >= 165)).astype(np.float32)
 
 
+def masque_cyan(image_bgr) -> np.ndarray:
+    """Cyan des icônes des coéquipiers (teinte ≈ 83, saturation ≈ 155, mesurées). Sert quand un
+    coéquipier se tient sur nous : son icône est dessinée par-dessus la nôtre et cache notre anneau."""
+    hsv = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    return ((h >= 76) & (h <= 94) & (s >= 110) & (v >= 160)).astype(np.float32)
+
+
 @lru_cache(maxsize=None)
 def gabarit_anneau(r: float, epaisseur: float = 1.6) -> np.ndarray:
     """Gabarit signé : anneau jaune (+), mais PAS de jaune au milieu (le portrait) ni tout autour
