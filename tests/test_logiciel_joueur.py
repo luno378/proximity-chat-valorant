@@ -240,6 +240,14 @@ class TestFenetreLocale(unittest.TestCase):
         self.assertNotIn("badge--grand", page)
         self.assertIn(".badge-grand", css)
 
+    def test_lien_discord_pour_l_aide(self):
+        """Le Discord (aide et bugs) est proposé dans le logiciel et sur toutes les pages du site."""
+        racine = Path(__file__).resolve().parents[1]
+        discord = "https://discord.gg/DetUHZGnwx"
+        self.assertIn(discord, self.requete("/")[2].decode("utf-8"))
+        for page in ("index", "salon", "verifier", "transparence", "demo-salon", "404"):
+            self.assertIn(discord, (racine / f"site/public/{page}.html").read_text(encoding="utf-8"), page)
+
     def test_petit_message_a_l_ouverture(self):
         """Le message « tag @luno_378 » s'affiche dans le logiciel et sur le site : même script aux deux endroits."""
         racine = Path(__file__).resolve().parents[1]
