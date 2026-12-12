@@ -38,6 +38,46 @@ class TestErreurAuDemarrage(unittest.TestCase):
         self.assertIn("antivirus", lancer.conseil("DLL load failed: Access is denied."))
         self.assertIn("proximitychat.fr/telecharger", lancer.conseil("DLL load failed: The specified module could not be found."))
 
+        occupe = "DLL load failed while importing _multiarray_umath: Le processus ne peut pas accéder au fichier car ce fichier est utilisé par un autre processus."
+        self.assertIn("Redémarre le PC", lancer.conseil(occupe))
+
+
+class TestReessai(unittest.TestCase):
+    OCCUPE = "Original error was: DLL load failed: Le processus ne peut pas accéder au fichier car ce fichier est utilisé par un autre processus."
+
+    def importeur(self, echecs, message):
+        vrai = __import__
+        compteur = {"n": 0}
+
+        def faux(nom, *a, **k):
+            if nom == "logiciel.app":
+                compteur["n"] += 1
+                if compteur["n"] <= echecs:
+                    raise ImportError(message)
+                return mock.Mock(main="MAIN")
+            return vrai(nom, *a, **k)
+        return faux, compteur
+
+    def test_fichier_occupe_un_moment_puis_libere(self):
+        faux, compteur = self.importeur(3, self.OCCUPE)
+        attentes = []
+        with mock.patch("builtins.__import__", faux):
+            self.assertEqual(lancer.importer_main(attentes.append), "MAIN")
+        self.assertEqual(compteur["n"], 4)
+        self.assertEqual(len(attentes), 3)
+
+    def test_fichier_toujours_occupe_abandonne(self):
+        faux, compteur = self.importeur(99, self.OCCUPE)
+        with mock.patch("builtins.__import__", faux), self.assertRaises(ImportError):
+            lancer.importer_main(lambda s: None)
+        self.assertEqual(compteur["n"], lancer.ESSAIS)
+
+    def test_autre_erreur_pas_de_reessai(self):
+        faux, compteur = self.importeur(99, "DLL load failed: The specified module could not be found.")
+        with mock.patch("builtins.__import__", faux), self.assertRaises(ImportError):
+            lancer.importer_main(lambda s: None)
+        self.assertEqual(compteur["n"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

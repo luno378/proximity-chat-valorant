@@ -6,6 +6,7 @@ dans %APPDATA%\\ProximityChat\\erreur-demarrage.txt (à envoyer pour un rapport 
 """
 import os
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -17,6 +18,11 @@ def conseil(texte: str) -> str:
                 "Le logiciel n'a pas de signature payante, alors ce réglage de Windows 11 le refuse.\n\n"
                 "Pour le débloquer : Sécurité Windows > Contrôle des applications et du navigateur >\n"
                 "Paramètres du Contrôle intelligent des applications > Désactivé.")
+    if fichier_occupe(t):
+        return ("Un autre programme garde un fichier du logiciel ouvert (presque toujours : l'antivirus\n"
+                "qui l'analyse au même moment).\n\n"
+                "Redémarre le PC, puis relance Proximity Chat. Si ça recommence, ajoute le dossier du\n"
+                "logiciel aux exceptions (exclusions) de ton antivirus.")
     if "access is denied" in t or "accès refusé" in t or "acces refuse" in t or "permission" in t:
         return ("Un antivirus empêche le logiciel d'ouvrir un de ses fichiers.\n"
                 "Ajoute le dossier du logiciel aux exceptions de ton antivirus, puis réinstalle-le.")
@@ -24,6 +30,35 @@ def conseil(texte: str) -> str:
             "antivirus, ou installation incomplète).\n\n"
             "Réinstalle le logiciel depuis https://proximitychat.fr/telecharger. Si ton antivirus\n"
             "signale quelque chose pendant l'installation, autorise Proximity Chat.")
+
+
+def fichier_occupe(texte: str) -> bool:
+    """Erreur Windows 32 : fichier ouvert par un autre programme (antivirus qui l'analyse...)."""
+    t = texte.lower()
+    return ("utilisé par un autre processus" in t or "utilise par un autre processus" in t
+            or "used by another process" in t or "winerror 32" in t)
+
+
+ESSAIS = 8          # le fichier est souvent libéré en quelques secondes
+ATTENTE = 1.5       # s entre deux essais
+
+
+def importer_main(attendre=time.sleep):
+    """Importe le logiciel. Si un fichier est momentanément occupé (antivirus qui analyse les DLL
+    juste après l'installation ou au démarrage du PC), on attend et on réessaie au lieu d'abandonner."""
+    for essai in range(ESSAIS):
+        try:
+            from logiciel.app import main
+            return main
+        except Exception as e:
+            texte = "".join(traceback.format_exception(e))
+            if essai == ESSAIS - 1 or not fichier_occupe(texte):
+                raise
+            # un import raté laisse des modules à moitié chargés : on les oublie avant de réessayer
+            for nom in list(sys.modules):
+                if nom.split(".")[0] in ("numpy", "cv2", "logiciel", "proximite", "PIL", "mss"):
+                    del sys.modules[nom]
+            attendre(ATTENTE)
 
 
 def erreur_au_demarrage(exc: BaseException):
@@ -51,7 +86,7 @@ def erreur_au_demarrage(exc: BaseException):
 
 def demarrer():
     try:
-        from logiciel.app import main
+        main = importer_main()
     except Exception as e:      # numpy, OpenCV... : une pièce du logiciel ne se charge pas
         erreur_au_demarrage(e)
         return 1
