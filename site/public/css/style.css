@@ -3083,3 +3083,28 @@ img.createur__avatar { object-fit: cover; background: #fff; }
 
 /* Arrivé par un lien d'invitation : la carte « Rejoindre » passe en premier (salon.js) */
 .carte--invitation { order: -1; }
+
+/* Aide après un clic sur « Télécharger » (alertes des navigateurs) */
+.aide-dl {
+  width: min(560px, calc(100vw - 32px));
+  padding: 28px;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-l);
+  background: var(--fond-2);
+  color: var(--texte);
+  box-shadow: var(--ombre-carte);
+}
+.aide-dl::backdrop { background: rgba(3, 4, 10, 0.72); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.aide-dl h2 { margin: 0 0 10px; font-size: 1.35rem; padding-right: 32px; }
+.aide-dl__chapeau { color: var(--texte-doux); margin: 0 0 16px; }
+.aide-dl__etapes { margin: 0 0 16px; padding-left: 22px; display: grid; gap: 10px; color: var(--texte); }
+.aide-dl__etapes b { color: var(--attention); font-weight: 650; }
+.aide-dl__note { color: var(--texte-pale); font-size: 0.9rem; margin: 0 0 20px; }
+.aide-dl__note a { color: var(--texte-doux); }
+.aide-dl__fermer {
+  position: absolute; top: 14px; right: 14px; width: 34px; height: 34px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--texte-doux);
+  font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+.aide-dl__fermer:hover, .aide-dl__fermer:focus-visible { background: rgba(255, 255, 255, 0.08); color: var(--texte); }
+.aide-dl__ok { width: 100%; justify-content: center; }
