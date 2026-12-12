@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -61,20 +62,20 @@ class TestReessai(unittest.TestCase):
     def test_fichier_occupe_un_moment_puis_libere(self):
         faux, compteur = self.importeur(3, self.OCCUPE)
         attentes = []
-        with mock.patch("builtins.__import__", faux):
+        with mock.patch.dict(sys.modules), mock.patch("builtins.__import__", faux):
             self.assertEqual(lancer.importer_main(attentes.append), "MAIN")
         self.assertEqual(compteur["n"], 4)
         self.assertEqual(len(attentes), 3)
 
     def test_fichier_toujours_occupe_abandonne(self):
         faux, compteur = self.importeur(99, self.OCCUPE)
-        with mock.patch("builtins.__import__", faux), self.assertRaises(ImportError):
+        with mock.patch.dict(sys.modules), mock.patch("builtins.__import__", faux), self.assertRaises(ImportError):
             lancer.importer_main(lambda s: None)
         self.assertEqual(compteur["n"], lancer.ESSAIS)
 
     def test_autre_erreur_pas_de_reessai(self):
         faux, compteur = self.importeur(99, "DLL load failed: The specified module could not be found.")
-        with mock.patch("builtins.__import__", faux), self.assertRaises(ImportError):
+        with mock.patch.dict(sys.modules), mock.patch("builtins.__import__", faux), self.assertRaises(ImportError):
             lancer.importer_main(lambda s: None)
         self.assertEqual(compteur["n"], 1)
 
