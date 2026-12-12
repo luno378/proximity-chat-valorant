@@ -106,6 +106,16 @@ class TestMinimap(unittest.TestCase):
             mx, my = calage.en_metres(jx, jy)
             self.assertLess(np.hypot(mx - attendu[0], my - attendu[1]), 1.0, k)
 
+    def test_calage_sur_avec_avance(self):
+        """Décor chargé derrière la minimap : ressemblance moyenne, mais carte loin devant les autres."""
+        c = minimap.caler([minimap.signer(fausse_minimap(fausse_reference()))], [fausse_reference()])
+        c.score, c.marge = 0.64, 0.11
+        self.assertTrue(minimap.calage_sur(c))
+        c.marge = 0.03
+        self.assertFalse(minimap.calage_sur(c))
+        c.score = 0.75
+        self.assertTrue(minimap.calage_sur(c))
+
     def test_bonne_carte_parmi_plusieurs(self):
         cartes = [c.tournee(q) for g in range(1, 6) for c in [minimap.Carte(f"c{g}", fausse_reference(g).frequence, 120.0)]
                   for q in minimap.QUARTS]
@@ -244,6 +254,43 @@ class TestMoteurIcone(unittest.TestCase):
         self.assertEqual(r.etat, "douteux")
         r = self.moteur.traiter(image, 1.0 + FIGE + 0.5)
         self.assertEqual(r.etat, "loin")
+
+    def test_icone_qui_deborde_sur_un_mur(self):
+        """Joueur qui longe un mur : le centre de son icône déborde du sol (jusqu'à 8 px mesurés
+        sur de vraies captures). L'icône doit quand même être acceptée."""
+        self.caler()
+        sol = (self.carte.frequence > 0.5).astype(np.uint8)
+        bord = np.argwhere((sol == 0) & (cv2.dilate(sol, np.ones((15, 15), np.uint8)) > 0))
+        y, x = bord[len(bord) // 2]                      # ~7 px de référence hors du sol
+        px, py = point_de_sol(self.carte, 0)
+        moteur = MoteurIcone([self.carte])
+        for i in range(3):
+            moteur.traiter(self.image(0), 0.25 * i)
+        image = fausse_minimap(self.carte, icone_ref=(float(x), float(y)), graine=5)
+        etats = [moteur.traiter(image, 5.0 + 0.25 * k).etat for k in range(4)]
+        self.assertEqual(etats[-1], "ok", etats)
+
+    def test_coequipier_qui_arrive_apres_coup_ne_nous_emporte_pas(self):
+        """Notre icône a disparu (mort) ; 2 s plus tard un coéquipier passe sur notre corps :
+        on ne doit pas se mettre à le suivre (sinon on l'entendrait à fond où qu'il aille)."""
+        self.caler()
+        px, py = point_de_sol(self.carte, 0)
+        vide = fausse_minimap(self.carte, graine=8)
+        self.moteur.traiter(vide, 1.0)
+        image = fausse_minimap(self.carte, graine=9)
+        cx, cy = int(round(40 + px * 0.8)), int(round(30 + py * 0.8))
+        cv2.circle(image, (cx, cy), 8, CYAN, 2)
+        cv2.circle(image, (cx, cy), 6, (60, 90, 140), -1)
+        r = self.moteur.traiter(image, 2.5)
+        self.assertNotIn("coéquipier", r.message)
+        self.assertNotEqual(r.etat, "ok")
+
+    def test_changement_de_taille_d_image(self):
+        """La fenêtre du jeu change de taille (résolution) : pas de plantage, on recale."""
+        self.caler()
+        petite = cv2.resize(self.image(0), None, fx=0.9, fy=0.9)
+        for k in range(12):
+            self.moteur.traiter(petite, 1.0 + 0.25 * k)      # ne doit pas lever d'erreur
 
     def test_pause(self):
         self.caler()

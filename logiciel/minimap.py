@@ -22,8 +22,12 @@ from logiciel.recalage import sol_signe
 HAUTEUR_JEU = 1080            # hauteur de référence de l'image du jeu (voir plus haut)
 RAYONS = (6, 7, 8, 9, 10, 11, 12)   # rayons possibles de l'anneau de l'icône (px, image normalisée)
 SCORE_ICONE = 0.30            # part minimale de l'anneau couverte de jaune
-SCORE_CALAGE = 0.70           # ressemblance minimale pour accepter un calage
+SCORE_CALAGE = 0.70           # ressemblance qui suffit, seule, pour accepter un calage
+SCORE_CALAGE_MIN = 0.55       # ... ou au moins ça, si la carte est nettement devant toutes les autres :
+MARGE_CALAGE = 0.08           #     (décor très chargé derrière la minimap transparente : vu 0,64 sur Breeze)
 SCORE_VISIBLE = 0.55          # en dessous : la minimap n'est pas affichée (menu, carte M, alt-tab...)
+MARGE_SOL = 11                # px : le centre de l'icône peut déborder du sol (joueur qui longe un mur :
+                              #      mesuré jusqu'à 8 px sur de vraies captures)
 # Le jeu n'affiche pas toujours la minimap dans le sens de l'image de référence : selon la carte, elle
 # peut être tournée d'un quart de tour, et l'option « orientation selon le camp » la retourne en
 # défense. Chaque carte est donc essayée dans les 4 sens ; les positions sont toujours rendues dans
@@ -98,6 +102,64 @@ def trouver_icone(image_bgr, rayon: float = 8, centres_possibles=None, jaune=Non
     return float(fx + k), float(fy + k), float(score), second
 
 
+def couverture_anneau(masque, x: float, y: float, rayon: float, secteurs: int = 24) -> float:
+    """Part du tour de l'anneau réellement colorée (0 à 1), secteur par secteur. Notre icône a un
+    anneau presque complet ; une feuille jaune, un trait de l'interface ou un bout d'arc n'en
+    couvrent qu'une petite partie, même quand le gabarit leur donne un bon score."""
+    h, l = masque.shape
+    pleins = 0
+    for k in range(secteurs):
+        a = 2 * np.pi * (k + 0.5) / secteurs
+        trouve = False
+        for dr in (-1.0, 0.0, 1.0):
+            px = int(round(x + (rayon + dr) * np.cos(a)))
+            py = int(round(y + (rayon + dr) * np.sin(a)))
+            if 0 <= px < l and 0 <= py < h and masque[py, px] > 0:
+                trouve = True
+                break
+        pleins += trouve
+    return pleins / secteurs
+
+
+def candidats_icone(image_bgr, rayons, centres_possibles=None, masque=None, n: int = 6):
+    """Les n meilleurs endroits qui ressemblent à une icône (tous rayons), séparés d'au moins un
+    diamètre : [(x, y, score, rayon, couverture)], du meilleur au moins bon."""
+    if masque is None:
+        masque = masque_jaune(image_bgr)
+    trouves = []
+    for r in rayons:
+        g = gabarit_anneau(float(r))
+        if masque.shape[0] < g.shape[0] or masque.shape[1] < g.shape[1]:
+            continue
+        res = cv2.matchTemplate(masque, g, cv2.TM_CCORR)
+        k = (g.shape[0] - 1) // 2
+        if centres_possibles is not None:
+            res = np.where(centres_possibles[k:k + res.shape[0], k:k + res.shape[1]] > 0, res, -1.0)
+        for _ in range(n):
+            _, score, _, (x, y) = cv2.minMaxLoc(res)
+            if score <= 0.05:
+                break
+            y0, y1, x0, x1 = max(0, y - 2), y + 3, max(0, x - 2), x + 3
+            fen = np.clip(res[y0:y1, x0:x1] - 0.5 * score, 0, None)
+            if fen.sum() > 0:
+                yy, xx = np.mgrid[y0:y0 + fen.shape[0], x0:x0 + fen.shape[1]]
+                fx, fy = (xx * fen).sum() / fen.sum(), (yy * fen).sum() / fen.sum()
+            else:
+                fx, fy = float(x), float(y)
+            cx, cy = float(fx + k), float(fy + k)
+            trouves.append((cx, cy, float(score), float(r), couverture_anneau(masque, cx, cy, r)))
+            cv2.circle(res, (x, y), int(2 * r), -1.0, -1)
+    # un même endroit trouvé à plusieurs rayons : on garde le meilleur
+    trouves.sort(key=lambda c: c[2] * (0.5 + 0.5 * c[4]), reverse=True)
+    garde = []
+    for c in trouves:
+        if all(np.hypot(c[0] - g[0], c[1] - g[1]) > 1.5 * max(c[3], g[3]) for g in garde):
+            garde.append(c)
+        if len(garde) >= n:
+            break
+    return garde
+
+
 def trouver_icone_tous_rayons(image_bgr, centres_possibles=None):
     """Essaie toutes les tailles d'icône (taille de minimap inconnue). Rend (x, y, score, second, rayon)."""
     jaune = masque_jaune(image_bgr)
@@ -163,6 +225,7 @@ class Calage:
     vers_reference: np.ndarray      # 2×3 : image normalisée -> pixels de la référence
     taille: tuple[int, int]         # (largeur, hauteur) de l'image normalisée
     reference_ecran: np.ndarray = None   # référence ±1 ramenée sur l'image (contrôle rapide)
+    marge: float = 1.0                   # avance sur la meilleure AUTRE carte (même mesure)
     sol_ecran: np.ndarray = None         # où le joueur peut se tenir, sur l'image
 
     def __post_init__(self):
@@ -172,7 +235,7 @@ class Calage:
         dedans = cv2.warpAffine(np.ones_like(ref), vers_ecran, (l, h), flags=cv2.INTER_NEAREST)
         self.reference_ecran = cv2.warpAffine(ref, vers_ecran, (l, h), flags=cv2.INTER_LINEAR) * dedans
         sol = cv2.warpAffine((self.carte.frequence > 0.5).astype(np.uint8), vers_ecran, (l, h), flags=cv2.INTER_NEAREST)
-        self.sol_ecran = cv2.dilate(sol, np.ones((5, 5), np.uint8))
+        self.sol_ecran = cv2.dilate(sol, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * MARGE_SOL + 1,) * 2))
         self._norme = float(np.abs(self.reference_ecran).sum()) or 1.0
 
     def visibilite(self, signee: np.ndarray) -> float:
@@ -221,11 +284,16 @@ def caler(signees: list[np.ndarray], cartes: list[Carte], echelles=None) -> Cala
                 grossier.append((sc, i, trouve[0] / GROSSIER))
         grossier.sort(reverse=True)
         candidats = [(i, np.arange(s - 0.03, s + 0.0301, 0.01)) for _, i, s in grossier[:3]]
+        if grossier:
+            premier = cartes[grossier[0][1]].nom
+            autres = [sc for sc, i, _ in grossier if cartes[i].nom != premier]
+            marge_grossiere = grossier[0][0] - (autres[0] if autres else 0.0)
     else:
         liste = np.arange(0.20, 0.95, 0.01) if echelles is None else echelles
         candidats = [(i, liste) for i in range(len(cartes))]
 
     meilleur = None
+    par_nom = {}
     for i, liste in candidats:
         carte, ref = cartes[i], refs[i]
         sc, trouve = essai(moyenne, ref, liste)
@@ -233,13 +301,25 @@ def caler(signees: list[np.ndarray], cartes: list[Carte], echelles=None) -> Cala
             continue
         s = trouve[0]
         sc, (s, x, y) = essai(moyenne, ref, np.arange(s - 0.01, s + 0.0101, 0.001))
+        par_nom[carte.nom] = max(par_nom.get(carte.nom, -9.0), sc)
         if meilleur is None or sc > meilleur[0]:
             vers_ref = np.array([[1 / s, 0, -x / s], [0, 1 / s, -y / s]], np.float64)
             meilleur = (sc, carte, s, vers_ref)
     if meilleur is None:
         return None
     sc, carte, s, vers_ref = meilleur
-    return Calage(carte, sc, s, vers_ref, (l, h))
+    if echelles is None and len(cartes) > 2:
+        marge = marge_grossiere if grossier else 0.0
+    else:
+        autres = [v for nom, v in par_nom.items() if nom != carte.nom]
+        marge = sc - max(autres) if autres else 1.0
+    return Calage(carte, sc, s, vers_ref, (l, h), marge=float(marge))
+
+
+def calage_sur(calage) -> bool:
+    """Calage assez sûr pour être utilisé : très ressemblant, ou ressemblant ET loin devant les autres cartes."""
+    return calage is not None and (calage.score >= SCORE_CALAGE
+                                   or (calage.score >= SCORE_CALAGE_MIN and calage.marge >= MARGE_CALAGE))
 
 
 # --- découpe du coin de l'écran -----------------------------------------------------------------
