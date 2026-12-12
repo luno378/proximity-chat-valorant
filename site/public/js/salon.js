@@ -691,7 +691,8 @@ function appliquerVolumes() {
   if (!ctx) return;
   for (const p of pairs.values()) {
     const v = volumes[p.id] || 0;
-    p.proxi.gain.setTargetAtTime(v, ctx.currentTime, 0.08);
+    // 0,2 s : une position fausse pendant une image (1/4 s) ne fait plus « sauter » le son
+    p.proxi.gain.setTargetAtTime(v, ctx.currentTime, 0.2);
     afficherCarte(p);
   }
   const mien = moi && etats[moi.id];
