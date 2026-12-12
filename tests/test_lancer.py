@@ -80,5 +80,62 @@ class TestReessai(unittest.TestCase):
         self.assertEqual(compteur["n"], 1)
 
 
+VERROU = """
+import ctypes, sys, time
+h = ctypes.windll.kernel32.CreateFileW(sys.argv[1], 0x80000000, 0, None, 3, 0, None)   # aucun partage
+print("pret", flush=True)
+time.sleep(60)
+"""
+
+
+@unittest.skipUnless(os.name == "nt", "Windows seulement")
+class TestFichierVraimentBloque(unittest.TestCase):
+    """Un vrai programme garde un fichier ouvert sans partage, comme l'antivirus du PC fixe."""
+
+    def setUp(self):
+        import subprocess
+        self.dossier = TemporaryDirectory()
+        self.fichier = Path(self.dossier.name) / "_multiarray_umath.pyd"
+        self.fichier.write_bytes(b"x")
+        self.vrai_python = getattr(sys, "_base_executable", sys.executable)
+        self.p = subprocess.Popen([self.vrai_python, "-c", VERROU, str(self.fichier)], stdout=subprocess.PIPE, text=True)
+        self.assertEqual(self.p.stdout.readline().strip(), "pret")
+
+    def tearDown(self):
+        self.p.kill()
+        self.p.wait()
+        self.p.stdout.close()
+        self.dossier.cleanup()
+
+    def test_windows_dit_qui_bloque(self):
+        trouves = lancer.qui_bloque([self.fichier])
+        self.assertTrue(any(nom.lower().startswith("python") for _, nom in trouves), trouves)
+
+    def test_un_autre_programme_n_est_pas_ferme(self):
+        with mock.patch.object(lancer, "fichiers_du_logiciel", lambda: [self.fichier]), \
+                mock.patch.object(sys, "executable", r"C:\Program Files\Proximity Chat\ProximityChat.exe"):
+            self.assertFalse(lancer.debloquer())
+        self.assertIsNone(self.p.poll())
+        self.assertTrue(lancer.bloqueurs)
+        message, _ = self.message_final()
+        self.assertIn("python", message.lower())
+        self.assertIn("exceptions", message)
+
+    def test_ancien_proximity_chat_coince_est_ferme(self):
+        with mock.patch.object(lancer, "fichiers_du_logiciel", lambda: [self.fichier]), \
+                mock.patch.object(sys, "executable", lancer.chemin_du_processus(self.p.pid) or self.vrai_python):
+            self.assertTrue(lancer.debloquer())
+        self.assertIsNotNone(self.p.wait(5))
+        with open(self.fichier, "rb"):
+            pass                                    # le fichier est de nouveau libre
+
+    def message_final(self):
+        with TemporaryDirectory() as d, mock.patch.dict(os.environ, {"APPDATA": d}), \
+                mock.patch("ctypes.windll.user32.MessageBoxW"):
+            return lancer.erreur_au_demarrage(ImportError(
+                "Original error was: DLL load failed: Le processus ne peut pas accéder au fichier car ce "
+                "fichier est utilisé par un autre processus."))
+
+
 if __name__ == "__main__":
     unittest.main()
